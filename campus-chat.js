@@ -95,6 +95,7 @@
     const t = input.value.trim(); if (!t) return;
     if (!ws || ws.readyState !== 1) { setStatus(L("채팅이 아직 연결되지 않았어요", "Chat isn't connected yet"), 2000); return; }
     send({ t: "say", text: t.slice(0, 200) }); input.value = "";
+    input.blur(); // 보내고 나면 바로 다시 걸을 수 있게(입력칸에 남아 있으면 WASD가 글자로 들어가 멈춘 것처럼 느껴진다)
   }
   function autoJoin() {
     if (!auto() || (K.play && K.play.asking) || navigator.webdriver || !K.net || K.net.online || query.get("autojoin") || !endpoint()) return;

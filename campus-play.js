@@ -6,14 +6,15 @@
    저장: localStorage "univ.online"(auto/off, campus-chat.js 자동 접속과 같은 값), sessionStorage "univ.play.asked". */
 window.KRPG.onBuilt(K => {
   "use strict";
-  const L = (a, b) => I18N.L(a, b), S = window.SCHOOL, $ = id => document.getElementById(id);
+  const L = (a, b) => I18N.L(a, b), S = window.SCHOOL || { id: "kaist", short: ["KAIST", "KAIST"] }, $ = id => document.getElementById(id);
   const PREF = "univ.online", query = new URLSearchParams(location.search);
   const ROOMS = { plaza: ["광장", "Plaza"], campus: ["캠퍼스", "Campus"] };
   const roomLabel = key => (ROOMS[key] ? L(...ROOMS[key]) : key || "");
   const pref = () => { try { return localStorage.getItem(PREF) || ""; } catch (e) { return ""; } };
   const setPref = v => { try { localStorage.setItem(PREF, v); } catch (e) {} };
   const myName = () => (($("mp-name") && $("mp-name").value.trim()) || (K.travel && K.travel.passport().name) || "");
-  const serverOff = () => (query.get("server") || window.UNIV_SERVER || "") === "off" || !(query.get("server") || window.UNIV_SERVER);
+  const SERVER = () => query.get("server") || window.UNIV_SERVER || window.KAIST_SERVER || ""; // KAIST 판은 KAIST_SERVER
+  const serverOff = () => SERVER() === "off" || !SERVER();
   const api = K.play = { asking: false, roomLabel, joinPlaza, newRoom, choose };
 
   function joinPlaza(room) {
@@ -21,7 +22,7 @@ window.KRPG.onBuilt(K => {
     const st = K.net.status(), want = room || "plaza";
     if ((st.state === "online" || st.state === "connecting") && st.room === want) return true;
     if (st.state !== "offline" && st.state !== "error") K.net.leave();
-    K.net.join({ room: want, name: myName(), endpoint: query.get("server") || window.UNIV_SERVER || "" });
+    K.net.join({ room: want, name: myName(), endpoint: SERVER() });
     return true;
   }
   // 친구끼리 방: 읽기 쉬운 짧은 코드(헷갈리는 0, o, 1, l 빼고)
@@ -34,7 +35,7 @@ window.KRPG.onBuilt(K => {
     api.asking = false; setPref(mode === "multi" ? "auto" : "off");
     try { sessionStorage.setItem("univ.play.asked", "1"); } catch (e) {}
     const el = $("campus-play"); if (el) el.remove();
-    if (mode === "multi" && joinPlaza()) K.toast(L("광장 방에 들어가는 중이에요. T로 채팅, V로 인사해 보세요", "Joining the plaza room. Press T to chat, V to wave"));
+    if (mode === "multi" && joinPlaza()) K.toast(K.chat && K.social ? L("광장 방에 들어가는 중이에요. T로 채팅, V로 인사해 보세요", "Joining the plaza room. Press T to chat, V to wave") : L("광장 방에 들어가는 중이에요", "Joining the plaza room"));
     else if (mode !== "multi") K.toast(L("혼자 둘러봐요. 🌐 함께 단추로 언제든 들어갈 수 있어요", "Exploring solo. Tap 🌐 Online to join others any time"));
     K.emit("playMode", mode);
   }
@@ -63,7 +64,8 @@ window.KRPG.onBuilt(K => {
   const solo = btn("solo", "🚶", L("혼자 하기", "Play solo"), L("나중에 🌐 함께 단추로 언제든 들어갈 수 있어요", "Join others any time with the 🌐 Online button"));
   const grid = document.createElement("div"); grid.className = "cp-grid"; grid.append(multi, solo);
   const foot = document.createElement("p"); foot.className = "cp-foot";
-  foot.textContent = L("같은 방 사람끼리 보이고, 💬 채팅은 모든 캠퍼스가 함께 써요. 진행은 이 기기에 저장돼요.", "People in the same room see each other, and 💬 chat is shared by every campus. Progress is saved on this device.");
+  foot.textContent = K.chat ? L("같은 방 사람끼리 보이고, 💬 채팅은 모든 캠퍼스가 함께 써요. 진행은 이 기기에 저장돼요.", "People in the same room see each other, and 💬 chat is shared by every campus. Progress is saved on this device.")
+    : L("같은 방 사람끼리 서로 보이고 차도 같이 타요. 진행은 이 기기에 저장돼요.", "People in the same room see each other and can share cars. Progress is saved on this device.");
   card.append(h, sub, grid, nameRow, foot); box.append(card);
   // 불러오기 화면(#loading)이 걷힌 뒤에 띄운다
   const loadingGone = () => { const l = $("loading"); return !l || l.hidden || getComputedStyle(l).display === "none" || !document.body.contains(l); };
@@ -86,7 +88,7 @@ window.KRPG.onBuilt(K => {
   }
   // 지금 이 캠퍼스에 몇 명 있는지(한 번만 읽는다)
   try {
-    const u = new URL(query.get("server") || window.UNIV_SERVER, location.href);
+    const u = new URL(SERVER(), location.href);
     u.protocol = u.protocol === "ws:" ? "http:" : "https:"; u.pathname = "/presence"; u.search = "";
     fetch(u.href, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !document.body.contains(multi)) return;

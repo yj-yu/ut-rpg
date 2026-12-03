@@ -165,6 +165,16 @@ window.KRPG.onBuilt(K => {
       if ((save.greet || 0) < 3) { save.greet = (save.greet || 0) + 1; store(); K.rpg?.addXP(15, L(`${peer.name}님 환영`, `Welcomed ${peer.name}`)); }
     }
   }
+  // 첫 말풍선이나 빛기둥이 뜰 때 셰이더를 처음 만드느라 한 번 멈추지 않도록, 처음 몇 프레임 동안 보이지 않을 만큼 작게 그려 둔다.
+  // 재질은 버리지 않고 들고 있어야 three.js가 만든 셰이더 프로그램을 지우지 않는다.
+  const warmSprite = new T.Sprite(new T.SpriteMaterial({ map: emojiTexture(0), depthWrite: false, transparent: true })), warmBeam = beam(0x7fd3ff);
+  warmSprite.scale.set(.001, .001, 1); warmBeam.scale.set(.001, .001, .001); K.scene.add(warmSprite);
+  let warmFrames = 0;
+  K.onFrame(() => {
+    if (warmFrames > 3) return;
+    const p = K.player && K.player.pos; if (p) { warmSprite.position.set(p.x, p.y + 2, p.z); warmBeam.position.set(p.x, p.y, p.z); }
+    if (++warmFrames > 3) { K.scene.remove(warmSprite); K.scene.remove(warmBeam); }
+  });
   K.on("netSocial", m => {
     if (m.kind === "emote" && Number.isInteger(m.e) && EMOTES[m.e]) { bubble(m.id, "emote", m.e); wave(m.id, m.e); }
     else if (m.kind === "ping" && Number.isFinite(m.x) && Number.isFinite(m.z)) {

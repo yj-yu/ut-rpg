@@ -1,6 +1,6 @@
 /* campus-fishing.js: 물가 낚시. 연못이나 바닷가에 서서 🎣 단추로 찌를 던지고, 찌가 쑥 들어가면 당긴다.
    당길 때는 막대 위를 오가는 표시가 초록 칸에 왔을 때 눌러야 한다(희귀할수록 칸이 좁고 빠르다). 잡은 물고기는 크기만 재고 놓아준다.
-   연못 물고기 13종(밤, 겨울, 비 오는 날에만 나오는 것도), 바다 물고기 8종, 가끔 쓰레기(주우면 캠퍼스가 깨끗해진다).
+   연못 물고기 13종(밤, 겨울, 비 오는 날에만 나오는 것도, 연못이 얼면 얼음 구멍 낚시로 빙어가 잘 잡힌다), 바다 물고기 8종, 가끔 쓰레기(주우면 캠퍼스가 깨끗해진다).
    물(연못 K.nature.inPond, 바다 K.waterAt)이 없는 캠퍼스에서는 단추를 달지 않는다.
    저장 "<학교id>.fishing" {got:{id:[마리, 최대cm]}, n} . API: K.fishing {open(), cast(), land(id), waterNear(), state, FISH} . 이벤트 K.emit("fish", {id, first, size}). */
 (function () {
@@ -38,7 +38,8 @@
     for (const o of (K.nature && K.nature.ponds) || []) for (const q of o.p) best = Math.min(best, Math.hypot(q[0] - P.x, q[1] - P.z));
     return best;
   }
-  function pick(k) {
+  function pick(k, ice) {
+    if (ice) { const sm = FISH.find(f => f[0] === "smelt"); if (Math.random() < .7) return sm; }
     if (Math.random() < .08) { const j = FISH.filter(f => f[2] === 9); return j[Math.floor(Math.random() * j.length)]; }
     const ok = FISH.filter(f => f[1] === k && f[2] < 9 && (!f[6] || f[6]()));
     let r = Math.random() * 100, rare = 0; const RW = [58, 30, 10, 2]; for (let i = 0; i < 4; i++) { if (r < RW[i]) { rare = i; break; } r -= RW[i]; }
@@ -60,20 +61,21 @@
     return { id, size, first };
   }
   /* 낚시 한 판: cast → wait → bite → reel → 끝 */
-  let S = null, bob = null, ui = null;
+  let S = null, bob = null, hole = null, ui = null;
   function cast() {
     if (S) return false;
     if (K.vehicles && K.vehicles.active) { K.toast(L("차에서 내려서 던지자.", "Get out of the car first.")); return false; }
     const w = waterNear();
     if (!w) { const d = nearestPond(); K.toast(d < Infinity ? L(`🎣 물가에 바짝 서서 던지자. 가장 가까운 연못까지 약 ${Math.round(d / 10) * 10}m.`, `🎣 Stand right at the water's edge. Nearest pond is about ${Math.round(d / 10) * 10} m away.`) : L("🎣 물가에 바짝 서서 던지자.", "🎣 Stand right at the water's edge.")); return false; }
     const P = K.player.pos;
-    S = { w, phase: "wait", t: 2 + Math.random() * 5, x0: P.x, z0: P.z, fish: pick(w.k), hits: 0, miss: 0, m: 0, dir: 1 };
-    bob.position.set(w.x, w.lv + .02, w.z); bob.visible = true;
-    showUI(L("🎣 찌를 보며 기다리는 중…", "🎣 Watching the float…"), false);
+    const ice = w.k === "p" && (K.nature?.ice || 0) > .5; // 언 연못: 얼음 구멍 낚시, 빙어가 잘 잡힌다
+    S = { w, ice, phase: "wait", t: 2 + Math.random() * 5, x0: P.x, z0: P.z, fish: pick(w.k, ice), hits: 0, miss: 0, m: 0, dir: 1 };
+    bob.position.set(w.x, w.lv + .02, w.z); bob.visible = true; hole.position.set(w.x, w.lv + .012, w.z); hole.visible = ice;
+    showUI(ice ? L("🧊 얼음에 구멍을 뚫고 찌를 내렸다…", "🧊 Drilled a hole in the ice and dropped the line…") : L("🎣 찌를 보며 기다리는 중…", "🎣 Watching the float…"), false);
     K.audio?.blip(500, .15, "sine", .08, 300);
     return true;
   }
-  function stop(msg) { if (!S) return; S = null; bob.visible = false; ui.hidden = true; if (msg) K.toast(msg); }
+  function stop(msg) { if (!S) return; S = null; bob.visible = false; hole.visible = false; ui.hidden = true; if (msg) K.toast(msg); }
   function showUI(txt, bar) {
     ui.hidden = false; ui.querySelector(".fx-t").textContent = txt; ui.querySelector(".fx-bar").hidden = !bar;
     ui.querySelector(".fx-go").textContent = bar ? L("당기기 (E)", "Reel (E)") : S && S.phase === "bite" ? L("챔질! (E)", "Strike! (E)") : L("거두기", "Pull in");
@@ -115,6 +117,7 @@
     const bot = new T.Mesh(new T.SphereGeometry(.07, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new T.MeshLambertMaterial({ color: "#f4f4f4" }));
     const stick = new T.Mesh(new T.CylinderGeometry(.008, .008, .16, 4), new T.MeshLambertMaterial({ color: "#ffd447" })); stick.position.y = .1;
     g.add(top, bot, stick); g.visible = false; K.scene.add(g); bob = g;
+    hole = new T.Mesh(new T.CircleGeometry(.32, 16), new T.MeshBasicMaterial({ color: "#1d3440", depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); hole.rotation.x = -Math.PI / 2; hole.visible = false; hole.name = "fishing-icehole"; K.scene.add(hole);
     ui = document.createElement("div"); ui.id = "fish-ui"; ui.hidden = true;
     ui.innerHTML = `<div class="fx-t"></div><div class="fx-bar" hidden><i class="fx-zone"></i><b class="fx-m"></b></div><button type="button" class="fx-go"></button>`;
     ui.querySelector(".fx-go").onclick = e => { e.currentTarget.blur(); press(); };

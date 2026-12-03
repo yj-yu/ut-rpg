@@ -640,7 +640,9 @@
     const api = K.nature = {
       get month() { return month; }, get season() { return nameOf(month); }, get forced() { return forced; }, setSeason,
       counts: { reeds: reeds.length, pads: pads.length, trees: trees.length, street: nStreet, shrubs: shrubs.length, flowers: flowers.length, rocks: rocks.length, ponds: ponds.length, tufts: TN },
-      landAt
+      landAt,
+      ponds: pondInfo.map(([a, lv]) => ({ p: a.p, lv })), // 낚시(campus-fishing.js)가 쓴다
+      inPond: (x, z) => { for (const [a, lv] of pondInfo) if (pip(x, z, a.p)) return lv; return null; }
     };
 
     /* 매 프레임: 바람 박자, 물결, 산 색(안개 따라), 잔디 포기와 잎 LOD 는 움직였을 때만 */

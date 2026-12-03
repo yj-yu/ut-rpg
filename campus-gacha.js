@@ -1,6 +1,6 @@
 /* campus-gacha.js: 캠퍼스 굿즈 뽑기. 주운 코인(campus-coins.js)을 써서 뽑기 기계를 돌린다.
    식당 건물 카드(식당이 없으면 동아리, 행정 건물)에 단추. 한 번에 코인 8개. 굿즈 20종(흔함, 드묾, 아주 드묾, 전설), 겹치면 XP로 바꿔 준다.
-   저장 "<학교id>.gacha" {spent, got:{id:개수}, pulls} . API: K.gacha {pull(), wallet(), state, ITEMS, open()} . 이벤트 K.emit("gacha", {id, rare, first}). */
+   저장 "<학교id>.gacha" {spent, got:{id:개수}, pulls} . API: K.gacha {pull(), wallet(), give(n) 코인 보태기, state, ITEMS, open()} . 이벤트 K.emit("gacha", {id, rare, first}). */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".gacha", COST = 8;
@@ -64,5 +64,5 @@
     document.head.append(css);
     (K.helpLines = K.helpLines || []).push(L("🎰 주운 코인으로 식당 건물 카드의 굿즈 뽑기를 돌릴 수 있다. 20종 모으기.", "🎰 Spend picked-up coins on merch capsules from a cafeteria card. Collect all 20."));
   });
-  K.gacha = { pull, open, wallet, ITEMS, get state() { return st; } };
+  K.gacha = { pull, open, wallet, ITEMS, give(n) { st.spent -= n; save(); }, get state() { return st; } };
 })();

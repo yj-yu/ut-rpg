@@ -28,6 +28,16 @@ module.exports = async ({ browser, base, out }) => {
     const pt = K.photohunt.target; P.x = pt.x; P.z = pt.z; K.player.cam.yaw = pt.yaw + Math.PI; await wait(700); o.ph = K.photohunt.state.done;
     const ch0 = K.weekly.state.chests; o.tsp = K.treasure.spawn(); const tr = K.treasure.active; if (tr) { P.x = tr.x; P.z = tr.z; await wait(400); }
     o.treasure = K.treasure.state.found; o.trChest = K.weekly.state.chests - ch0;
+    // 낚시: 연못이 있으면 가장자리 바깥 1.6m에 서서 한 판
+    o.fish = -1; if (K.fishing && K.nature && K.nature.ponds && K.nature.ponds.length) {
+      const pd = K.nature.ponds.slice().sort((a, b) => b.p.length - a.p.length)[0]; let cx = 0, cz = 0; for (const q of pd.p) { cx += q[0]; cz += q[1]; } cx /= pd.p.length; cz /= pd.p.length;
+      for (const q of pd.p) { const dx = q[0] - cx, dz = q[1] - cz, d = Math.hypot(dx, dz) || 1; P.x = q[0] + dx / d * 1.6; P.z = q[1] + dz / d * 1.6; if (!K.nature.inPond(P.x, P.z) && K.fishing.waterNear()) break; }
+      const n0 = K.fishing.state.n; if (K.fishing.cast()) { K.fishing.active.t = 0; await wait(300); K.fishing.press(); for (let i = 0; i < 4 && K.fishing.active; i++) { const A = K.fishing.active; A.m = (A.z[0] + A.z[1]) / 2; K.fishing.press(); } }
+      o.fish = K.fishing.state.n - n0;
+    }
+    K.fishing.land("crucian"); K.fishing.open(); o.fishGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
+    // 같이 다니는 고양이: 찾은 고양이 하나를 데리고 30m 걷기
+    K.hideseek.state.found[3] = 1; K.buddy.set(3); await wait(200); P.x += 20; await wait(2500); o.buddy = K.buddy.mesh.visible && Math.hypot(K.buddy.mesh.position.x - P.x, K.buddy.mesh.position.z - P.z) < 6 ? 1 : 0; o.buddyWalk = Math.round(K.buddy.state.walk);
     K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
@@ -39,6 +49,8 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-race.png` });
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.style.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-style.png` });
+  await page.evaluate(() => { const K = window.__g; K.closeCard(); K.player.cam.dist = 4; });
+  await page.waitForTimeout(600); await page.screenshot({ path: `${out}/fun-buddy.png` });
   const car = await page.evaluate(async () => { const K = window.__g, P = K.player.pos; K.closeCard();
     const v = K.vehicles.fleet.find(v => !v.driver && v.type !== "shuttle" && !v.police) || K.vehicles.fleet[0];
     K.carstyle.set("sticker"); K.achieve.state.got.drive3k = 1; K.carstyle.set("school"); K.achieve.state.got.streak3 = 1; K.carstyle.set("flag");
@@ -48,7 +60,7 @@ module.exports = async ({ browser, base, out }) => {
   if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

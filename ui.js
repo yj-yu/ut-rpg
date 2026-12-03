@@ -58,6 +58,7 @@
       [L("운전", "Drive"), L("W/S로 가속과 후진, A/D로 조향. 스페이스로 제동", "W/S to accelerate or reverse, A/D to steer. Space to brake")]
     ];
     controls.push([L("수배", "Wanted"), L("차를 빼앗거나 사람이나 남의 차를 치면 신고가 들어올 수 있습니다. 오른쪽 아래 별이 뜨면 순찰차가 들이받고, 차에서 내리면 순경이 쫓아와 주먹을 휘두릅니다.", "Stealing a vehicle or hitting someone or their car can get you reported. When stars appear in the lower right, patrol cars ram your vehicle. On foot, officers chase you and throw punches.")]);
+    controls.push([L("눈싸움", "Snowball"), L("눈이 쌓인 날 B 키나 ❄️ 단추로 눈뭉치를 던집니다. 맞은 사람이 되던지기도 해요.", "On snowy days press B or the ❄️ button to throw a snowball. People may throw one back.")]);
     // 셔틀 근무는 첫 정류장에서 시작한다(학교마다 이름이 달라 실제 정류장 이름을 쓴다)
     const home = K.shuttleJob?.stops?.[0] || K.shuttleJob?.route?.stops?.[0];
     const hn = home ? L(home.name, home.en || home.name) : L("첫", "first");

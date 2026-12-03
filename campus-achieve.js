@@ -36,6 +36,7 @@
     { id: "hide6", icon: "🐈‍⬛", t: ["고양이 탐정", "Cat detective"], d: ["숨은 고양이 여섯 종류 찾기", "Find 6 different hidden cats"], xp: 200, goal: 6, val: () => K.hideseek ? Object.keys(K.hideseek.state.found).length : 0 },
     { id: "rush5", icon: "🛵", t: ["야식 배달 에이스", "Late-night delivery ace"], d: ["배달 러시 한 판에 다섯 건", "Make 5 deliveries in one rush"], xp: 120, goal: 5, val: () => K.rush ? K.rush.state.best : 0 },
     { id: "chest5", icon: "🎁", t: ["상자 수집가", "Chest opener"], d: ["보상 상자 다섯 개 열기", "Open 5 reward chests"], xp: 100, goal: 5, val: () => n("chest") },
+    { id: "photohunt3", icon: "🔍", t: ["사진 속 그 자리", "The spot in the photo"], d: ["사진 찾기 세 번 성공", "Solve 3 photo hunts"], xp: 120, goal: 3, val: () => K.photohunt ? K.photohunt.state.n : 0 },
     { id: "night", icon: "🌙", t: ["밤 산책자", "Night owl"], d: ["밤 캠퍼스를 1km 걷기", "Walk 1 km on campus at night"], xp: 80, goal: 1000, val: () => Math.floor(n("nightwalk")), unit: "m" },
     { id: "rain", icon: "☔", t: ["비 오는 날의 산책", "Walking in the rain"], d: ["비나 눈 올 때 300m 걷기", "Walk 300 m in rain or snow"], xp: 80, goal: 300, val: () => Math.floor(n("rainwalk")), unit: "m" },
     { id: "landmark3", icon: "🗿", t: ["명소 순례", "Landmark pilgrim"], d: ["랜드마크 세 곳", "Visit 3 landmarks"], xp: 90, goal: 3, val: () => n("landmark") },

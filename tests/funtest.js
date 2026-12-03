@@ -1,7 +1,7 @@
 // 놀이 모듈: 코인 줍기와 콤보, 황금 배지, 캠퍼스 달리기 완주, 업적 알림과 목록이 오류 없이 도는지
 module.exports = async ({ browser, base, out }) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errs = [];
-  page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
+  page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/net::ERR_/.test(m.text())) errs.push(m.text()); }); // 바깥 주소(날씨 등)는 테스트 환경에서 막힐 수 있다
   await page.goto(base + "index.html?gfx=low&server=off", { waitUntil: "commit" });
   await page.waitForFunction(() => window.__g && window.__g.player && window.__g.coins && window.__g.race && window.__g.achieve, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
@@ -24,6 +24,8 @@ module.exports = async ({ browser, base, out }) => {
     if (tB) { P.x = tB.c[0]; P.z = tB.c[1]; await wait(300); } o.rushN = K.rush.active ? K.rush.active.n : -1; K.rush.stop(); o.rushRuns = K.rush.state.runs;
     o.weekly = K.weekly.list().length; K.weekly.state.chests = 1; o.chest = K.weekly.chest(); await wait(100);
     o.weeklyEl = !!document.querySelector("#daily .weekly");
+    K.closeCard(); K.photohunt.open(); o.phImg = (document.querySelector(".ph-img")?.src || "").length; K.closeCard();
+    const pt = K.photohunt.target; P.x = pt.x; P.z = pt.z; K.player.cam.yaw = pt.yaw + Math.PI; await wait(700); o.ph = K.photohunt.state.done;
     o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
     return o;
@@ -34,7 +36,9 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-race.png` });
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.style.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-style.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
+  await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

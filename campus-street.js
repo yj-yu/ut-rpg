@@ -638,12 +638,41 @@
     stats.fenceM = Math.round(fenceM);
 
     /* ---------- 13. 랜드마크 둘레 포장 광장 ---------- */
+    const waterA = (D.a || []).filter(a => /water|basin|reservoir|fountain/.test(a.t) && a.p);
     for (const lm of (K.campusLandmarks && K.campusLandmarks.list) || []) {
       if (!lm.o || lm.o.kind === "gate" || lm.o.kind === "ship" || !near(lm.x, lm.z)) continue;
       const rr = Math.min(14, Math.max(5, lm.r || 8)), ring = [];
       for (let k = 0; k < 20; k++) { const a1 = k / 20 * 2 * PI; ring.push([lm.x + Math.cos(a1) * rr, lm.z + Math.sin(a1) * rr]); }
       if (ring.some(q => bAt(q[0], q[1]))) continue;
+      if (lm.o.kind === "fountain" || waterA.some(a => ring.some(q => pip(q[0], q[1], a.p)) || pip(lm.x, lm.z, a.p))) continue; // 물 위(연못 분수)는 광장을 깔지 않는다
       fillPoly(ring, side, FY + .004, new T.Color("#e8dccb"));
+      // 광장 가장자리 화강석 테두리, 둘레 벤치와 볼라드 조명, 이름 표석
+      for (let k = 0; k < ring.length; k++) {
+        const a = ring[k], c = ring[(k + 1) % ring.length], ya = gY(a[0], a[1]) + FY, yc = gY(c[0], c[1]) + FY;
+        const ox = (a[0] - lm.x) / rr, oz = (a[1] - lm.z) / rr, qx = (c[0] - lm.x) / rr, qz = (c[1] - lm.z) / rr;
+        curb.quad([a[0], ya + .12, a[1]], [c[0], yc + .12, c[1]], [c[0] - qx * .35, yc + .12, c[1] - qz * .35], [a[0] - ox * .35, ya + .12, a[1] - oz * .35], [0, 1, 0], CURB);
+        curb.quad([a[0], ya - .05, a[1]], [c[0], yc - .05, c[1]], [c[0], yc + .12, c[1]], [a[0], ya + .12, a[1]], [ox, 0, oz], CURBS);
+      }
+      let sd = Math.floor(((lm.x * 7.1 + lm.z * 3.3) % 1 + 1) * 1e5); const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const a0 = rnd() * 2 * PI;
+      for (let k = 0; k < 4; k++) {
+        const ang = a0 + k * PI / 2, bx = lm.x + Math.cos(ang) * (rr - 1.4), bz = lm.z + Math.sin(ang) * (rr - 1.4);
+        if (!free(bx, bz, .8)) continue;
+        const W = [bx, gY(bx, bz) + FY, bz, Math.atan2(lm.x - bx, lm.z - bz)];
+        put(box(1.8, .08, .45), "#b98a55", W, [0, .46, 0]); put(box(1.8, .42, .06), "#b98a55", W, [0, .72, -.22]);
+        for (const sx of [-.75, .75]) put(box(.08, .46, .45), "#4b535c", W, [sx, .23, 0]);
+        const lx = lm.x + Math.cos(ang + PI / 4) * (rr - .6), lz = lm.z + Math.sin(ang + PI / 4) * (rr - .6);
+        if (free(lx, lz, .3)) { const W2 = [lx, gY(lx, lz) + FY, lz, 0]; put(cyl(.1, .12, .8, 8), "#3c4148", W2, [0, .4, 0]); put(cyl(.11, .11, .14, 8), "#f3e7c2", W2, [0, .74, 0]); }
+      }
+      const nm = LL(lm.name);
+      if (nm && !LOW) {
+        const ang = Math.atan2(SZ - lm.z, SX - lm.x), px = lm.x + Math.cos(ang) * (rr - 2.4), pz = lm.z + Math.sin(ang) * (rr - 2.4);
+        if (free(px, pz, .6)) {
+          const W = [px, gY(px, pz) + FY, pz, Math.atan2(Math.cos(ang), Math.sin(ang))];
+          put(box(1.3, .7, .3), "#5d5a55", W, [0, .35, 0]);
+          label(nm, W, [0, .4, .16], 1.15, .3, { bg: "#5d5a55", fg: "#f1ead8", pri: 3.6, serif: true });
+        }
+      }
       stats.plazas = (stats.plazas || 0) + 1;
     }
 

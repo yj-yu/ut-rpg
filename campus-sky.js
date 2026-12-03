@@ -26,7 +26,7 @@
         " c += sc * (pow(s, mix(5.0, 12.0, smoothstep(0.0, 0.3, sy))) * 0.28 + pow(s, 600.0) * 0.9) * uSun;",
         // 지평선 아래는 안개 색뿐이라 별과 구름 계산을 건너뛴다. 별과 달은 밤에만, 하늘이 구름으로 덮이면(비, 눈, 흐림) 가려진다
         " if (y > 0.0) {",
-        "  float st = 0.0, un = uNight * (1.0 - smoothstep(0.6, 0.85, uCover)); if (un > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un;",
+        "  float st = 0.0, un = uNight * (1.0 - smoothstep(0.6, 0.85, uCover)); if (un > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un * (0.6 + 0.4 * sin(uTime * (1.5 + 3.0 * h(q + 1.7)) + h(q + 3.1) * 40.0) * (1.0 - smoothstep(0.2, 0.7, y) * 0.6));",
         // 달: 시각 따라 하늘을 가로지르는 둥근 원판과 옅은 달무리. 원판 안에 무늬를 조금 넣는다
         "   float m = dot(d, uMoonDir); float disk = smoothstep(0.99955, 0.99975, m);",
         // 달의 위상(실제 날짜): 원판 위 좌표(u: 서쪽, v: 위)로 밝은 쪽을 가른다. 차는 달은 서쪽이, 기우는 달은 동쪽이 밝다

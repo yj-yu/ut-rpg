@@ -1,4 +1,4 @@
-// 밤 차 불빛: 21시로 맞추면 차 앞뒤 등과 길바닥 불빛이 켜지고, 낮 12시면 꺼져야 한다. 콘솔 오류 없어야 한다.
+// 밤 차 불빛: 21시로 맞추면 차 앞뒤 등과 길바닥 불빛이 켜지고, 낮 12시면 꺼져야 한다(낮엔 속도를 줄이는 차의 브레이크 등만). 콘솔 오류 없어야 한다.
 // node tests/run.js tests/carlightstest.js /tmp/out
 module.exports = async ({ browser, base, out }) => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 640 } }), errs = [];
@@ -11,8 +11,9 @@ module.exports = async ({ browser, base, out }) => {
   await page.screenshot({ path: `${out}/carlights-night.png` });
   await page.evaluate(() => __g.clock.setTime(12, 0));
   await page.waitForTimeout(500);
-  const day = await page.evaluate(() => ({ on: __g.carLights.on, vis: __g.carLights.lamps.visible }));
+  await page.waitForTimeout(3000);
+  const day = await page.evaluate(() => ({ on: __g.carLights.on, pools: __g.carLights.pools.visible, lamps: __g.carLights.lamps.count, braking: __g.carLights.braking }));
   console.log("INFO", JSON.stringify({ night, day }));
-  if (!night.on || !(night.lamps > 0) || day.on || day.vis) throw Error("car lights wrong " + JSON.stringify({ night, day }));
+  if (!night.on || !(night.lamps > 0) || day.on || day.pools || day.lamps > day.braking * 2) throw Error("car lights wrong " + JSON.stringify({ night, day }));
   if (errs.length) throw Error(errs.join("\n"));
 };

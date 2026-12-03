@@ -1,12 +1,12 @@
 /* campus-breath.js: 바깥이 추우면(실제 기온 4°C 이하, 또는 눈) 숨 쉴 때마다 입김이 하얗게 피어오른다. 뛰면 더 자주 나온다.
-   내 둘레 걷는 사람들도 입김을 낸다. 점 64개짜리 Points 하나(그리기 호출 1번)에 점마다 크기와 투명도를 따로 준다. 건물 안, 차 안에서는 안 나온다.
+   내 둘레 걷는 사람들도 입김을 내고, 40m 안 차는 꽁무니에서 배기 김을 뿜는다. 점 96개짜리 Points 하나(그리기 호출 1번)에 점마다 크기와 투명도를 따로 준다. 건물 안, 차 안에서는 안 나온다.
    기온은 campus-weather.js(KRPG.weather.temp)를 읽는다. 끄기: ?breath=off. API: KRPG.breath {on, live} */
 (function () {
   "use strict";
   const K = window.KRPG;
   if (new URLSearchParams(location.search).get("breath") === "off") return;
   K.onBuilt(function () {
-    const T = K.T, N = 64, pos = new Float32Array(N * 3), sz = new Float32Array(N), al = new Float32Array(N);
+    const T = K.T, N = 96, pos = new Float32Array(N * 3), sz = new Float32Array(N), al = new Float32Array(N);
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("aSize", new T.BufferAttribute(sz, 1)); geo.setAttribute("aAlpha", new T.BufferAttribute(al, 1));
     const mat = new T.ShaderMaterial({
@@ -32,7 +32,7 @@
       }
     }
     // 가까이 걷는 사람들(25m 안, 많아야 8명)도 저마다 박자로 입김을 낸다
-    const pedNext = new WeakMap();
+    const pedNext = new WeakMap(), carNext = new WeakMap();
     K.onFrame(function (dt) {
       const P = K.player, W = K.weather; if (!P) return;
       const temp = W?.temp, cold = (Number.isFinite(temp) && temp <= 4) || W?.kind === "snow";
@@ -46,6 +46,19 @@
           if (Math.abs(q.position.x - P.pos.x) > 25 || Math.abs(q.position.z - P.pos.z) > 25) continue; c++;
           const nt = (pedNext.get(q) ?? Math.random() * 2) - dt;
           if (nt <= 0) { puff(q.position.x, q.position.y + 1.58 * (q.stature || 1), q.position.z, q.yaw || 0, 1.2, false, 3); pedNext.set(q, 1.8 + Math.random() * 1.2); } else pedNext.set(q, nt);
+        }
+      }
+      // 차 배기 김: 시동 걸린(보이는) 차 다섯 대까지, 뒤쪽 낮은 곳에서 뒤로 뿜는다(내가 탄 차도)
+      if (cold && !K.inside) {
+        let c = 0;
+        for (const v of K.vehicles?.fleet || []) {
+          if (c >= 5) break; if (!v.mesh?.visible || v.exploded || v.mode === "wreck" || v.mode === "parked" || v.alt > .5 || (v.spec?.width || 1.8) < 1) continue;
+          if (Math.abs(v.x - P.pos.x) > 40 || Math.abs(v.z - P.pos.z) > 40) continue; c++;
+          const nt = (carNext.get(v) ?? Math.random()) - dt;
+          if (nt <= 0) {
+            const L = v.spec?.length || 4.5, back = v.yaw + Math.PI, bx = v.x - Math.sin(v.yaw) * (L / 2 + .1) + Math.cos(v.yaw) * .45, bz = v.z - Math.cos(v.yaw) * (L / 2 + .1) - Math.sin(v.yaw) * .45;
+            puff(bx, (K.hAt ? K.hAt(v.x, v.z) : v.mesh.position.y) + .35, bz, back, .3, false, 2); carNext.set(v, .5 + Math.random() * .4);
+          } else carNext.set(v, nt);
         }
       }
       let live = 0;

@@ -355,7 +355,23 @@
       put(cyl(.33, .33, .06, 16), "#2c6ab1", W, [2.6, 2.85, .55], [PI / 2, 0, 0]);
       label("BUS", W, [2.6, 2.85, .59], .46, .2, { bg: "#2c6ab1", fg: "#ffffff", cell: "bus", back: true, pri: 1 });
       if (named++ < (LOW ? 4 : 10)) label(s.name, W, [0, 2.62, 1.06], 3.4, .36, { bg: "#1e3f6e", fg: "#ffffff", pri: 2 });
-      if (named === 1) K.gateStop = { x, z, name: s.name };
+      if (named === 1) {
+        K.gateStop = { x, z, name: s.name };
+        // 정문 정류장: 지붕 끝 학교 색 띠, 옆 유리 광고판(학교 이름), 도착 안내 전광판
+        const sc = (S.colors && S.colors.main) || "#1e3f6e";
+        put(box(4.24, .2, .06), sc, W, [0, 2.62, .99]);
+        put(box(1.3, 1.5, .08), sc, W, [-1.2, 1.35, -.7]);
+        label(short, W, [-1.2, 1.6, -.65], 1.0, .34, { bg: sc, fg: "#ffffff", pri: 2.2 });
+        put(box(1.4, .3, .12), "#1b1d20", W, [.6, 2.38, .2]);
+        label(L("버스 곧 도착", "Bus arriving soon"), W, [.6, 2.38, .265], 1.3, .22, { bg: "#141518", fg: "#ffb43a", back: true, pri: 2.3 });
+      }
+      // 차도 가장자리 노란 정차 구역(앞뒤 8m)
+      {
+        const Pm = (a, o) => { const xx = nr.px + nr.ux * a + nr.nx * sd * o, zz = nr.pz + nr.uz * a + nr.nz * sd * o; return [xx, gY(xx, zz) + YR + .006, zz]; };
+        const o0 = nr.half - 2.8, o1 = nr.half - .25, w = .1;
+        mark.quad(Pm(-8, o0 - w), Pm(8, o0 - w), Pm(8, o0 + w), Pm(-8, o0 + w), null, YEL);
+        for (const a of [-8, 8]) mark.quad(Pm(a - w, o0), Pm(a + w, o0), Pm(a + w, o1), Pm(a - w, o1), null, YEL);
+      }
       stats.stops++;
     }
 
@@ -664,7 +680,7 @@
 
     /* ---------- 15. 건물 둘레 포장(물받이 띠), 모서리 빗물 홈통, 길가 소화전 ---------- */
     {
-      const AW_ = 1.1, AY = FY + .006, APC = new T.Color("#d3d0c8");
+      const AW_ = 1.1, AY = FY + .006, APC = new T.Color("#d3d0c8"), PLC = new T.Color("#8f8c86");
       let aprons = 0, pipes = 0;
       const nearB = (K.buildings || []).filter(B => near(B.c[0], B.c[1], LOW || MOB ? 360 : R)).sort((a, b) => Math.hypot(a.c[0] - SX, a.c[1] - SZ) - Math.hypot(b.c[0] - SX, b.c[1] - SZ)).slice(0, LOW ? 50 : 260);
       for (const B of nearB) {
@@ -674,6 +690,7 @@
         if (ll < 3) continue;
         let sg = 1; { const a = p[li], c = p[(li + 1) % n], nx = (c[1] - a[1]) / ll, nz = -(c[0] - a[0]) / ll; if (pip((a[0] + c[0]) / 2 + nx * .3, (a[1] + c[1]) / 2 + nz * .3, p)) sg = -1; }
         const en = []; for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; en.push([sg * (c[1] - a[1]) / l, -sg * (c[0] - a[0]) / l]); }
+        const plinth = B.b.in && B.top - gY(B.c[0], B.c[1]) > 5;
         const vn = p.map((q, i) => { const e0 = en[(i + n - 1) % n], e1 = en[i]; let x = e0[0] + e1[0], z = e0[1] + e1[1]; const l = Math.hypot(x, z) || 1; x /= l; z /= l; const m = 1 / Math.max(.5, x * e1[0] + z * e1[1]); return [x * m, z * m]; });
         for (let i = 0; i < n; i++) {
           const a = p[i], c = p[(i + 1) % n], na = vn[i], nc = vn[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < .5) continue;
@@ -684,6 +701,8 @@
             const mo = P((t0 + t1) / 2, AW_ * .7);
             if (bAt(mo[0], mo[2]) || onOther(mo[0], mo[2], null, 0)) continue;
             side.quad(P(t0, -.06), P(t1, -.06), P(t1, AW_), P(t0, AW_), null, APC);
+            // 1층 아래 돌 띠(물막이 화강석), 벽에서 3cm 나와서
+            if (plinth) { const a0 = P(t0, .03), a1 = P(t1, .03); curb.quad([a0[0], a0[1] - .15, a0[2]], [a1[0], a1[1] - .15, a1[2]], [a1[0], a1[1] + .5, a1[2]], [a0[0], a0[1] + .5, a0[2]], [en[i][0], 0, en[i][1]], PLC); }
           }
         }
         aprons++;

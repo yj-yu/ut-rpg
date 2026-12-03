@@ -44,6 +44,10 @@ module.exports = async ({ browser, base, out }) => {
     o.quiz = K.quiz.state.right; K.closeCard();
     // 빙고: 윗줄을 정해 두고 이벤트로 채우기
     { const B = K.bingo.state; B.cells.splice(0, 3, "pet", "meal", "photo"); B.n = {}; B.lines = []; B.full = 0; ["pet", "pet", "meal", "photo", "photo"].forEach(e => K.bingo.bump(e)); o.bingo = B.lines.length; K.bingo.open(); o.bgGrid = document.querySelectorAll("#card .bg.on").length; K.closeCard(); }
+    // 합주: 시작하고 음표 시간마다 자동으로 눌러 S등급 확인(시간은 몰래 당긴다)
+    K.band.start(); { const G = K.band.game; G.t0 -= 29.5; for (const n of G.song.notes) { if (!n.hit) { G.t0 = performance.now() / 1000 - n.t; K.band.judge(n.lane); } } G.t0 = performance.now() / 1000 - 31; } await wait(400); o.band = K.band.state.s;
+    // 눈사람: 눈을 쌓아 두고 몸통 굴려 놓고, 머리 굴려 얹기
+    { const W = K.weather || (K.weather = {}); W.snow = 1; K.snowroll.press(); for (let i = 0; i < 20; i++) { P.x += 1.5; await wait(60); } K.snowroll.press(); K.snowroll.press(); for (let i = 0; i < 6; i++) { P.z += 1.5; await wait(120); } const b = K.snowroll.base; P.x = b.x - 1; P.z = b.z; await wait(200); K.snowroll.press(); o.snowman = K.snowroll.made; o.snowDbg = [W.snow, K.inside, b.r]; }
     K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
@@ -61,6 +65,10 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-bingo.png` });
   await page.evaluate(() => { window.__g.closeCard(); window.__g.quiz.state.done = 0; window.__g.quiz.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-quiz.png` });
+  await page.evaluate(() => { const K = window.__g; K.closeCard(); K.band.start(); K.band.game.t0 -= 8; });
+  await page.waitForTimeout(300); await page.screenshot({ path: `${out}/fun-band.png` }); await page.evaluate(() => window.__g.band.stop());
+  await page.evaluate(() => { const K = window.__g, P = K.player.pos; const m = K.scene.getObjectByName('snowroll-man'); if (m) { P.x = m.position.x - 3; P.z = m.position.z - 3; K.player.cam.dist = 5; } });
+  await page.waitForTimeout(500); await page.screenshot({ path: `${out}/fun-snowman.png` });
   const car = await page.evaluate(async () => { const K = window.__g, P = K.player.pos; K.closeCard();
     const v = K.vehicles.fleet.find(v => !v.driver && v.type !== "shuttle" && !v.police) || K.vehicles.fleet[0];
     K.carstyle.set("sticker"); K.achieve.state.got.drive3k = 1; K.carstyle.set("school"); K.achieve.state.got.streak3 = 1; K.carstyle.set("flag");
@@ -70,7 +78,7 @@ module.exports = async ({ browser, base, out }) => {
   if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

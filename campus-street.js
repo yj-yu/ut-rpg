@@ -900,6 +900,58 @@
       stats.offFronts = fronts; stats.wallAC = acs; stats.offTanks = tanks;
     }
 
+    /* ---------- 18. 캠퍼스 안: 과속방지턱, 입구 옆 자판기와 분리수거함, 큰 건물 꼭대기 이름 ---------- */
+    {
+      // 과속방지턱: 캠퍼스 안 차도, 120m 남짓마다(노란 검은 줄)
+      let bumps = 0; const bmax = LOW ? 8 : 40;
+      for (const r of D.r || []) {
+        const rw = roadWidth(r.t); if (!rw || r.tu || !r.p || !DRIVE.test(r.t) || /^(trunk|primary|motorway)/.test(r.t)) continue;
+        let acc = 50; const ow = roads.find(o => o.r === r);
+        for (let i = 0; i < r.p.length - 1 && bumps < bmax; i++) {
+          const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue;
+          const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+          for (let s = 0; s < L; s += 5) {
+            acc += 5; if (acc < 120) continue;
+            const x = a[0] + ux * s, z = a[1] + uz * s;
+            if (!inCampus(x, z) || !near(x, z, LOW || MOB ? 360 : 700) || onOther(x, z, ow, 1) || crossings.some(c => Math.hypot(c.x - x, c.z - z) < 15)) continue;
+            const W = [x, gY(x, z) + YR, z, Math.atan2(ux, uz)], n = Math.max(4, Math.round(rw / .9)), sw = rw / n;
+            for (let k = 0; k < n; k++) put(box(sw, .07, 1.4), k % 2 ? "#26272a" : "#e2b43a", W, [-rw / 2 + sw * (k + .5), .02, 0]);
+            put(box(rw, .04, 1.9), "#3a3b3e", W, [0, 0, 0]);
+            bumps++; acc = 0; (K.streetBumps = K.streetBumps || []).push({ x, z, y: gY(x, z), nx: ux, nz: uz });
+          }
+        }
+      }
+      // 입구 옆 자판기와 분리수거함
+      let vend = 0;
+      entrances.slice(0, LOW ? 6 : 30).forEach((en, i) => {
+        if (i % 2) return;
+        const B = en.B, yaw = en.yaw, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
+        for (const sd of [1, -1]) {
+          const x = en.x - fx * 1.9 + rx * sd * 4.2, z = en.z - fz * 1.9 + rz * sd * 4.2; if (!free(x, z, .4) || onOther(x, z, null, .5)) continue;
+          const W = [x, gY(x, z) + .02, z, yaw];
+          put(box(1.0, 1.85, .75), i % 4 ? "#c8312f" : "#2c5aa0", W, [0, .93, 0]);
+          put(box(.78, 1.0, .03), "#dfe6ea", W, [-.05, 1.2, .38]);
+          for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) put(box(.12, .2, .02), ["#e45b4f", "#f2c14e", "#4f9de4", "#56b06a"][(k + j) % 4], W, [-.4 + j * .18, .85 + k * .28 + .1, .395]);
+          put(box(.22, .5, .03), "#1d2024", W, [.38, 1.25, .38]);
+          put(box(.6, .14, .03), "#1d2024", W, [0, .32, .38]);
+          ["#2f7d4a", "#2c5aa0", "#c9a227", "#8a8f93"].forEach((c, j) => { const bx = x + rx * (1.0 + j * .55), bz = z + rz * (1.0 + j * .55); if (free(bx, bz, .25)) { const W2 = [bx, gY(bx, bz) + .02, bz, yaw]; put(box(.48, .9, .5), c, W2, [0, .45, 0]); put(box(.5, .05, .52), "#e6e6e2", W2, [0, .92, 0]); } });
+          vend++; (K.streetVend = K.streetVend || []).push({ x, z, y: gY(x, z), nx: fx, nz: fz }); break;
+        }
+      });
+      // 큰 캠퍼스 건물 꼭대기 벽에 건물 이름(가까운 몇 곳)
+      let tops = 0;
+      for (const en of entrances) {
+        if (tops >= (LOW ? 3 : 12)) break;
+        const B = en.B, nm = B.b.n && ((window.I18N && I18N.lang === "en" && B.b.en) || B.b.n); if (!nm || nm.length > 16) continue;
+        const y0 = gY(en.x, en.z), h = B.top - y0; if (h < 14) continue;
+        const fx = Math.sin(en.yaw), fz = Math.cos(en.yaw), x = en.x - fx * 2.5 + fx * .06, z = en.z - fz * 2.5 + fz * .06;
+        const w = Math.min(18, nm.length * 1.45 + 1.2), W = [x, B.top - .25, z, en.yaw];
+        label(nm, W, [0, 0, 0], w, 1.6, { bg: "#00000000", fg: "#1f2a36", pri: 3.65, serif: false, clear: true });
+        tops++; (K.streetTops = K.streetTops || []).push({ x, z, y: B.top, nx: fx, nz: fz });
+      }
+      stats.bumps = bumps; stats.vending = vend; stats.topNames = tops;
+    }
+
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;
     if (labels.length) {
@@ -916,8 +968,8 @@
         if (l.cell === "map") { drawMap(g, 0, 0, MAPW, MAPH, l.at); l.uv = uvOf(0, 0, MAPW, MAPH); done.set(k, l.uv); continue; }
         if (ci >= cells.length) { l.skip = true; stats.labelSkip = (stats.labelSkip || 0) + 1; continue; }
         const [x0, y0] = cells[ci++], ar = l.w / l.h, ch = Math.min(CH, CW / ar), cw = Math.min(CW, ch * ar);
-        g.fillStyle = l.bg || "#30353c"; g.fillRect(x0, y0, cw, ch);
-        if (!l.serif) { g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 3; g.strokeRect(x0 + 4, y0 + 4, cw - 8, ch - 8); }
+        if (!l.clear) { g.fillStyle = l.bg || "#30353c"; g.fillRect(x0, y0, cw, ch); }
+        if (!l.serif && !l.clear) { g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 3; g.strokeRect(x0 + 4, y0 + 4, cw - 8, ch - 8); }
         g.fillStyle = l.fg || "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
         let fs = Math.floor(ch * .62); do { g.font = FONT(fs, l.serif); fs -= 2; } while (g.measureText(l.text).width > cw - ch * .5 && fs > 10);
         if (l.serif) { g.fillStyle = "rgba(255,255,255,.35)"; g.fillText(l.text, x0 + cw / 2 + 1.5, y0 + ch / 2 + 2.5); g.fillStyle = l.fg; }
@@ -939,7 +991,7 @@
         }
       }
       st.u = uvs;
-      textMesh = st.mesh(new T.MeshStandardMaterial({ map: tex, roughness: .55, metalness: .05, polygonOffset: true, polygonOffsetFactor: -2 }), "street-labels");
+      textMesh = st.mesh(new T.MeshStandardMaterial({ map: tex, roughness: .55, metalness: .05, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2 }), "street-labels");
       if (textMesh) textMesh.receiveShadow = false;
     }
 
@@ -982,13 +1034,34 @@
     const sideMat = new T.MeshStandardMaterial({ map: paverTex, vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const markMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     for (let i = 0; i < curb.p.length / 3; i++) { props.p.push(curb.p[i * 3], curb.p[i * 3 + 1], curb.p[i * 3 + 2]); props.n.push(curb.n[i * 3], curb.n[i * 3 + 1], curb.n[i * 3 + 2]); props.c.push(curb.c[i * 3], curb.c[i * 3 + 1], curb.c[i * 3 + 2]); }
-    const aM = asph.mesh(asphMat, "street-asphalt"), sM = side.mesh(sideMat, "street-sidewalk"), mM = mark.mesh(markMat, "street-markings");
-    let pM = null;
-    if (props.p.length) {
-      const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(props.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(props.n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(props.c, 3)); g.computeBoundingSphere();
-      pM = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08 })); pM.name = "street-props"; pM.matrixAutoUpdate = false;
-      pM.castShadow = !LOW; pM.receiveShadow = K.renderer.shadowMap.enabled; K.scene.add(pM);
+    // 200m 칸으로 나눠 메시를 만든다: 카메라 뒤와 먼 칸은 그리지 않는다(절두체 컬링 + 거리)
+    const TILE = 200, tileGroups = [];
+    function tiled(P, N, U, C, mat, name, shadow) {
+      if (!P.length) return null;
+      const bk = new Map();
+      for (let t = 0; t < P.length / 9; t++) {
+        const o = t * 9, cx = (P[o] + P[o + 3] + P[o + 6]) / 3, cz = (P[o + 2] + P[o + 5] + P[o + 8]) / 3, k = Math.floor(cx / TILE) + "," + Math.floor(cz / TILE);
+        let b = bk.get(k); if (!b) bk.set(k, b = []); b.push(t);
+      }
+      const grp = new T.Group(); grp.name = name; grp.matrixAutoUpdate = false;
+      for (const [, list] of bk) {
+        const p = new Float32Array(list.length * 9), n = new Float32Array(list.length * 9), u = U && U.length ? new Float32Array(list.length * 6) : null, c = C && C.length ? new Float32Array(list.length * 9) : null;
+        list.forEach((t, j) => { for (let q = 0; q < 9; q++) { p[j * 9 + q] = P[t * 9 + q]; n[j * 9 + q] = N[t * 9 + q]; if (c) c[j * 9 + q] = C[t * 9 + q]; } if (u) for (let q = 0; q < 6; q++) u[j * 6 + q] = U[t * 6 + q]; });
+        const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("normal", new T.BufferAttribute(n, 3));
+        if (u) g.setAttribute("uv", new T.BufferAttribute(u, 2)); if (c) g.setAttribute("color", new T.BufferAttribute(c, 3));
+        g.computeBoundingSphere();
+        const m = new T.Mesh(g, mat); m.name = name; m.matrixAutoUpdate = false; m.receiveShadow = K.renderer.shadowMap.enabled; m.castShadow = !!shadow; grp.add(m);
+      }
+      grp.userData.tris = P.length / 9; K.scene.add(grp); tileGroups.push(grp); return grp;
     }
+    const aM = tiled(asph.p, asph.n, asph.u, asph.c, asphMat, "street-asphalt"), sM = tiled(side.p, side.n, side.u, side.c, sideMat, "street-sidewalk"), mM = tiled(mark.p, mark.n, null, mark.c, markMat, "street-markings");
+    const pM = tiled(props.p, props.n, null, props.c, new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08 }), "street-props", !LOW);
+    // 먼 칸 숨기기(휴대폰 520m, 그 밖 900m 너머). 시야 거리 안은 그대로 둔다
+    const FAR = LOW || MOB ? 520 : 900; let ft = 0;
+    K.onFrame((dt, end, wallDt) => {
+      if ((ft += wallDt || dt) < .4) return; ft = 0; const cp = K.camera.position;
+      for (const grp of tileGroups) for (const m of grp.children) { const sp = m.geometry.boundingSphere; m.visible = Math.hypot(sp.center.x - cp.x, sp.center.z - cp.z) - sp.radius < FAR; }
+    });
     // 젖은 날: 아스팔트와 보도블록이 어둡고 반들거린다
     let wt = 0, lastWet = -1;
     K.onFrame((dt, end, wallDt) => {
@@ -996,7 +1069,7 @@
       const wet = Math.round(((K.weather && K.weather.wet) || 0) * 20) / 20; if (wet === lastWet) return; lastWet = wet;
       asphMat.roughness = .92 - .55 * wet; asphMat.color.setScalar(1 - .35 * wet); sideMat.roughness = .9 - .4 * wet; sideMat.color.setScalar(1 - .25 * wet);
     });
-    const tris = m => m ? m.geometry.attributes.position.count / 3 : 0;
+    const tris = m => !m ? 0 : m.userData && m.userData.tris != null ? m.userData.tris : m.geometry.attributes.position.count / 3;
     K.street = { counts: stats, groundY: gY, roadWidth, meshes: { asphalt: aM, sidewalk: sM, markings: mM, props: pM, labels: textMesh }, stone: stoneAt, board: boardAt,
       tris: tris(aM) + tris(sM) + tris(mM) + tris(pM) + tris(textMesh), ms: Math.round(performance.now() - t0) };
   });

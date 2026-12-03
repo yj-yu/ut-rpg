@@ -189,5 +189,37 @@
   }
   K.onBuilt(() => { if (K.coachFirst) setTimeout(() => coach(true), 2500); });
 
+  /* 미니맵 아래 시계: 누르면 날짜와 시간 조절 단추를 펼치고 접는다(손가락 기기에서만 접혀 있음) */
+  K.onBuilt(() => setTimeout(() => {
+    const t = $("gk-time"); if (!t) return;
+    t.addEventListener("click", e => { if (!body.classList.contains("mb-touch") || e.target.closest("button")) return; t.classList.toggle("mb-open"); });
+  }, 0));
+
+  /* 큰 지도(#kaist-map): 휠이 없는 손가락 기기에 두 손가락 확대와 +, − 단추. 지도 모듈의 휠 처리(한 번에 16%)를 그대로 부른다 */
+  K.onBuilt(() => setTimeout(() => {
+    const cv = $("gk-map-canvas"), dlg = $("kaist-map"); if (!cv || !dlg) return;
+    const wheel = dir => cv.dispatchEvent(new WheelEvent("wheel", { deltaY: dir, bubbles: true, cancelable: true }));
+    const pts = new Map(); let base = 0;
+    const gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener("touchstart", e => { for (const t of e.changedTouches) pts.set(t.identifier, { x: t.clientX, y: t.clientY }); if (pts.size === 2) base = gap(); }, { passive: true });
+    cv.addEventListener("touchmove", e => {
+      for (const t of e.changedTouches) if (pts.has(t.identifier)) pts.set(t.identifier, { x: t.clientX, y: t.clientY });
+      if (pts.size !== 2 || !base) return;
+      const r = gap() / base;
+      if (r > 1.16) { wheel(-1); base = gap(); } else if (r < 1 / 1.16) { wheel(1); base = gap(); }
+    }, { passive: true });
+    const end = e => { for (const t of e.changedTouches) pts.delete(t.identifier); base = pts.size === 2 ? gap() : 0; };
+    cv.addEventListener("touchend", end, { passive: true }); cv.addEventListener("touchcancel", end, { passive: true });
+    const zoom = document.createElement("div"); zoom.className = "mb-mapzoom";
+    for (const [t, d, label] of [["+", -1, L("확대", "Zoom in")], ["−", 1, L("축소", "Zoom out")]]) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", label);
+      b.addEventListener("click", () => { wheel(d); wheel(d); }); zoom.append(b);
+    }
+    cv.insertAdjacentElement("afterend", zoom);
+    const note = $("gk-map-status"), first = note?.textContent;
+    new MutationObserver(() => { if (dlg.open && touch() && note && note.textContent === first) note.textContent = L("끌어서 옮기고, 두 손가락이나 +, − 로 확대해요.", "Drag to pan. Pinch or use + and − to zoom."); })
+      .observe(dlg, { attributes: true, attributeFilter: ["open"] });
+  }, 0));
+
   K.mobileUI = { coach: () => coach(true), open: () => openSheet(true), close: () => openSheet(false), touch, fullscreen: toggleFull };
 })();

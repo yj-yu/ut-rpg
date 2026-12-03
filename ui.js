@@ -287,7 +287,7 @@
     K.on("close", closeCard);
 
     // 가까운 건물 찾기(4프레임에 한 번)
-    let near = null, f = 0;
+    let near = null, f = 0, miniAt = 0;
     K.onFrame(() => {
       if ((f++ & 3) === 0) {
         const P = K.player; let best = null, bd = 6;
@@ -317,7 +317,9 @@
         if(msg && h.textContent!==msg)h.textContent=msg;
         h.hidden = !msg || !!K.vehicles.transition || K.combat.down || K.combat.recovering || !$("card").hidden;
       }
-      drawMini();
+      // 미니맵: 접혀 있으면 안 그리고, 휴대폰에서는 초당 15번만(2D 캔버스 합성이 휴대폰에선 무겁다)
+      const now = performance.now(), mc = $("mini");
+      if (mc && mc.offsetParent !== null && (!K.mobile || now - miniAt > 66)) { miniAt = now; drawMini(); }
     });
   });
 })();

@@ -82,3 +82,22 @@ body.mb-land #mb-coach .mb-look{top:30%}
 @keyframes mbPop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#mb-coach .mb-tip,#mb-coach .mb-look{animation:none}}
 body.mb-port #mb-coach .mb-look{top:58%}
+
+/* 손가락 기기: 위쪽 판을 작게. 시계 조절과 날짜는 시계를 누르면 펼친다(.mb-open), '지도 크게'는 미니맵을 누르면 되니 숨긴다 */
+body.mb-touch #hud #gk-mini-panel .gk-mini-head button:not(.pn-minb):not(.pn-xb){display:none}
+body.mb-touch #hud #gk-mini-panel #gk-time:not(.mb-open) .gk-time-controls,body.mb-touch #hud #gk-mini-panel #gk-time:not(.mb-open) .gk-date{display:none}
+body.mb-touch #hud #gk-mini-panel #gk-time{cursor:pointer}
+body.mb-touch #hud #gk-mini-panel #gk-time .gk-clock{font-size:15px}
+body.mb-port #hud #stat:not(.pn-min){min-width:0;width:150px;padding:6px 9px;font-size:12px}
+body.mb-port #hud #stat .gk-status-head{font-size:13px;margin-bottom:2px}
+body.mb-port #hud #lvl{font-size:13.5px}
+body.mb-port #hud #title{font-size:11px;margin-top:1px}
+body.mb-port #hud #stat .vitals{font-size:11px}
+body.mb-port #hud #overview{gap:4px}
+body.mb-port #hud #overview>:not(#stat){font-size:12px;max-width:min(210px,calc(100vw - 150px))}
+body.mb-port #hud #shuttle-shift{padding:5px 8px}
+
+/* 큰 지도의 확대 단추(손가락 기기만) */
+#kaist-map .mb-mapzoom{display:none}
+body.mb-touch #kaist-map .mb-mapzoom{display:flex;flex-direction:column;gap:6px;position:absolute;right:26px;bottom:56px;z-index:2}
+body.mb-touch #kaist-map .mb-mapzoom button{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff40;background:#17222ce6;color:#fff;font-size:22px;font-weight:700;line-height:1;touch-action:manipulation}

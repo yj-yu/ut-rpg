@@ -559,6 +559,18 @@
       return true;
     }
 
+    // 내가 모는 차가 빠르게 다가오면 옆으로 비켜선다(차 앞 9m, 차 폭 양옆 1.2m 안).
+    function dodge(person, dt) {
+      const v = K.vehicles?.active;
+      if (!v || Math.abs(v.speed) < 3 || v.alt > 2.4) return false;
+      const p = person.position, dx = p.x - v.x, dz = p.z - v.z, sg = Math.sign(v.speed);
+      const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+      const along = (dx * fx + dz * fz) * sg, side = dx * rx + dz * rz;
+      if (along < 0 || along > v.spec.length / 2 + 9 || Math.abs(side) > v.spec.width / 2 + 1.2) return false;
+      const away = side >= 0 ? 1 : -1;
+      return walkTo(person, p.x + rx * away * 2, p.z + rz * away * 2, 3.4, dt);
+    }
+
     function updatePerson(person, index, dt) {
       const p = person.position, dist = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
       person.assaultTime = Math.max(0, (person.assaultTime || 0) - dt);
@@ -609,7 +621,13 @@
         } else {
           person.windup = 0;
           const [x, z] = person.route[person.next];
-          if (Math.hypot(x - p.x, z - p.z) < .22) person.next = 1 - person.next;
+          if (dodge(person, dt)) step = .67;
+          else if (person.wait > 0) person.wait = Math.max(0, person.wait - dt);
+          else if (Math.hypot(x - p.x, z - p.z) < .22) {
+            // 길 끝에서 잠깐 멈췄다 돌아선다. 같이 걷는 두 사람은 속도가 같아 같은 시간만큼 쉰다.
+            person.next = 1 - person.next; person.laps = (person.laps || 0) + 1;
+            person.wait = .6 + ((person.laps * 7 + Math.round(person.pace * 100)) % 5) * .55;
+          }
           else if (walkTo(person, x, z, person.pace, dt)) step = .44;
           else person.next = 1 - person.next;
         }

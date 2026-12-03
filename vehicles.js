@@ -1615,7 +1615,9 @@
         const ahead=passPoint(route,v.s+gap,v.pass);
         const occupied=fleet.some(o => o!==v && contains(o,ahead.x,ahead.z,o.mode==="traffic" ? .36 : .12));
         const onFoot=!active && !passenger && Math.hypot(P.pos.x-ahead.x,P.pos.z-ahead.z)<1.55;
-        const advance=Math.min(speed*dt,remaining);
+        // 앞이 막히면 바로 서지 않고 부드럽게 줄여 선다(앞 확인 거리에 속도만큼 여유가 있다).
+        const soft=occupied || onFoot, speedNow=soft ? towards(v.speed,0,dt*7) : speed;
+        const advance=Math.min(speedNow*dt,remaining);
         const s=(v.s+advance)%route.length, next=lanePose(v,s);
         const nextBody={...next,spec:v.spec};
         let playerInPath=!active && !passenger && contains(nextBody,P.pos.x,P.pos.z,.4);
@@ -1626,13 +1628,13 @@
           }
         }
         const doorInPath=leaf && intersects(v,next.x,next.z,next.yaw,leaf);
-        if (occupied || onFoot || playerInPath || doorInPath || K.waterbirds?.shouldYield(v) ||
+        if ((soft && speedNow<.3) || playerInPath || doorInPath || K.waterbirds?.shouldYield(v) ||
             fleet.some(o => o!==v && intersects(v,next.x,next.z,next.yaw,o)) || yieldAtCrossing(v,next)) {
           v.speed=0; continue;
         }
         const fromX=v.x,fromZ=v.z;
-        v.speed=speed; v.s=s; Object.assign(v,next); displayTraffic(v);
-        if (v.mesh.visible) K.combat.hitByVehicle?.(v,fromX,fromZ,speed);
+        v.speed=speedNow; v.s=s; Object.assign(v,next); displayTraffic(v);
+        if (v.mesh.visible) K.combat.hitByVehicle?.(v,fromX,fromZ,speedNow);
         if (stop && remaining-advance < .08) {
           v.speed=0; v.s=stop.s; v.wait=5.5; v.nextStop=(v.nextStop+1)%route.stops.length;
         }

@@ -53,7 +53,7 @@
     const mat = new T.PointsMaterial({ color: 0xbad9ff, size: .06, transparent: true, opacity: .65, depthWrite: false });
     const drops = new T.Points(geo, mat); drops.frustumCulled = false; drops.visible = false; scene.add(drops);
     const near0 = scene.fog?.near, far0 = scene.fog?.far;
-    let fogOn = false;
+    let fogOn = false, mistOn = -1;
     // 젖은 땅: 비가 오면 1분쯤에 걸쳐 땅이 짙어지고 조금 반들거리며, 그치면 3분쯤에 걸쳐 마른다. W.wet(0..1)
     const gm = K.ground?.material, far = scene.children.find(o => o.isMesh && o.material?.isMeshBasicMaterial && o.geometry?.parameters?.width === 9000);
     const g0 = gm ? { c: gm.color.clone(), r: gm.roughness } : null, f0 = far ? far.material.color.clone() : null;
@@ -91,7 +91,12 @@
         geo.attributes.position.needsUpdate = true;
       }
       const fog = W.kind === "fog";
-      if (scene.fog && fog !== fogOn) { fogOn = fog; scene.fog.near = fog ? 35 : near0; scene.fog.far = fog ? 220 : far0; }
+      // 이른 아침 물안개: 6시 반쯤 가장 짙고 9시면 걷힌다(안개 날씨가 아닐 때). 안개 거리만 줄여 비용이 없다
+      const h = K.clock?.hour ?? 12, mist = fog ? 0 : Math.max(0, Math.min((h - 4.8) / 1.7, (9 - h) / 2.5, 1));
+      if (scene.fog && (fog !== fogOn || Math.abs(mist - mistOn) > .02)) {
+        fogOn = fog; mistOn = mist;
+        scene.fog.near = fog ? 35 : near0 * (1 - .6 * mist); scene.fog.far = fog ? 220 : far0 * (1 - .55 * mist);
+      }
     });
   });
 })();

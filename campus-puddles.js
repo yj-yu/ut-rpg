@@ -1,5 +1,5 @@
 /* campus-puddles.js: 비로 땅이 젖으면(KRPG.weather.wet) 길 위에 웅덩이가 생긴다. 웅덩이는 하늘 색(안개 색)을 비춰
-   반짝이고, 마르면 다시 사라진다. 자리는 길을 따라 처음 한 번만 정하고, 내 둘레 것만 그린다(50m 넘게 움직이면 다시 고른다). 모양이 조금씩 다른 납작한 원판 InstancedMesh 하나
+   반짝이고, 비가 오는 동안엔 빗방울 동심원이 퍼지며, 마르면 다시 사라진다. 자리는 길을 따라 처음 한 번만 정하고, 내 둘레 것만 그린다(50m 넘게 움직이면 다시 고른다). 모양이 조금씩 다른 납작한 원판 InstancedMesh 하나
    (그리기 호출 1번). 땅이 마르면 숨긴다. API: KRPG.puddles {mesh, count, spots} */
 (function () {
   "use strict";
@@ -29,6 +29,22 @@
     const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31); grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(.6, "rgba(255,255,255,.85)"); grd.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
     const mat = new T.MeshBasicMaterial({ map: tex, color: new T.Color(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    // 비가 오는 동안에는 빗방울 동심원이 웅덩이마다 다른 박자로 퍼진다(웅덩이 픽셀에서만 계산)
+    const rip = { uPT: { value: 0 }, uRain: { value: 0 } };
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, rip);
+      sh.vertexShader = "varying float vPS;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n vPS = fract(instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.71);\n#else\n vPS = 0.0;\n#endif");
+      sh.fragmentShader = "varying float vPS; uniform float uPT; uniform float uRain;\n" + sh.fragmentShader.replace("#include <map_fragment>", [
+        "#include <map_fragment>",
+        "#ifdef USE_MAP",
+        " vec2 rq = (vMapUv - 0.5) * 2.0; float ring = 0.0;",
+        " for (int k = 0; k < 3; k++) { float fk = float(k); vec2 c = vec2(fract(vPS * 7.0 + fk * 0.37), fract(vPS * 13.0 + fk * 0.61)) - 0.5;",
+        "  float t = fract(uPT * (0.8 + fk * 0.13) + vPS + fk * 0.33); float r = length(rq - c * 0.9);",
+        "  ring += smoothstep(0.07, 0.0, abs(r - t * 0.7)) * (1.0 - t); }",
+        " diffuseColor.rgb += ring * 0.45 * uRain;",
+        "#endif"].join("\n"));
+    };
+    mat.customProgramCacheKey = () => "puddle-ripples";
     const mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, MAX);
     const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
     mesh.name = "puddles"; mesh.renderOrder = 1; mesh.visible = false; mesh.frustumCulled = false; mesh.count = 0;
@@ -46,6 +62,7 @@
     const sky = new T.Color(), dark = new T.Color("#2a333d");
     let acc = 0;
     K.onFrame(function (dt) {
+      rip.uPT.value += dt; rip.uRain.value = K.weather?.kind === "rain" ? 1 : 0;
       if ((acc += dt) < .25) return; acc = 0;
       const wet = K.weather?.wet || 0;
       mesh.visible = wet > .35 && !K.inside;

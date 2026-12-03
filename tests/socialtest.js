@@ -43,6 +43,7 @@ const { chromium } = require("playwright");
     // 꾸미기: a가 모자를 쓰면 b 화면의 a에게도 모자가 붙는다
     await a.page.evaluate(() => window.__g.style && window.__g.style.wear("cap"));
     await until(b.page, () => [...window.__g.net.peers.values()].some(p => p.lookKey === "cap"));
+    await until(b.page, () => !document.querySelector("#campus-social .cs-together").hidden);
     const pres = await (await fetch(`http://127.0.0.1:${port}/presence`)).json();
     console.log("hint:", JSON.stringify(hint), "presence:", JSON.stringify(pres));
     if (!/가람/.test(hint)) throw Error("follow hint missing");

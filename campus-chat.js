@@ -17,7 +17,7 @@
 
   function endpoint() {
     const base = query.get("server") || window.UNIV_SERVER || ($("mp-server") && $("mp-server").value) || "";
-    if (!base) return null;
+    if (!base || base === "off") return null; // ?server=off: 혼자 하기, 채팅도 끈다
     try { const u = new URL(base, location.href); if (u.protocol === "https:") u.protocol = "wss:"; if (u.protocol === "http:") u.protocol = "ws:"; if (u.pathname === "/") u.pathname = "/ws"; return u; } catch (e) { return null; }
   }
   function connect() {

@@ -173,7 +173,32 @@ window.KRPG.onBuilt(K => {
       row.append(nm, go); list.append(row);
     }
   }
-  function open() { panel.hidden = false; renderList(); }
+  // 이번 주 다 같이 목표: 서버 /presence의 모든 캠퍼스 방문 합계(순위 없음). 단계를 넘으면 이번 주에 한 번 30 XP.
+  const together = document.createElement("div"); together.className = "cs-together"; together.hidden = true;
+  let lastPresence = 0;
+  function presenceUrl() {
+    const q = new URLSearchParams(location.search).get("server"), base = q || window.UNIV_SERVER || "";
+    if (!base || base === "off") return null;
+    try { const u = new URL(base, location.href); u.protocol = u.protocol === "ws:" ? "http:" : u.protocol === "wss:" ? "https:" : u.protocol; u.pathname = "/presence"; u.search = ""; return u.href; } catch (e) { return null; }
+  }
+  function loadTogether() {
+    const url = presenceUrl(); if (!url || Date.now() - lastPresence < 30000) return; lastPresence = Date.now();
+    fetch(url).then(r => r.ok ? r.json() : null).then(m => {
+      if (!m || !m.week || typeof m.week.total !== "number") return;
+      const total = m.week.total, steps = [50, 100, 200, 300, 500, 1000, 2000, 5000], goal = steps.find(x => x > total) || Math.ceil((total + 1) / 1000) * 1000;
+      const passed = steps.filter(x => x <= total).length;
+      together.replaceChildren();
+      const t = document.createElement("div"); t.textContent = L(`🤝 이번 주 다 같이: 모든 캠퍼스 방문 ${total} / ${goal}`, `🤝 Together this week: ${total} / ${goal} campus visits`);
+      const bar = document.createElement("i"); const fill = document.createElement("b"); fill.style.width = Math.min(100, Math.round(100 * total / goal)) + "%"; bar.append(fill);
+      const sub = document.createElement("small"); sub.textContent = L(`지금 ${m.n || 0}명이 캠퍼스에 있어요. 다른 캠퍼스에 들를 때마다 한 칸씩 찹니다.`, `${m.n || 0} people on campuses now. Every visit to another campus fills it up.`);
+      together.append(t, bar, sub); together.hidden = false;
+      // 이번 주에 처음 보거나 새 단계를 넘겼을 때 한 번씩(이번 주 몇 단계까지 받았나를 저장)
+      const [wk, got] = String(save.together || "").split(":");
+      const before = wk === m.week.id ? +got || 0 : 0;
+      if (passed > before) { save.together = m.week.id + ":" + passed; store(); K.rpg?.addXP(30, L("이번 주 다 같이 목표", "Together goal this week")); }
+    }).catch(() => {});
+  }
+  function open() { panel.hidden = false; renderList(); loadTogether(); }
   function close() { if (panel) panel.hidden = true; }
   function toggle() { panel.hidden ? open() : close(); }
 
@@ -190,7 +215,7 @@ window.KRPG.onBuilt(K => {
   const x = document.createElement("button"); x.type = "button"; x.className = "cs-x"; x.textContent = "✕"; x.title = L("닫기", "Close"); x.onclick = close;
   row.append(pin, x);
   list = document.createElement("div"); list.className = "cs-list";
-  panel.append(grid, row, list);
+  panel.append(together, grid, row, list);
   hint = document.createElement("div"); hint.id = "campus-follow"; hint.hidden = true;
   const stop = document.createElement("button"); stop.type = "button"; stop.textContent = "✕"; stop.title = L("그만 찾기", "Stop"); stop.onclick = stopFollow;
   hint.append(document.createTextNode(""), stop);

@@ -90,7 +90,7 @@
   }
   function toggle(open) {
     panel.hidden = open === undefined ? !panel.hidden : !open;
-    if (!panel.hidden) { unread = 0; showBadge(); render(); setTimeout(() => input.focus(), 30); if (!ws) connect(); }
+    if (!panel.hidden) { unread = 0; showBadge(); render(); if (!(K.mobileUI && K.mobileUI.touch())) setTimeout(() => input.focus(), 30); /* 휴대폰은 글자판이 글을 가리니 입력칸을 누를 때만 */ if (!ws) connect(); }
   }
   function say() {
     const t = input.value.trim(); if (!t) return;
@@ -125,7 +125,14 @@
     const showUn = () => { un.hidden = !muted.size; un.textContent = L(`숨긴 사람 ${muted.size}명 다시 보기`, `Unhide ${muted.size} people`); };
     un.onclick = () => { muted.clear(); saveMuted(); showUn(); render(); }; showUn(); setInterval(showUn, 3000);
     opt.append(un);
-    panel.append(head, box, status, form, opt);
+    // 빠른 말: 휴대폰에서 글자를 치지 않고 한 번에(서버 속도 제한은 같다)
+    const quick = document.createElement("div"); quick.className = "cc-quick";
+    for (const [ko, en] of [["👋 안녕하세요!", "👋 Hi there!"], ["🙌 같이 가요", "🙌 Let's go together"], ["📍 여기로 와요", "📍 Come over here"], ["😂 ㅋㅋㅋ", "😂 lol"], ["🙏 고마워요", "🙏 Thanks!"]]) {
+      const q = document.createElement("button"); q.type = "button"; q.textContent = L(ko, en);
+      q.onclick = () => { q.blur(); if (!ws || ws.readyState !== 1) { setStatus(L("채팅이 아직 연결되지 않았어요", "Chat isn't connected yet"), 2000); return; } send({ t: "say", text: L(ko, en) }); };
+      quick.append(q);
+    }
+    panel.append(head, box, status, quick, form, opt);
     ($("hud") || document.body).append(panel);
     const b = K.addButton ? K.addButton("chat", "💬", L("채팅 (T)", "Chat (T)"), () => toggle()) : null;
     badge = document.createElement("span"); badge.className = "cc-badge"; badge.hidden = true;

@@ -185,6 +185,8 @@
       if (unit.car) mark(unit.car, "#b32945", 3.8);
       if (unit.officer?.visible) mark(unit.officer.position, "#b32945", 2.2);
     }
+    // 다른 모듈이 미니맵에 점을 더하는 고리: K.miniHooks.push((g, pos, k, R) => ...) (g는 플레이어 중심, 지도 방향으로 돌아가 있다)
+    for (const f of K.miniHooks || []) { try { f(g, P.pos, k, R); } catch (e) { console.error(e); } }
     for (const peer of K.net?.peers.values() || []) {
       const p = peer.position || peer;
       g.beginPath(); g.arc((p.x - P.pos.x) * k, (p.z - P.pos.z) * k, 3.5, 0, 2 * Math.PI);

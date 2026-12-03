@@ -84,8 +84,13 @@ window.KRPG.onBuilt(K => {
   ($("hud") || document.body).append(card, form);
 
   const send = m => K.chat && K.chat.send(m);
+  let told = false; // 들어와서 한 번만 알린다
   K.on("chatHub", m => {
-    if (m.t === "notes") { notes.clear(); for (const n of m.list || []) notes.set(n.id, n); layout(); }
+    if (m.t === "notes") {
+      notes.clear(); for (const n of m.list || []) notes.set(n.id, n); layout();
+      const others = [...notes.values()].filter(n => !n.mine).length;
+      if (others && !told) { told = true; setTimeout(() => K.toast(L(`📝 이 캠퍼스에 쪽지 ${others}장이 붙어 있어요. 미니맵의 노란 점을 찾아가 보세요`, `📝 ${others} note${others > 1 ? "s are" : " is"} stuck around this campus. Look for yellow dots on the minimap`)), 6000); }
+    }
     else if (m.t === "noteNew" && m.note) {
       notes.set(m.note.id, m.note); while (notes.size > 200) notes.delete(notes.keys().next().value); layout();
       if (m.note.mine) { K.toast(L("📝 쪽지를 붙였어요. 이 캠퍼스에 오는 사람들이 24시간 동안 봐요", "📝 Note stuck. People on this campus will see it for 24 hours")); K.audio?.blip(990, .1, "triangle", .06, 1320); }
@@ -115,6 +120,14 @@ window.KRPG.onBuilt(K => {
   addEventListener("keydown", e => {
     if (e.code !== "KeyN" || e.repeat || e.target.matches?.("input, textarea, select, [contenteditable=true]") || document.querySelector("dialog[open]")) return;
     e.preventDefault(); form.hidden ? openWrite() : closeWrite();
+  });
+  // 미니맵: 쪽지 자리에 작은 노란 네모(내 것은 하늘색)
+  (K.miniHooks = K.miniHooks || []).push((g, pos, k, R) => {
+    for (const n of notes.values()) {
+      const dx = n.x - pos.x, dz = n.z - pos.z; if (Math.hypot(dx, dz) > R) continue;
+      g.fillStyle = n.mine ? "#5aaaf0" : "#f5c400"; g.strokeStyle = "#5a4a00"; g.lineWidth = .8;
+      g.fillRect(dx * k - 2.5, dz * k - 2.5, 5, 5); g.strokeRect(dx * k - 2.5, dz * k - 2.5, 5, 5);
+    }
   });
   K.notes = { get list() { return [...notes.values()]; }, get near() { return near; }, get drawn() { return pole.count; }, openWrite, write: text => { input.value = text; form.requestSubmit(); }, like: () => bLike.click(), remove: () => bDel.click() };
   (K.helpLines = K.helpLines || []).push(L("N 또는 🙌 창의 📝: 서 있는 자리에 한 줄 쪽지를 붙인다(하루 3장, 24시간). 쪽지 기둥에 다가가면 읽고 ❤️를 줄 수 있다.", "N or 📝 in the 🙌 panel: stick a one-line note where you stand (3 a day, lasts 24 hours). Walk up to a note post to read it and give it a ❤️."));

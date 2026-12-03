@@ -276,3 +276,17 @@ test("술래잡기: 시작한 사람이 술래, 가까이서만 잡고, 바로 �
   s.tick(90000); b.send({t:"social",kind:"tagHit",to:c.member.id}); // 끝난 뒤에는 무시
   s.tick(1000); c.pose(2,0); c.send({t:"social",kind:"tagStart"}); assert.equal(b.latest("social").start,true);
 });
+
+test("깃발 경주: 둘 이상일 때 부르고, 깃발 8m 안에서만 도착, 순서대로, 늦게 온 사람도 안다", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나"), c=s.enter("다");
+  a.pose(0,0); b.pose(2,0); c.pose(4,0);
+  a.send({t:"social",kind:"dash",x:100,z:50,label:"  중앙<도서관>  "});
+  assert.deepEqual(b.latest("social"),{t:"social",kind:"dash",id:a.member.id,name:"가",x:100,z:50,label:"중앙도서관",left:120000});
+  s.tick(1000); b.send({t:"social",kind:"dash",x:0,z:0}); assert.equal(c.latest("social").label,"중앙도서관"); // 진행 중에는 새로 못 부름
+  b.send({t:"social",kind:"dashDone"}); assert.equal(c.latest("social").kind,"dash"); // 멀면 도착 아님
+  b.pose(95,50); b.send({t:"social",kind:"dashDone"}); assert.deepEqual([c.latest("social").kind,c.latest("social").n],["dashRank",1]);
+  b.send({t:"social",kind:"dashDone"}); a.pose(101,51); a.send({t:"social",kind:"dashDone"});
+  assert.deepEqual(c.messages.filter(m=>m.t==="social"&&m.kind==="dashRank").map(m=>m.n),[1,2]);
+  const late=s.enter("라"); assert.equal(late.latest("social").late,true);
+  s.tick(120000); c.pose(100,50); c.send({t:"social",kind:"dashDone"}); assert.equal(b.messages.filter(m=>m.t==="social"&&m.kind==="dashRank").length,2);
+});

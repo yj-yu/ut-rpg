@@ -61,6 +61,8 @@
     // 젖은 땅: 비가 오면 1분쯤에 걸쳐 땅이 짙어지고 조금 반들거리며, 그치면 3분쯤에 걸쳐 마른다. W.wet(0..1)
     const gm = K.ground?.material, far = scene.children.find(o => o.isMesh && o.material?.isMeshBasicMaterial && o.geometry?.parameters?.width === 9000);
     const g0 = gm ? { c: gm.color.clone(), r: gm.roughness } : null, f0 = far ? far.material.color.clone() : null;
+    // 젖은 벽과 지붕도 조금 짙어진다(재질 색 배율만 바꿔 비용 없음)
+    const wm = K.buildingMeshes?.walls?.material, rm = K.buildingMeshes?.roofs?.material, w0 = wm?.color?.clone(), r0 = rm?.color?.clone();
     W.wet = 0; let wetShown = -1;
     // 눈 쌓임: 눈이 오면 5분쯤에 걸쳐 땅과 지붕이 하얘지고, 그치면 15분쯤에 걸쳐 녹는다. W.snow(0..1)
     // 땅, 지붕 재질의 색 계산 뒤에 흰색을 섞는 몇 줄만 더한다(그리기 호출 그대로)
@@ -84,6 +86,8 @@
       if (g0 && Math.abs(W.wet - wetShown) > .01) {
         wetShown = W.wet; gm.color.copy(g0.c).multiplyScalar(1 - .3 * W.wet); gm.roughness = g0.r - .4 * W.wet;
         if (far) far.material.color.copy(f0).multiplyScalar(1 - .25 * W.wet);
+        if (w0) wm.color.copy(w0).multiplyScalar(1 - .14 * W.wet);
+        if (r0) rm.color.copy(r0).multiplyScalar(1 - .22 * W.wet);
       }
       W.snow = Math.max(0, Math.min(1, W.snow + (W.kind === "snow" ? dt / 300 : -dt / 900)));
       // 서리: 영하 가까운 맑은 새벽이면 풀밭과 지붕이 옅게 하얗다가 해가 오르면(10시쯤) 녹는다. W.frost(0..1), 눈과 같은 셰이더

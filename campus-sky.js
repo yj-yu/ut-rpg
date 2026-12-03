@@ -78,7 +78,7 @@
       uni.uMoonDir.value.set(Math.cos(a) * .85, Math.max(.06, Math.sin(a) * .8), .45).normalize();
       // 구름 양은 실제 날씨(campus-weather.js의 cloud, 0..1)를 따르고, 날씨를 모를 때도 맑은 날 구름 몇 점은 띄운다
       const W = K.weather || {}, wet = W.kind === "rain" || W.kind === "snow";
-      uni.uTime.value += dt; uni.uCover.value += ((wet ? .85 : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);
+      uni.uTime.value += dt * (.5 + 3 * (K.wind?.strength ?? .15)); // 바람이 세면 구름이 빨리 흘러간다 uni.uCover.value += ((wet ? .85 : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);
       // 구름 색: 낮엔 흰색, 비 오면 회색, 밤엔 지평선 색보다 조금 밝게
       uni.uCloudCol.value.setRGB(1, 1, 1).multiplyScalar(wet ? .62 : .95).lerp(hz, .35).lerp(hz, 1 - day).offsetHSL(0, 0, (1 - day) * .04);
       // 별똥별: 맑은 밤에 20~60초마다 한 번, 0.7초쯤 걸려 긋는다

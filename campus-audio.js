@@ -1,10 +1,10 @@
-/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 밤 풀벌레, 차 엔진, 발소리, 주먹, 알림음, 레벨업.
+/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 한여름 낮 매미, 밤 풀벌레, 차 엔진, 발소리, 주먹, 알림음, 레벨업.
    첫 클릭이나 키 입력 뒤에 켜진다(브라우저 정책). 🔊 버튼으로 끄고 켜며, 설정은 SCHOOL.id + ".audio"에 저장. */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".audio";
   let on = true; try { on = localStorage.getItem(KEY) !== "0"; } catch (e) {}
-  let ambF = null, gust = 0, ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
+  let ambF = null, gust = 0, cicGain = null, cicT = 0, ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
   function start() {
     if (ctx || !on || navigator.webdriver) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -25,6 +25,11 @@
     rain = ctx.createBufferSource(); rain.buffer = w; rain.loop = true;
     const hp = ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = 2600; hp.Q.value = .5;
     rainGain = ctx.createGain(); rainGain.gain.value = 0; rain.connect(hp).connect(rainGain).connect(master); rain.start();
+    // 매미: 같은 잡음을 높은 음역에서 좁게 거르고 초당 스무 번쯤 떨리게(진폭 변조). 7~8월 낮에만 커진다
+    const cic = ctx.createBufferSource(); cic.buffer = w; cic.loop = true;
+    const cf = ctx.createBiquadFilter(); cf.type = "bandpass"; cf.frequency.value = 4700; cf.Q.value = 3.5;
+    const am = ctx.createGain(); am.gain.value = .5; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.type = "square"; lfo.frequency.value = 21; lg.gain.value = .5; lfo.connect(lg).connect(am.gain); lfo.start();
+    cicGain = ctx.createGain(); cicGain.gain.value = 0; cic.connect(cf).connect(am).connect(cicGain).connect(master); cic.start();
   }
   function blip(freq, dur, type, vol, slide) {
     if (!ctx || !on) return;
@@ -103,6 +108,11 @@
     ambGain.gain.setTargetAtTime((v ? .03 : .07) * (.75 + ws * 1.6 + g2) * (K.inside ? .5 : 1), t, .5); ambF.frequency.setTargetAtTime(500 + ws * 900 + g2 * 600, t, .5);
     rainGain.gain.setTargetAtTime(wk === "rain" ? (K.inside ? .015 : v ? .03 : .05) : 0, t, .8);
     if (wet) nextChirp = Math.max(nextChirp, t + 1); // 비나 눈이 오면 새와 풀벌레는 쉰다
+    // 매미는 한여름(실제 달력 7~8월) 맑은 낮, 22°C 넘을 때 몇 초씩 크게 울다 잦아들기를 되풀이한다
+    { const m0 = new Date().getMonth(), h = K.clock?.hour ?? 12, tp0 = K.weather?.temp, hot = !Number.isFinite(tp0) || tp0 >= 22;
+      const want = (m0 === 6 || m0 === 7) && h > 8 && h < 18.5 && !wet && hot;
+      cicT += wallDt || dt; const sw = Math.max(0, Math.sin(cicT * .55)) ** .6;
+      cicGain.gain.setTargetAtTime(want ? .035 * sw * (K.inside ? .3 : 1) * (v ? .5 : 1) : 0, t, .6); }
     // 풀벌레는 따뜻한 철(실제 달력 4~10월, 10°C 넘을 때)에만 운다. 겨울밤은 조용하다
     const mo = new Date().getMonth(), tp = K.weather?.temp;
     if (night && (mo < 3 || mo > 9 || (Number.isFinite(tp) && tp < 10))) nextChirp = Math.max(nextChirp, t + 1);

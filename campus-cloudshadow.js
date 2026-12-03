@@ -29,7 +29,7 @@
     gm.needsUpdate = true;
     const state = K.cloudShadow = { strength: 0 };
     K.onFrame(function (dt) {
-      uni.uCST.value += dt;
+      uni.uCST.value += dt * (.5 + 3 * (K.wind?.strength ?? .15)); // 하늘 구름과 같은 빠르기로
       const su = K.skyDome?.material?.uniforms; if (su) uni.uCSC.value = su.uCover.value;
       // 해가 있을 때만 그늘이 보인다. 비나 눈이 오면 하늘이 다 덮여 따로 그늘이 지지 않는다
       const wx = K.weather?.kind, h = K.clock?.hour ?? 12, sunny = h > 6.5 && h < 18.3 && wx !== "rain" && wx !== "snow" && wx !== "fog";

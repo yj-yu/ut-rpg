@@ -58,6 +58,15 @@ module.exports = async ({ browser, base, out }) => {
     console.log(name, "float stick:", JSON.stringify(moved), "walked", walked.toFixed(1));
     if (!moved.float || Math.abs(moved.x - sx) > 4 || walked < .5) throw Error(name + ": floating stick did not walk");
     if (await page.evaluate(() => document.getElementById("stick").classList.contains("mb-float"))) throw Error(name + ": stick did not go home");
+    // 처음 사용자 그림 안내: 말풍선이 화면 안에 있고 '알겠어요'로 닫힌다
+    await page.evaluate(() => window.__g.mobileUI.coach());
+    await page.waitForTimeout(500);
+    const tips = await page.evaluate(() => [...document.querySelectorAll("#mb-coach .mb-tip, #mb-coach .mb-look")].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom, r.width]; }));
+    for (const t of tips) if (t[0] < 0 || t[1] < 0 || t[2] > vp.width + 1 || t[3] > vp.height + 1 || t[4] < 80) throw Error(name + ": coach tip off screen or squashed " + t);
+    if (tips.length < 3) throw Error(name + ": coach tips missing");
+    await page.screenshot({ path: `${out}/mobile-${name}-coach.png` });
+    await page.click("#mb-coach .mb-ok button:not(.ghost)");
+    if (await page.evaluate(() => !!document.getElementById("mb-coach"))) throw Error(name + ": coach did not close");
     if (errs.length) throw Error(name + " errors: " + errs.join(" | "));
     await page.close();
   }

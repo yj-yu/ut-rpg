@@ -66,3 +66,19 @@ body.mb-touch #hud #mb-stickzone{display:block;position:absolute;z-index:0;left:
 body.mb-land #hud #mb-stickzone{bottom:0;width:34vw;height:58vh}
 body.mb-touch #hud #stick.mb-float{transition:none}
 body.mb-touch #hud #stick{transition:left .15s,top .15s}
+body.mb-land #hud #overview{left:max(12px,env(safe-area-inset-left,0px))}
+
+/* 처음 휴대폰 안내(그림 말풍선). 화면 조작은 그대로 되게 말풍선 말고는 누름이 통과한다 */
+#mb-coach{position:fixed;inset:0;z-index:25;pointer-events:none;background:radial-gradient(ellipse at center,#0000 40%,#0006 100%)}
+#mb-coach .mb-tip,#mb-coach .mb-look{position:absolute;max-width:min(240px,60vw);padding:7px 11px;border-radius:12px;background:#fff8e1;color:#1b2733;font-size:13px;font-weight:650;line-height:1.35;box-shadow:0 4px 16px #0005;animation:mbPop .35s both}
+#mb-coach .mb-tip.mb-up::after{content:"";position:absolute;left:var(--tail,22px);bottom:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff8e1}
+#mb-coach .mb-tip.mb-left::after{content:"";position:absolute;right:-7px;top:12px;border:7px solid transparent;border-right:0;border-left-color:#fff8e1}
+#mb-coach .mb-look{right:12px;top:40%;text-align:center}
+#mb-coach .mb-ok{position:absolute;left:50%;top:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+#mb-coach .mb-ok button{white-space:nowrap;min-height:42px;padding:0 16px;border:0;border-radius:12px;background:var(--c1,#1d3557);color:#fff;font:inherit;font-weight:750;box-shadow:0 4px 14px #0005}
+#mb-coach .mb-ok button.ghost{background:#ffffffe8;color:#1b2733}
+body.mb-land #mb-coach .mb-ok{top:20%}
+body.mb-land #mb-coach .mb-look{top:30%}
+@keyframes mbPop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#mb-coach .mb-tip,#mb-coach .mb-look{animation:none}}
+body.mb-port #mb-coach .mb-look{top:58%}

@@ -63,6 +63,8 @@
     if (!extras) return;
     extras.replaceChildren();
     extras.append(mkBtn("mb-settings", "⚙️", L("설정", "Settings"), () => { openSheet(false); $("hx-more")?.click(); }));
+    extras.append(mkBtn("mb-help", "❓", L("조작법", "Controls"), () => { openSheet(false); $("b-help")?.click(); }));
+    extras.append(mkBtn("mb-tips", "👆", L("손가락 안내", "Touch tips"), () => { openSheet(false); coach(true); }));
     if (canFull()) extras.append(mkBtn("mb-full", "⛶", L("전체 화면", "Fullscreen"), () => { openSheet(false); toggleFull(); }));
     if (installEvt) extras.append(mkBtn("mb-install", "📲", L("앱으로 설치", "Install app"), async () => {
       openSheet(false); const e = installEvt; installEvt = null; try { await e.prompt(); } catch (_) {} refreshExtras();
@@ -141,5 +143,51 @@
     $("b-act")?.addEventListener("pointerdown", buzz); $("b-punch")?.addEventListener("pointerdown", buzz);
   });
 
-  K.mobileUI = { open: () => openSheet(true), close: () => openSheet(false), touch, fullscreen: toggleFull };
+  /* 처음 온 휴대폰 사용자에게는 긴 조작법 카드 대신 화면 위 그림 안내(손가락 자리 표시). 한 번 보면 univ.coach.v1(모든 캠퍼스 공유) */
+  const COACH = "univ.coach.v1";
+  let coachSeen = false; try { coachSeen = !!localStorage.getItem(COACH); } catch (_) {}
+  K.coachFirst = touch() && !coachSeen && !navigator.webdriver;
+  let coachEl = null;
+  function coach(force) {
+    if (coachEl || !touch()) return;
+    const busy = () => !$("card")?.hidden || document.querySelector("dialog[open]") || $("hud")?.hidden;
+    if (busy()) { if (force !== false) setTimeout(() => coach(force), 600); return; }
+    coachEl = document.createElement("div"); coachEl.id = "mb-coach";
+    ($("hud") || body).append(coachEl); // 말풍선 너비를 재려면 먼저 화면에 붙인다
+    const tip = (target, text, side) => {
+      const r = target && target.getBoundingClientRect(); if (!r || !r.width) return;
+      const d = document.createElement("div"); d.className = "mb-tip mb-" + side; d.textContent = text;
+      coachEl.append(d);
+      if (side === "up") {
+        // 말풍선 꼬리는 단추 위, 몸통은 화면 안으로
+        d.style.left = "0px"; const w = d.offsetWidth; d.style.width = w + "px"; const x = Math.min(Math.max(8, r.left), innerWidth - 8 - w);
+        d.style.left = x + "px"; d.style.bottom = (innerHeight - r.top + 10) + "px";
+        d.style.setProperty("--tail", Math.max(10, Math.min(w - 24, r.left + r.width / 2 - x - 7)) + "px");
+      } else { d.style.right = (innerWidth - r.left + 10) + "px"; d.style.top = Math.max(8, r.top + r.height / 2 - 18) + "px"; }
+    };
+    tip($("mb-stickzone") && $("stick"), L("👆 왼쪽 아래 아무 데나 누르고 밀면 걸어요", "👆 Touch anywhere bottom left and slide to walk"), "up");
+    if (body.classList.contains("mb-land")) tip($("b-punch"), L("E: 차 타기, 말 걸기, 건물 보기. 주먹은 차에서 브레이크", "E: drive, talk, building info. Punch brakes in a car"), "up");
+    else {
+      tip($("b-act"), L("E: 차 타기, 말 걸기, 건물 보기", "E: drive, talk, building info"), "left");
+      tip($("b-punch"), L("주먹(차에서는 브레이크)", "Punch (brake in a car)"), "left");
+    }
+    tip($("hx-mbmore"), L("⋯ 사진, 도전, 여행은 여기", "⋯ photos, challenges, travel"), "up");
+    const look = document.createElement("div"); look.className = "mb-look";
+    look.textContent = L("👋 오른쪽 화면을 끌면 둘러보기, 두 손가락으로 확대", "👋 Drag the right side to look around, pinch to zoom"); coachEl.append(look);
+    const ok = document.createElement("div"); ok.className = "mb-ok";
+    const b1 = document.createElement("button"); b1.type = "button"; b1.textContent = L("알겠어요", "Got it");
+    const b2 = document.createElement("button"); b2.type = "button"; b2.className = "ghost"; b2.textContent = L("조작법 전부 보기", "All controls");
+    ok.append(b2, b1); coachEl.append(ok);
+    const done = () => { if (!coachEl) return; coachEl.remove(); coachEl = null; try { localStorage.setItem(COACH, "1"); } catch (_) {} };
+    b1.onclick = done; b2.onclick = () => { done(); $("b-help")?.click(); };
+    // 몇 걸음 걸으면 저절로 닫는다
+    const start = K.player?.pos?.clone?.();
+    const t = setInterval(() => {
+      if (!coachEl) return clearInterval(t);
+      if (start && K.player.pos.distanceTo(start) > 6) { clearInterval(t); setTimeout(done, 1500); }
+    }, 500);
+  }
+  K.onBuilt(() => { if (K.coachFirst) setTimeout(() => coach(true), 2500); });
+
+  K.mobileUI = { coach: () => coach(true), open: () => openSheet(true), close: () => openSheet(false), touch, fullscreen: toggleFull };
 })();

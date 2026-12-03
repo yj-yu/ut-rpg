@@ -273,7 +273,7 @@
       for (const button of buttons) button.hidden = !touch || !(button.dataset.fleet === "roof" ? roof : rocket);
     }
     updateDriveControl();
-    if (!K.rpg.state.xp) setTimeout(() => { if ($("card").hidden) help(); }, 400);
+    if (!K.rpg.state.xp && !K.coachFirst) setTimeout(() => { if ($("card").hidden) help(); }, 400); // 휴대폰 첫 판은 campus-mobile.js의 그림 안내
 
     K.on("xp", stat);
     K.on("levelup", e => toast(L(`레벨 업! Lv.${e.level}  ${e.title}`, `Level up! Lv.${e.level}  ${e.title}`), true));

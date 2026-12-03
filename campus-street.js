@@ -505,7 +505,17 @@
       put(box(w + .2, .07, 1.3), "#f4f1ea", W, [0, 2.585, .62], [.32, 0, 0], [.98, 1, 1]);
       const nm = q.en && window.I18N && I18N.lang === "en" ? q.en : q.n;
       label(nm || L(ko, en), W, [0, 3.0, .17], Math.min(w, 5.5), .55, { bg: cc, fg: "#ffffff", back: false, pri: 3 });
-      stats.shops++;
+      stats.shops++; (K.streetShops = K.streetShops || []).push({ x: x + best.nx * 2, z: z + best.nz * 2, y: y, nx: best.nx, nz: best.nz });
+      // 입간판(A자)과 카페 앞 파라솔 탁자
+      { const ax = x + best.nx * 1.6 + Math.cos(yaw) * (w / 2 - .4), az = z + best.nz * 1.6 - Math.sin(yaw) * (w / 2 - .4);
+        if (free(ax, az, .3) && !onOther(ax, az, null, .3)) { const W2 = [ax, gY(ax, az) + .07, az, yaw]; for (const sg of [-1, 1]) put(box(.55, .85, .03), sg > 0 ? cc : "#f4f1ea", W2, [0, .42, sg * .12], [-sg * .28, 0, 0]); } }
+      if (/cafe|ice_cream|bakery|fast_food/.test(q.t)) for (const k of [-1, 1]) {
+        const tx = x + best.nx * 3.2 + Math.cos(yaw) * k * 1.9, tz = z + best.nz * 3.2 - Math.sin(yaw) * k * 1.9; if (!free(tx, tz, 1.2) || onOther(tx, tz, null, .5)) continue;
+        const W3 = [tx, gY(tx, tz) + .02, tz, 0];
+        put(cyl(.4, .4, .04, 12), "#e8e4da", W3, [0, .74, 0]); put(cyl(.04, .04, .74, 6), "#5b5f63", W3, [0, .37, 0]);
+        put(cyl(.03, .03, 2.3, 6), "#e8e4da", W3, [0, 1.15, 0]); put(cyl(.05, 1.25, .45, 8), k > 0 ? cc : "#f0ece2", W3, [0, 2.2, 0]);
+        for (let c = 0; c < 3; c++) { const a2 = c / 3 * 2 * PI; put(box(.38, .42, .38), "#7a5a3a", W3, [Math.cos(a2) * .75, .21, Math.sin(a2) * .75]); }
+      }
     }
 
     /* ---------- 9. 정문: 교명석과 캠퍼스 안내도 ---------- */

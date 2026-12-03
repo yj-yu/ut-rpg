@@ -201,3 +201,9 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #campus-social .cs-together i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
 #campus-social .cs-together b{display:block;height:100%;background:#3cbf6b}
 #campus-social .cs-together small{font-weight:400;opacity:.75}
+#campus-social .cf-row .cf-mail{background:rgba(255,255,255,.12);padding:6px 10px}
+#campus-social .cf-dm{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:10px;background:rgba(255,255,255,.05)}
+#campus-social .cf-dm-log{display:flex;flex-direction:column;gap:3px;max-height:120px;overflow:auto;font-size:12px}
+#campus-social .cf-dm-log .me{text-align:right;opacity:.85}
+#hud #campus-groupshot{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:20;padding:14px 22px;border-radius:16px;background:rgba(18,26,38,.88);color:#fff;font-size:22px;font-weight:700;pointer-events:none}
+#campus-social .cs-peer .cs-five{background:#c48a12}

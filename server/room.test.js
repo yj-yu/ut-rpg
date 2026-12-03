@@ -241,3 +241,19 @@ test("꾸미기 소품 id는 걸러서 state에 실린다", () => {
   const me=b.latest("state").players.find(p=>p.id===a.member.id);
   assert.deepEqual(me.look,["cap","glasses","scarf"]);
 });
+
+test("단체 사진 세기는 같은 방에, 15초에 한 번", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나");
+  a.send({t:"social",kind:"photo",x:3,z:4}); assert.equal(b.latest("social").kind,"photo");
+  b.messages.length=0; s.tick(5000); a.send({t:"social",kind:"photo",x:3,z:4}); assert.equal(b.latest("social"),undefined);
+  s.tick(11000); a.send({t:"social",kind:"photo",x:3,z:4}); assert.equal(b.latest("social").kind,"photo");
+});
+
+test("하이파이브는 받는 사람에게만", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나"), c=s.enter("다");
+  a.send({t:"social",kind:"five",to:b.member.id});
+  assert.deepEqual(b.latest("social"),{t:"social",kind:"five",id:a.member.id,name:"가"});
+  assert.equal(c.latest("social"),undefined);
+  s.tick(800); a.send({t:"social",kind:"five",to:"nobody"}); a.send({t:"social",kind:"five",to:a.member.id});
+  assert.equal(c.latest("social"),undefined);
+});

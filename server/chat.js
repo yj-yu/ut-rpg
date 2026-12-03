@@ -1,6 +1,7 @@
 // chat.js: 모든 캠퍼스가 함께 쓰는 채팅방 하나(전체 채널). Cloudflare에서는 ChatHub Durable Object 하나, 로컬에서는 index.js가 쓴다.
 // 들어오는 말 {t:"say", text, school, room?} → 모두에게 {t:"chat", id, at, name, color, school, room, text}.
 // 접속하면 최근 80개({t:"history", list})와 접속자 수({t:"who", n, schools:{id:n}})를 받는다.
+// 친구 쪽지 {t:"dm", to:여권 id, text} → 받는 사람이 나를 친구로 더해 뒀을 때만 {t:"dm"}, 보낸 쪽에 {t:"dmSent", ok}.
 // 지키는 것: 글 200자, 이름 12자, 1.5초에 한 번, 1분에 20번. 제어문자와 꺾쇠는 지운다(표시도 textContent로만).
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, n);
 const ID = /^[a-z0-9-]{2,24}$/;
@@ -86,12 +87,19 @@ export class ChatHubCore {
       c.lastFriends = now; c.friends = new Set(p.pids.filter(x => typeof x === "string" && PID.test(x)).slice(0, 40));
       return this.where(c);
     }
-    if (p.t !== "say") return;
+    if (p.t !== "say" && p.t !== "dm") return;
     const text = clean(p.text, 200); if (!text) return;
     if (now - c.last < 1500) return c.send({ t: "slow" });
     if (now - c.minute > 60000) { c.minute = now; c.count = 0; }
     if (++c.count > 20) return c.send({ t: "slow" });
     c.last = now;
+    if (p.t === "dm") { // 친구 쪽지: 받는 사람이 보낸 사람을 친구로 더해 둔 경우에만, 지금 접속한 곳으로만(저장하지 않는다)
+      if (!c.pid || !PID.test(p.to || "") || p.to === c.pid) return;
+      let n = 0;
+      const m = { t: "dm", at: now, from: c.pid, name: c.name, color: c.color, school: c.school, text };
+      for (const o of this.clients) if (o.pid === p.to && o.friends && o.friends.has(c.pid)) { o.send(m); n++; }
+      return c.send({ t: "dmSent", to: p.to, ok: n > 0, text });
+    }
     const m = { t: "chat", id: ++this.seq, at: now, name: c.name, color: c.color, school: c.school, room: c.room, text };
     this.history.push(m); if (this.history.length > 80) this.history.shift();
     this.broadcast(m);

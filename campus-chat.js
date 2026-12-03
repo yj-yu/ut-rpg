@@ -38,6 +38,8 @@
     else if (m.t === "chat") { K.emit("chatMsg", m); list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
     else if (m.t === "who") { who = m; renderTabs(); }
     else if (m.t === "where") K.emit("friendsWhere", Array.isArray(m.list) ? m.list : []);
+    else if (m.t === "dm") K.emit("friendDm", m);
+    else if (m.t === "dmSent") K.emit("friendDmSent", m);
     else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
   }
   const visible = m => tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom());

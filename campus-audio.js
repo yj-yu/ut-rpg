@@ -4,7 +4,7 @@
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".audio";
   let on = true; try { on = localStorage.getItem(KEY) !== "0"; } catch (e) {}
-  let ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
+  let ambF = null, gust = 0, ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
   function start() {
     if (ctx || !on || navigator.webdriver) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -17,7 +17,7 @@
     const n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = n.getChannelData(0);
     for (let i = 0, last = 0; i < d.length; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3; }
     amb = ctx.createBufferSource(); amb.buffer = n; amb.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = "lowpass"; bp.frequency.value = 600;
+    const bp = ambF = ctx.createBiquadFilter(); bp.type = "lowpass"; bp.frequency.value = 600;
     ambGain = ctx.createGain(); ambGain.gain.value = .08; amb.connect(bp).connect(ambGain).connect(master); amb.start();
     // 빗소리: 흰 잡음을 높은 음역만 남겨 '쏴아' 하게. 실제 날씨(campus-weather.js)가 비일 때만 커진다
     const w = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), wd = w.getChannelData(0);
@@ -98,9 +98,14 @@
     engine.frequency.setTargetAtTime(v ? 38 + sp * 4.2 : 40, t, .12);
     engineGain.gain.setTargetAtTime(v ? .05 + Math.min(.08, sp * .003) : 0, t, .2);
     const night = !!K.clock?.night, wk = K.weather?.kind, wet = wk === "rain" || wk === "snow";
-    ambGain.gain.setTargetAtTime(v ? .03 : .07, t, .5);
+    // 바람(campus-wind.js)이 세면 배경 바람 소리가 커지고 가끔 휙 불어온다. 건물 안에선 낮게
+    gust += (wallDt || dt) * (.15 + Math.random() * .1); const ws = K.wind?.strength ?? .1, g2 = Math.max(0, Math.sin(gust)) ** 3 * Math.max(0, ws - .15) * 2;
+    ambGain.gain.setTargetAtTime((v ? .03 : .07) * (.75 + ws * 1.6 + g2) * (K.inside ? .5 : 1), t, .5); ambF.frequency.setTargetAtTime(500 + ws * 900 + g2 * 600, t, .5);
     rainGain.gain.setTargetAtTime(wk === "rain" ? (K.inside ? .015 : v ? .03 : .05) : 0, t, .8);
     if (wet) nextChirp = Math.max(nextChirp, t + 1); // 비나 눈이 오면 새와 풀벌레는 쉰다
+    // 풀벌레는 따뜻한 철(실제 달력 4~10월, 10°C 넘을 때)에만 운다. 겨울밤은 조용하다
+    const mo = new Date().getMonth(), tp = K.weather?.temp;
+    if (night && (mo < 3 || mo > 9 || (Number.isFinite(tp) && tp < 10))) nextChirp = Math.max(nextChirp, t + 1);
     if (t > nextChirp) {
       if (night) { for (let i = 0; i < 3; i++) setTimeout(() => blip(4200 + Math.random() * 300, .05, "sine", .025), i * 70); nextChirp = t + .8 + Math.random() * 1.2; }
       else { const f = 2200 + Math.random() * 1400; blip(f, .09, "sine", .03, f * 1.3); setTimeout(() => blip(f * 1.1, .07, "sine", .025, f * .9), 120); nextChirp = t + 2 + Math.random() * 5; }

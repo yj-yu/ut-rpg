@@ -76,6 +76,47 @@ window.KRPG.onBuilt(K => {
     setPing("me", L("나", "Me"), p.x, p.z);
     K.toast(L("방 사람들에게 여기로 모이자고 했어요", "You asked your room to gather here")); close();
   }
+  // 하이파이브: 4m 안의 방 사람에게 청하고, 6초 안에 서로 청하면 성공(양쪽이 각자 같은 규칙으로 판단). 하루 5번까지 10 XP.
+  const fiveSent = new Map(), fiveGot = new Map();
+  function five(id) {
+    const n = net(), peer = n && n.peers.get(id); if (!peer) return;
+    if (Math.hypot(peer.position.x - K.player.pos.x, peer.position.z - K.player.pos.z) > 4) { K.toast(L("조금 더 가까이 가서 해요", "Get a little closer")); return; }
+    n.social({ kind: "five", to: id }); fiveSent.set(id, Date.now()); bubble("me", "emote", 0);
+    if (Date.now() - (fiveGot.get(id) || 0) < 6000) fiveDone(id, peer.name); else K.toast(L(`🙌 ${peer.name}님에게 하이파이브!`, `🙌 High five to ${peer.name}!`));
+    close();
+  }
+  function fiveDone(id, name) {
+    fiveSent.delete(id); fiveGot.delete(id);
+    bubble("me", "emote", 4); bubble(id, "emote", 4); K.audio?.blip(1400, .1, "triangle", .07, 2000);
+    if (save.day !== day()) { save.day = day(); save.meet = 0; save.shot = 0; save.five = 0; }
+    if ((save.five || 0) < 5) { save.five = (save.five || 0) + 1; store(); K.rpg?.addXP(10, L(`${name}님과 하이파이브`, `High five with ${name}`)); }
+    else K.toast(L(`🙌 ${name}님과 짝!`, `🙌 Slap! with ${name}`));
+  }
+  // 단체 사진: 누르면 방 사람들에게 3초를 세 주고, 40m 안에 있는 사람은 다 같이 🎉를 띄운 채 각자 화면을 찍는다(사진첩에 남음)
+  let photoCount = null, lastGroupPhoto = 0;
+  function groupPhoto() {
+    const n = net(); if (!n) { K.toast(L("멀티 방에 들어가면 쓸 수 있어요", "Join a room to use this")); return; }
+    if (Date.now() - lastGroupPhoto < 15000) { K.toast(L("잠깐 뒤에 다시 찍어요", "Wait a moment before the next one")); return; }
+    lastGroupPhoto = Date.now(); const p = K.player.pos; n.social({ kind: "photo", x: p.x, z: p.z }); close(); countdown(L("나", "Me"), p.x, p.z);
+  }
+  function countdown(name, x, z) {
+    if (photoCount || !K.photo) return;
+    const box = document.createElement("div"); box.id = "campus-groupshot"; ($("hud") || document.body).append(box);
+    let n = 3; const tick = () => {
+      if (n > 0) { box.textContent = L(`📸 ${name}: 단체 사진! ${n}`, `📸 ${name}: group photo! ${n}`); K.audio?.blip(700 + (3 - n) * 120, .08, "sine", .05); n--; photoCount = setTimeout(tick, 1000); return; }
+      box.remove(); photoCount = null;
+      const P = K.player.pos; bubble("me", "emote", 4);
+      if (K.net) for (const [id, peer] of K.net.peers) if (Math.hypot(peer.position.x - x, peer.position.z - z) < 40) bubble(id, "emote", 4);
+      setTimeout(() => {
+        K.photo.shoot();
+        if (Math.hypot(P.x - x, P.z - z) < 40 && K.net && [...K.net.peers.values()].some(p => Math.hypot(p.position.x - x, p.position.z - z) < 40)) {
+          if (save.day !== day()) { save.day = day(); save.meet = 0; save.shot = 0; }
+          if ((save.shot || 0) < 3) { save.shot = (save.shot || 0) + 1; store(); K.rpg?.addXP(20, L("단체 사진", "Group photo")); }
+        }
+      }, 450);
+    };
+    tick();
+  }
   function setPing(id, name, x, z) {
     const old = pings.get(id); if (old) removeBeam(old.m);
     const m = beam(id === "me" ? 0x7fd3ff : 0xffd15a); m.position.set(x, K.walkHeightAt ? K.walkHeightAt(x, z) : 0, z);
@@ -93,6 +134,17 @@ window.KRPG.onBuilt(K => {
       const name = String(m.name || L("누군가", "Someone")).slice(0, 20), d = Math.round(Math.hypot(m.x - K.player.pos.x, m.z - K.player.pos.z));
       setPing(m.id, name, m.x, m.z); K.audio?.blip(660, .12, "triangle", .06, 990);
       K.toast(L(`📍 ${name}: 여기로 모여요 (${d}m)`, `📍 ${name}: gather here (${d}m)`));
+    }
+    else if (m.kind === "five" && typeof m.id === "string") {
+      const name = String(m.name || L("누군가", "Someone")).slice(0, 20);
+      fiveGot.set(m.id, Date.now()); bubble(m.id, "emote", 0);
+      if (Date.now() - (fiveSent.get(m.id) || 0) < 6000) fiveDone(m.id, name);
+      else K.toast(L(`🙌 ${name}님이 하이파이브를 청해요. V를 눌러 받아 주세요`, `🙌 ${name} wants a high five. Press V to answer`));
+    }
+    else if (m.kind === "photo" && Number.isFinite(m.x) && Number.isFinite(m.z)) {
+      const name = String(m.name || L("누군가", "Someone")).slice(0, 20);
+      if (Math.hypot(m.x - K.player.pos.x, m.z - K.player.pos.z) < 60) countdown(name, m.x, m.z);
+      else K.toast(L(`📸 ${name}님이 단체 사진을 찍어요. 가까이 가면 같이 찍혀요`, `📸 ${name} is taking a group photo. Get close to be in it`));
     }
   });
   // 같은 학교, 같은 방에서 온 채팅은 그 사람 머리 위 말풍선으로
@@ -170,7 +222,9 @@ window.KRPG.onBuilt(K => {
       const go = document.createElement("button"); go.type = "button";
       go.textContent = follow && follow.id === id ? L("그만 찾기", "Stop") : L("찾아가기", "Find");
       go.onclick = () => { if (follow && follow.id === id) { stopFollow(); renderList(); } else startFollow(id); };
-      row.append(nm, go); list.append(row);
+      row.append(nm);
+      if (d <= 4) { const hf = document.createElement("button"); hf.type = "button"; hf.className = "cs-five"; hf.textContent = "🙌"; hf.title = L("하이파이브", "High five"); hf.onclick = () => five(id); row.append(hf); }
+      row.append(go); list.append(row);
     }
   }
   // 이번 주 다 같이 목표: 서버 /presence의 모든 캠퍼스 방문 합계(순위 없음). 단계를 넘으면 이번 주에 한 번 30 XP.
@@ -213,7 +267,8 @@ window.KRPG.onBuilt(K => {
   const row = document.createElement("div"); row.className = "cs-row";
   const pin = document.createElement("button"); pin.type = "button"; pin.textContent = L("📍 여기로 모여", "📍 Gather here"); pin.onclick = ping;
   const x = document.createElement("button"); x.type = "button"; x.className = "cs-x"; x.textContent = "✕"; x.title = L("닫기", "Close"); x.onclick = close;
-  row.append(pin, x);
+  const cam = document.createElement("button"); cam.type = "button"; cam.textContent = L("📸 단체 사진", "📸 Group photo"); cam.onclick = groupPhoto;
+  row.append(pin, cam, x);
   list = document.createElement("div"); list.className = "cs-list";
   panel.append(together, grid, row, list);
   hint = document.createElement("div"); hint.id = "campus-follow"; hint.hidden = true;
@@ -228,6 +283,6 @@ window.KRPG.onBuilt(K => {
     if (!panel.hidden && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); emote(+e.code.slice(5) - 1); }
     else if (!panel.hidden && e.code === "Escape") close();
   });
-  K.social = { emote, ping, follow: startFollow, stopFollow, open, close, get bubbles() { return bubbles.length; }, get made() { return made; }, get pings() { return pings.size; }, EMOTES };
+  K.social = { emote, ping, groupPhoto, five, get shooting() { return !!photoCount; }, follow: startFollow, stopFollow, open, close, get bubbles() { return bubbles.length; }, get made() { return made; }, get pings() { return pings.size; }, EMOTES };
   (K.helpLines = K.helpLines || []).push(L("V 또는 🙌: 감정표현(숫자 1~8), 같은 방 사람에게 📍 여기로 모여, 방 사람 찾아가기.", "V or 🙌: emotes (keys 1 to 8), 📍 gather here for your room, find a room member."));
 });

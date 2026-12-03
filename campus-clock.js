@@ -58,8 +58,11 @@ K.onBuilt(()=>{
    // 해 길: 6시쯤 동쪽에서 떠 정오에 남쪽 하늘(위도 36도쯤), 18시쯤 서쪽으로. 너무 낮으면 그림자가 끝없이 길어져 7도쯤에서 멈춘다
    // 밤(19시 반~5시)에는 달빛이 비추는 쪽으로 바꾼다(campus-sky.js 의 달과 같은 길)
    if(K.sunDir){if(h>=19.5||h<4.8){const a=(((h-18)%24+24)%24)/12*Math.PI;K.sunDir.set(Math.cos(a)*.85,Math.max(.12,Math.sin(a)*.8),.45).normalize();}
-    else{const H=(clamp(h,5.2,18.8)-12)*Math.PI/12,lat=.63;K.sunDir.set(-Math.sin(H),Math.max(.12,Math.cos(lat)*Math.cos(H)),Math.sin(lat)*Math.cos(H)+.12).normalize();}}
-   K.sun.intensity=(.055+2.15*light)*(wx.light??1);
+    // 계절: 실제 날짜의 태양 적위(동지 -23.4도, 하지 +23.4도)와 캠퍼스 위도를 넣어 겨울 해는 낮고 남쪽으로, 여름 해는 높게
+    else{const H=(clamp(h,5.2,18.8)-12)*Math.PI/12,lat=(K.D?.origin?.[1]??36)*Math.PI/180,doy=(Date.now()-Date.UTC(new Date().getUTCFullYear(),0,1))/864e5,dec=-.409*Math.cos(2*Math.PI*(doy+10)/365);
+     const cd=Math.cos(dec);K.sunDir.set(-cd*Math.sin(H),Math.max(.12,Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*cd*Math.cos(H)),Math.sin(lat)*cd*Math.cos(H)-Math.cos(lat)*Math.sin(dec)+.12).normalize();}}
+   // 밤빛은 달의 위상(campus-sky.js의 K.moon)을 따른다. 그믐밤은 보름밤보다 어둡다
+   K.sun.intensity=(.055+2.15*light)*(wx.light??1)*(1-(1-light)*.6*(1-(K.moon?.illum??1)));
    K.sun.color.copy(sunNight).lerp(sunDay,light).lerp(sunDusk,clamp(warm,0,1)*.65);
    const streetFill=(1-light)*.5; // 밤에도 길이 보이게 고르게 조금 밝힌다
    K.hemi.intensity=.24+.86*light+.52*streetFill;if(ambient)ambient.intensity=.12+.33*light+.23*streetFill;

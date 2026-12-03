@@ -48,3 +48,15 @@ test("친구: 코드를 아는 사람만 위치를 보고, 숨기기와 이동�
   assert.equal(stranger.filter(m => m.t === "where").length, 1);
   hub.leave(f);
 });
+test("친구 쪽지: 받는 사람이 나를 친구로 둔 경우에만 간다", () => {
+  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), ga = [], gb = [];
+  const a = hub.join(m => ga.push(m), p({ school: "pnu", pid: "aaaa01", name: "가" }), 0);
+  const b = hub.join(m => gb.push(m), p({ school: "kaist", pid: "bbbb01", name: "나" }), 0);
+  hub.message(a, { t: "dm", to: "bbbb01", text: "안녕" }, 2000);
+  assert.equal(gb.filter(m => m.t === "dm").length, 0); assert.equal(ga.findLast(m => m.t === "dmSent").ok, false);
+  hub.message(b, { t: "friends", pids: ["aaaa01"] }, 2000);
+  hub.message(a, { t: "dm", to: "bbbb01", text: "안녕<b>" }, 4000);
+  const got = gb.filter(m => m.t === "dm"); assert.equal(got.length, 1); assert.equal(got[0].text, "안녕b"); assert.equal(got[0].from, "aaaa01");
+  assert.equal(ga.findLast(m => m.t === "dmSent").ok, true);
+  assert.equal(gb.filter(m => m.t === "chat").length, 0); // 전체 채팅 기록에는 안 남는다
+});

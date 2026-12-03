@@ -52,6 +52,10 @@
     const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(arr, 3));
     const mat = new T.PointsMaterial({ color: 0xbad9ff, size: .06, transparent: true, opacity: .65, depthWrite: false });
     const drops = new T.Points(geo, mat); drops.frustumCulled = false; drops.visible = false; scene.add(drops);
+    // 비는 점 대신 짧은 빗줄기(선분)로 그린다. 바람이 세면 비스듬히 긋는다. 선 묶음 하나(그리기 호출 1번), 눈일 때는 점을 쓴다
+    const sArr = new Float32Array(count * 6), sGeo = new T.BufferGeometry(); sGeo.setAttribute("position", new T.BufferAttribute(sArr, 3));
+    const sMat = new T.LineBasicMaterial({ color: 0xa9c6e6, transparent: true, opacity: .42, depthWrite: false });
+    const streaks = new T.LineSegments(sGeo, sMat); streaks.frustumCulled = false; streaks.visible = false; streaks.name = "rain-streaks"; scene.add(streaks);
     const near0 = scene.fog?.near, far0 = scene.fog?.far;
     let fogOn = false, mistOn = -1;
     // 젖은 땅: 비가 오면 1분쯤에 걸쳐 땅이 짙어지고 조금 반들거리며, 그치면 3분쯤에 걸쳐 마른다. W.wet(0..1)
@@ -71,11 +75,11 @@
           : " diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uSnow);")); };
       m.customProgramCacheKey = function () { return prevKey.call(this) + (roads ? "|snow-ground" : "|snow-roof"); }; m.needsUpdate = true;
     };
-    let snowReady = false;
+    let snowReady = false, wob = 0;
     K.onFrame(function (dt) {
       const P = K.player; if (!P) return;
       const wet = W.kind === "rain" || W.kind === "snow";
-      drops.visible = wet && !K.inside;
+      drops.visible = W.kind === "snow" && !K.inside; streaks.visible = W.kind === "rain" && !K.inside;
       W.wet = Math.max(0, Math.min(1, W.wet + (W.kind === "rain" ? dt / 60 : -dt / 180)));
       if (g0 && Math.abs(W.wet - wetShown) > .01) {
         wetShown = W.wet; gm.color.copy(g0.c).multiplyScalar(1 - .3 * W.wet); gm.roughness = g0.r - .4 * W.wet;
@@ -87,15 +91,27 @@
       W.frost = cold ? Math.max(0, Math.min(1, (10 - hr) / 2, (hr - 3) / 1.5)) : 0;
       if ((W.snow > 0 || W.frost > 0) && !snowReady) { snowReady = true; snowify(gm, true); snowify(K.buildingMeshes?.roofs?.material, false); }
       snowU.value = Math.max(W.snow * .8, W.frost * .32);
-      if (drops.visible) {
+      if (drops.visible || streaks.visible) {
         const snow = W.kind === "snow", v = (snow ? 1.5 : 14) * dt;
-        drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = snow ? .13 : .05; mat.color.set(snow ? 0xffffff : 0xbad9ff);
         for (let i = 1; i < arr.length; i += 3) { arr[i] -= v; if (arr[i] < 0) arr[i] += 22; }
-        geo.attributes.position.needsUpdate = true;
+        if (snow) {
+          // 눈송이는 내려오며 옆으로 조금씩 흔들린다
+          wob += dt; for (let i = 0; i < arr.length; i += 3) arr[i] += Math.sin(wob * 1.3 + i) * dt * .25;
+          drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = .13; mat.color.set(0xffffff);
+          geo.attributes.position.needsUpdate = true;
+        } else {
+          const ws = Math.min(1, (K.wind?.strength ?? .1) / .32), sx = .22 * ws, sz = .1 * ws;
+          for (let i = 0, j = 0; i < arr.length; i += 3, j += 6) {
+            sArr[j] = arr[i]; sArr[j + 1] = arr[i + 1]; sArr[j + 2] = arr[i + 2];
+            sArr[j + 3] = arr[i] + sx; sArr[j + 4] = arr[i + 1] + .55; sArr[j + 5] = arr[i + 2] + sz;
+          }
+          streaks.position.set(P.pos.x, P.pos.y - 3, P.pos.z); sGeo.attributes.position.needsUpdate = true;
+        }
       }
       const fog = W.kind === "fog";
       // 이른 아침 물안개: 6시 반쯤 가장 짙고 9시면 걷힌다(안개 날씨가 아닐 때). 안개 거리만 줄여 비용이 없다
-      const h = K.clock?.hour ?? 12, mist = fog ? 0 : Math.max(0, Math.min((h - 4.8) / 1.7, (9 - h) / 2.5, 1));
+      // 아침 물안개에 더해 비는 먼 곳을 조금, 눈은 꽤 흐리게 한다(0..1, 안개 거리만 줄인다)
+      const h = K.clock?.hour ?? 12, mist = fog ? 0 : Math.max(0, Math.min((h - 4.8) / 1.7, (9 - h) / 2.5, 1), W.kind === "snow" ? .75 : W.kind === "rain" ? .45 : 0);
       if (scene.fog && (fog !== fogOn || Math.abs(mist - mistOn) > .02)) {
         fogOn = fog; mistOn = mist;
         scene.fog.near = fog ? 35 : near0 * (1 - .6 * mist); scene.fog.far = fog ? 220 : far0 * (1 - .55 * mist);

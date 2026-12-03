@@ -246,6 +246,11 @@ export class Room {
       // 감정표현(emote, 0~15번)과 모이자 표시(ping, 자리). 같은 방 사람들에게만, 0.7초에 한 번, 모이자는 8초에 한 번(막 들어와 자리가 아직 없어도 된다).
       if (m.kind === "emote" && Number.isInteger(m.e) && m.e >= 0 && m.e < 16 && now >= (p.nextSocial || 0)) {
         p.nextSocial = now + 700; this.broadcast({ t: "social", kind: "emote", id: p.id, e: m.e }, p);
+      } else if (m.kind === "five" && typeof m.to === "string" && this.peers.has(m.to) && m.to !== p.id && now >= (p.nextSocial || 0)) { // 하이파이브 청하기
+        p.nextSocial = now + 700; this.peers.get(m.to).send({ t: "social", kind: "five", id: p.id, name: p.name });
+      } else if (m.kind === "photo" && onMap(m.x, m.z) && now >= (p.nextPhoto || 0)) { // 단체 사진 3초 세기, 15초에 한 번
+        p.nextPhoto = now + 15000;
+        this.broadcast({ t: "social", kind: "photo", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
         p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);

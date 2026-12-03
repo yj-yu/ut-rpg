@@ -8,7 +8,8 @@
    - 계절: 게임 날짜(campus-clock.js)의 달을 따른다. 3월 개나리, 목련, 이른 벚꽃 / 4월 벚꽃 / 5월 철쭉 / 여름 짙은 초록 / 10~11월 은행 노랑, 단풍 빨강 /
      겨울 빈 가지와 누런 잔디. 🌸 단추나 ?season=spring|summer|autumn|winter 로 바꿀 수 있다.
    - 바람: campus-wind.js 가 K.trees.leaf 재질을 흔든다(잎 LOD 두 개가 재질을 같이 쓴다). 나머지(침엽수, 화단, 잔디)는 여기서 같은 세기(K.wind.strength)로 흔든다.
-   그리기 호출: 줄기 1, 활엽 2(가까이, 멀리), 침엽 1, 화단 1, 꽃 1, 바위 1, 잔디 1, 물 1, 산 1. 끄기: ?nature=off
+   - 가을, 초겨울 나무 밑 낙엽과 4월 벚꽃잎, 연못가 갈대와 물 위 연잎.
+   그리기 호출: 줄기 1, 활엽 2(가까이, 멀리), 침엽 1, 화단 1, 꽃 1, 바위 1, 잔디 1, 물 1, 산 1, 낙엽 1, 갈대 1, 연잎 1. 끄기: ?nature=off
    API: KRPG.nature { season, month, setSeason(s), counts } */
 (function () {
   "use strict";
@@ -335,7 +336,9 @@
     }
     broad.forEach((t, i) => {
       const y = hAt(t.x, t.z), s = t.s, sh = SHAPE[t.sp];
-      M.compose(V.set(t.x, y + sh[0] * s * sh[4] / 1.0, t.z), Q.setFromAxisAngle(UP, t.r * 6.28), S.set(s * sh[1], s * sh[2], s * sh[1]));
+      const ja = hash2(t.x * 17, t.z * 11), jb = hash2(t.x * 5, t.z * 23);
+      Q.setFromEuler(new T.Euler((ja - .5) * .16, t.r * 6.28, (jb - .5) * .16));
+      M.compose(V.set(t.x + (ja - .5) * .5 * s, y + sh[0] * s * sh[4], t.z + (jb - .5) * .5 * s), Q, S.set(s * sh[1] * (.88 + ja * .24), s * sh[2] * (.9 + jb * .2), s * sh[1] * (.88 + jb * .24)));
       M.toArray(bMat, i * 16);
     });
     let lodX = 1e9, lodZ = 1e9;
@@ -452,13 +455,13 @@
 
     /* 물: 연못, 저수지 면. 땅을 조금 파서 물가를 만들고 하늘을 비춘다 */
     const ponds = D.a.filter(a => /^(water|basin|reservoir|pond)$/.test(a.t) && a.p.length > 2 && !(K.seaAt && sea(a.p[0][0], a.p[0][1])));
-    let waterMesh = null;
+    let waterMesh = null; const pondInfo = [];
     const waterU = { uTime: { value: 0 }, uSky: { value: new T.Color("#bcd7ee") }, uDeep: { value: new T.Color("#2e5a63") }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 1 } };
     if (ponds.length) {
       const pos = [], idx = []; const gpos = K.ground.geometry.attributes.position; let carved = false;
       for (const a of ponds) {
         let lv = Infinity; for (const q of a.p) lv = Math.min(lv, hAt(q[0], q[1]));
-        let ccx = 0, ccz = 0; for (const q of a.p) { ccx += q[0]; ccz += q[1]; } ccx /= a.p.length; ccz /= a.p.length; lv = Math.min(lv, hAt(ccx, ccz)) + .15;
+        let ccx = 0, ccz = 0; for (const q of a.p) { ccx += q[0]; ccz += q[1]; } ccx /= a.p.length; ccz /= a.p.length; lv = Math.min(lv, hAt(ccx, ccz)) + .15; pondInfo.push([a, lv]);
         // 물 아래 땅 꼭짓점을 낮춘다(보이는 땅만, 걷는 높이 hAt 는 그대로)
         let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity; for (const q of a.p) { bx0 = Math.min(bx0, q[0]); bz0 = Math.min(bz0, q[1]); bx1 = Math.max(bx1, q[0]); bz1 = Math.max(bz1, q[1]); }
         for (let i = 0; i < gpos.count; i++) { const x = gpos.getX(i), z = gpos.getZ(i); if (x < bx0 || x > bx1 || z < bz0 || z > bz1) continue; if (pip(x, z, a.p) && gpos.getY(i) > lv - 1.2) { gpos.setY(i, lv - 1.2); carved = true; } }
@@ -543,10 +546,74 @@
       gm.needsUpdate = true;
     }
 
+    /* 낙엽과 꽃잎: 가을, 초겨울에는 나무 밑에 떨어진 잎, 4월에는 벚나무 밑 꽃잎. 납작한 작은 잎 조각 무더기 하나를 나무마다 */
+    const litterG = (() => {
+      const pos = [], nor = [], col = []; let s2 = 31; const r = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+      for (let k = 0; k < (LOW ? 14 : 34); k++) {
+        const a = r() * 6.28, d = Math.pow(r(), .7) * 1.0, x = Math.cos(a) * d, z = Math.sin(a) * d, ry = r() * 6.28, w = .09 + r() * .06, v = .75 + r() * .45;
+        for (const [u, q] of [[1, 0], [-.5, .6], [-.5, -.6]]) { pos.push(x + (Math.cos(ry) * u - Math.sin(ry) * q) * w, r() * .02, z + (Math.sin(ry) * u + Math.cos(ry) * q) * w); nor.push(0, 1, 0); col.push(v, v * (.9 + r() * .2), v); }
+      }
+      return geoFrom(pos, nor, col);
+    })();
+    const litterMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    windify(litterMat, 0, 1, 0, "litter", null, .9);
+    const litterM = inst(litterG, litterMat, broad.length, "nature-litter"); litterM.receiveShadow = shadows;
+    function placeLitter(m) {
+      let n = 0;
+      broad.forEach(t => {
+        let c = null;
+        if (m === 4 && t.sp === "cherry") c = [.95, .6, .88];
+        else if (m === 10 && t.r < .5) c = t.sp === "ginkgo" ? [.13, .85, .55] : t.sp === "maple" ? [.02, .7, .45] : [.08, .55, .4];
+        else if (m === 11 || (m === 12 && t.r < .7)) c = t.sp === "ginkgo" ? [.125, .9, .52] : t.sp === "maple" || t.sp === "cherry" ? [.02, .62, .4] : [.07, .5, .34 + t.r * .06];
+        if (!c) return;
+        const sc = (t.sp === "zelkova" ? 3.6 : 2.6) * t.s * (m === 4 ? .9 : 1.1);
+        M.compose(V.set(t.x, hAt(t.x, t.z) + .02, t.z), Q.setFromAxisAngle(UP, t.r * 9), S.set(sc, 1, sc)); litterM.setMatrixAt(n, M); C.setHSL(c[0], c[1], c[2]); litterM.setColorAt(n, C); n++;
+      });
+      litterM.count = n; litterM.instanceMatrix.needsUpdate = true; if (litterM.instanceColor) litterM.instanceColor.needsUpdate = true;
+    }
+
+    /* 물가 갈대와 연잎: 연못 가장자리를 따라 갈대 포기, 물 위에 연잎 */
+    const reeds = [], pads = [];
+    for (const [a, lv] of pondInfo) {
+      let per = 0; for (let i = 0; i < a.p.length; i++) per += Math.hypot(a.p[(i + 1) % a.p.length][0] - a.p[i][0], a.p[(i + 1) % a.p.length][1] - a.p[i][1]);
+      if (per > 4000) continue; // 큰 강, 저수지는 건너뛴다
+      for (let i = 0; i < a.p.length; i++) {
+        const p = a.p[i], q = a.p[(i + 1) % a.p.length], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
+        for (let d = 0; d < len; d += 1.3) {
+          const h = hash2(p[0] * 7 + d * 13, p[1] * 3 + d), off = (h - .5) * 2.4;
+          if (h < .25) continue; // 군데군데 비운다
+          const x = p[0] + dx * d / len + dz / len * off, z = p[1] + dz * d / len - dx / len * off;
+          if (K.buildingAt(x, z) || (K.roadAt && K.roadAt(x, z))) continue;
+          reeds.push([x, z, lv, .8 + h * .7, h]);
+        }
+      }
+      let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity; for (const q of a.p) { bx0 = Math.min(bx0, q[0]); bz0 = Math.min(bz0, q[1]); bx1 = Math.max(bx1, q[0]); bz1 = Math.max(bz1, q[1]); }
+      const nPads = Math.min(LOW ? 30 : 90, Math.round(per / 6));
+      for (let k = 0, tries = 0; k < nPads && tries < nPads * 20; tries++) {
+        const cx = bx0 + rnd() * (bx1 - bx0), cz = bz0 + rnd() * (bz1 - bz0); if (!pip(cx, cz, a.p)) continue;
+        const n = 2 + Math.floor(rnd() * 5); for (let j = 0; j < n && k < nPads; j++, k++) pads.push([cx + (rnd() - .5) * 2.5, cz + (rnd() - .5) * 2.5, lv + .03, .35 + rnd() * .35, rnd()]);
+      }
+    }
+    const reedMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
+    windify(reedMat, 0, .6, 2.2, "reed", null, .7);
+    const reedM = inst(tuftG, reedMat, reeds.length, "nature-reeds");
+    reeds.forEach((r, i) => { M.compose(V.set(r[0], Math.min(hAt(r[0], r[1]), r[2]) - .1, r[1]), Q.setFromAxisAngle(UP, r[4] * 6.28), S.set(r[3] * 2.2, r[3] * 4.2, r[3] * 2.2)); reedM.setMatrixAt(i, M); });
+    reedM.count = reeds.length;
+    const padG = (() => { const g = new T.CircleGeometry(1, LOW ? 7 : 10, .35, 5.9); g.rotateX(-Math.PI / 2); const n = g.attributes.position.count, col = []; for (let i = 0; i < n; i++) col.push(.85, .85, .85); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); return g; })();
+    const padM = inst(padG, new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), pads.length, "nature-lilypads");
+    function colorPond(m) {
+      const winter = m === 12 || m <= 2;
+      reeds.forEach((r, i) => { if (winter || m === 11) C.setHSL(.1 + r[4] * .02, .4, .45 + r[4] * .1); else if (m === 10) C.setHSL(.14, .4, .42); else if (m <= 4) C.setHSL(.2, .4, .4); else C.setHSL(.25 + r[4] * .03, .45, .3 + r[4] * .06); reedM.setColorAt(i, C); });
+      if (reedM.instanceColor) reedM.instanceColor.needsUpdate = true;
+      let n = 0;
+      if (!winter && m !== 3) pads.forEach(p => { M.compose(V.set(p[0], p[2], p[1]), Q.setFromAxisAngle(UP, p[4] * 6.28), S.set(p[3], 1, p[3])); padM.setMatrixAt(n, M); C.setHSL(m >= 10 ? .12 : .27 + p[4] * .04, .45, m >= 10 ? .3 : .24 + p[4] * .06); padM.setColorAt(n, C); n++; });
+      padM.count = n; padM.instanceMatrix.needsUpdate = true; if (padM.instanceColor) padM.instanceColor.needsUpdate = true;
+    }
+
     /* 계절 바꾸기 */
     let month = -1;
     function applySeason(m) {
-      month = m; colorTrees(m); colorShrubs(m); placeFlowers(m);
+      month = m; colorTrees(m); colorShrubs(m); placeFlowers(m); placeLitter(m); colorPond(m);
       const g = grassTint(m); grassU.value.set(g[0], g[1], g[2]);
       tuftBase.setRGB(.27 * g[0], .42 * g[1], .15 * g[2]); if (m === 12 || m <= 2) tuftBase.setRGB(.42, .38, .2); tuftCX = 1e9;
       relod(K.player ? K.player.pos.x : CX, K.player ? K.player.pos.z : CZ);
@@ -572,7 +639,7 @@
 
     const api = K.nature = {
       get month() { return month; }, get season() { return nameOf(month); }, get forced() { return forced; }, setSeason,
-      counts: { trees: trees.length, street: nStreet, shrubs: shrubs.length, flowers: flowers.length, rocks: rocks.length, ponds: ponds.length, tufts: TN },
+      counts: { reeds: reeds.length, pads: pads.length, trees: trees.length, street: nStreet, shrubs: shrubs.length, flowers: flowers.length, rocks: rocks.length, ponds: ponds.length, tufts: TN },
       landAt
     };
 
@@ -580,7 +647,7 @@
     let slow = 0;
     K.onFrame(function (dt) {
       windU.uWindT.value += dt; windU.uWindA.value = K.wind ? K.wind.strength : .1;
-      waterU.uTime.value += dt; snowU.value = K.weather && K.weather.snow ? K.weather.snow : 0;
+      waterU.uTime.value += dt; snowU.value = K.weather ? Math.max(K.weather.snow || 0, (K.weather.frost || 0) * .4) : 0; // 눈, 새벽 서리
       const cam = K.camera, P = K.player, px = P ? P.pos.x : cam.position.x, pz = P ? P.pos.z : cam.position.z;
       if (mtn) mtn.position.set(CX + (cam.position.x - CX) * .5, 0, CZ + (cam.position.z - CZ) * .5);
       if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);

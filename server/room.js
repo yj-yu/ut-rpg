@@ -96,6 +96,7 @@ export class Room {
     this.claims = new Map();
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
+  dashOn(now) { return !!this.dash && now < this.dash.until; }
   broadcast(message, except = null) {
     for (const p of this.peers.values()) if (p !== except) p.send(message);
   }
@@ -130,6 +131,7 @@ export class Room {
     this.host ??= p.id;
     send({ ...this.state(), t: "welcome", id: p.id, token: p.token, hp: p.hp, world: this.world });
     if (this.tagOn(now)) { const it = this.peers.get(this.tag.it); send({ t: "social", kind: "tag", it: this.tag.it, name: it ? it.name : "", left: this.tag.until - now }); }
+    if (this.dashOn(now)) send({ t: "social", kind: "dash", id: "", name: "", x: this.dash.x, z: this.dash.z, label: this.dash.label, left: this.dash.until - now, late: true });
     this.broadcast(this.state(), p);
     return p;
   }
@@ -270,6 +272,16 @@ export class Room {
         if (Math.hypot(p.pose.x - q.pose.x, p.pose.z - q.pose.z) > 2.8) return;
         p.nextSocial = now + 700; Object.assign(this.tag, { it: q.id, back: p.id, backUntil: now + 3000 });
         this.broadcast({ t: "social", kind: "tag", it: q.id, name: q.name, from: p.id, fromName: p.name, left: this.tag.until - now });
+      } else if (m.kind === "dash" && p.pose && onMap(m.x, m.z) && !this.dashOn(now) && now >= (p.nextDash || 0) && this.players().length >= 2) {
+        // 깃발 경주: 부른 사람이 고른 건물 앞(x, z)까지 먼저 가기. 2분. 도착은 서버가 자리(pose)로 확인한다.
+        p.nextDash = now + 30000;
+        const label = Array.from(String(m.label || "").replace(/[\p{C}<>]/gu, "").trim()).slice(0, 30).join("");
+        this.dash = { x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, label, until: now + 120000, done: [] };
+        this.broadcast({ t: "social", kind: "dash", id: p.id, name: p.name, x: this.dash.x, z: this.dash.z, label, left: 120000 });
+      } else if (m.kind === "dashDone" && this.dashOn(now) && p.pose && !this.dash.done.includes(p.id)) {
+        if (Math.hypot(p.pose.x - this.dash.x, p.pose.z - this.dash.z) > 8) return;
+        this.dash.done.push(p.id);
+        this.broadcast({ t: "social", kind: "dashRank", id: p.id, name: p.name, n: this.dash.done.length, left: this.dash.until - now });
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
         p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);

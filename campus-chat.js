@@ -68,6 +68,7 @@
     box.replaceChildren();
     if (!shown.length) { const p = document.createElement("div"); p.className = "cc-empty"; p.textContent = tab === "room" && !myRoom() ? L("멀티 방에 들어가면 방 사람들 말만 따로 볼 수 있어요.", "Join a room to see just your room's messages.") : L("아직 조용해요. 먼저 인사해 보세요!", "Quiet so far. Say hi!"); box.append(p); }
     for (const m of shown) {
+      if (m.sys) { const r = document.createElement("div"); r.className = "cc-m cc-sys"; r.textContent = m.text; box.append(r); continue; } // 이 화면에만 남는 방 놀이 소식
       const row = document.createElement("div"); row.className = "cc-m" + (m.school === S.id ? " mine" : "");
       const tag = document.createElement("span"); tag.className = "cc-s"; tag.textContent = sname(m.school) + (m.room && m.school === S.id ? " #" + m.room : "");
       const nm = document.createElement("b"); nm.textContent = m.name; nm.style.color = /^#[0-9a-f]{6}$/i.test(m.color || "") ? m.color : "";
@@ -103,7 +104,9 @@
     const st = K.net.status(); if (st.state === "connecting" || st.state === "online") return;
     K.net.join({ room: "plaza", name: myName(), endpoint: endpoint().href });
   }
-  K.chat = { toggle, connect, send, unmuteAll: () => { muted.clear(); saveMuted(); render(); }, get open() { return !!ws && ws.readyState === 1; }, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
+  let sysN = 0;
+  const sys = text => { list.push({ sys: true, id: "s" + (++sysN), at: Date.now(), school: S.id, room: myRoom(), text: String(text).slice(0, 200) }); if (list.length > 120) list.shift(); render(); };
+  K.chat = { toggle, connect, send, sys, unmuteAll: () => { muted.clear(); saveMuted(); render(); }, get open() { return !!ws && ws.readyState === 1; }, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
 
   K.onBuilt(() => {
     panel = document.createElement("section"); panel.id = "campus-chat"; panel.hidden = true;
@@ -125,7 +128,14 @@
     const showUn = () => { un.hidden = !muted.size; un.textContent = L(`숨긴 사람 ${muted.size}명 다시 보기`, `Unhide ${muted.size} people`); };
     un.onclick = () => { muted.clear(); saveMuted(); showUn(); render(); }; showUn(); setInterval(showUn, 3000);
     opt.append(un);
-    panel.append(head, box, status, form, opt);
+    // 빠른 말: 휴대폰에서 글자를 치지 않고 한 번에(서버 속도 제한은 같다)
+    const quick = document.createElement("div"); quick.className = "cc-quick";
+    for (const [ko, en] of [["👋 안녕하세요!", "👋 Hi there!"], ["🙌 같이 가요", "🙌 Let's go together"], ["📍 여기로 와요", "📍 Come over here"], ["😂 ㅋㅋㅋ", "😂 lol"], ["🙏 고마워요", "🙏 Thanks!"]]) {
+      const q = document.createElement("button"); q.type = "button"; q.textContent = L(ko, en);
+      q.onclick = () => { q.blur(); if (!ws || ws.readyState !== 1) { setStatus(L("채팅이 아직 연결되지 않았어요", "Chat isn't connected yet"), 2000); return; } send({ t: "say", text: L(ko, en) }); };
+      quick.append(q);
+    }
+    panel.append(head, box, status, quick, form, opt);
     ($("hud") || document.body).append(panel);
     const b = K.addButton ? K.addButton("chat", "💬", L("채팅 (T)", "Chat (T)"), () => toggle()) : null;
     badge = document.createElement("span"); badge.className = "cc-badge"; badge.hidden = true;

@@ -7,9 +7,11 @@ permissions:
   contents: read
   pages: write
   id-token: write
+# 여러 세션이 몇 분마다 push하면 매번 앞 배포를 취소해 하나도 끝나지 않는다(2026-12-03 저녁 5시간 넘게 배포 0건).
+# 돌고 있는 배포는 끝까지 두고, 기다리는 것은 GitHub가 가장 새 것 하나만 남긴다.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     # 템플릿 저장소 자체는 배포하지 않는다(Pages를 켜지 않음). 학교 저장소에서만 돈다

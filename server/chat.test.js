@@ -58,9 +58,14 @@ test("친구 쪽지: 받는 사람이 나를 친구로 둔 경우에만 간다",
   assert.equal(gb.filter(m => m.t === "dm").length, 0); assert.equal(ga.findLast(m => m.t === "dmSent").ok, false);
   hub.message(b, { t: "friends", pids: ["aaaa01"] }, 2000);
   hub.message(a, { t: "dm", to: "bbbb01", text: "안녕<b>" }, 4000);
+  const got0 = gb.filter(m => m.t === "dm"); assert.equal(got0[0].inv, undefined);
   const got = gb.filter(m => m.t === "dm"); assert.equal(got.length, 1); assert.equal(got[0].text, "안녕b"); assert.equal(got[0].from, "aaaa01");
   assert.equal(ga.findLast(m => m.t === "dmSent").ok, true);
   assert.equal(gb.filter(m => m.t === "chat").length, 0); // 전체 채팅 기록에는 안 남는다
+  hub.message(a, { t: "dm", to: "bbbb01", text: "와", inv: 1 }, 6000); // 방에 없으면 초대 표시 없음
+  assert.equal(gb.findLast(m => m.t === "dm").inv, undefined);
+  hub.message(a, { t: "hello", room: "lab" }, 7000); hub.message(a, { t: "dm", to: "bbbb01", text: "와", inv: "evil" }, 9000);
+  assert.equal(gb.findLast(m => m.t === "dm").inv, "lab"); // 방 이름은 보낸 사람이 든 방(서버 값)
 });
 test("신고 셋이면 30분 말 막기, 기록에서 지우기, 주소를 바꿔도 여권으로 막힘", () => {
   const hub = new ChatHubCore(), p = o => new URLSearchParams(o), seen = [];

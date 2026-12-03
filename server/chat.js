@@ -186,6 +186,7 @@ export class ChatHubCore {
       if (!c.pid || !PID.test(p.to || "") || p.to === c.pid) return;
       let n = 0;
       const m = { t: "dm", at: now, k: c.k, from: c.pid, name: c.name, color: c.color, school: c.school, text };
+      if (p.inv && c.room) m.inv = c.room; // 방 초대: 방 이름은 보낸 사람이 지금 든 방(서버가 아는 값)만
       for (const o of this.clients) if (o.pid === p.to && o.friends && o.friends.has(c.pid)) { o.send(m); n++; }
       return c.send({ t: "dmSent", to: p.to, ok: n > 0, text });
     }

@@ -246,3 +246,20 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #hud #campus-tag{position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:9;padding:7px 14px;border-radius:999px;background:rgba(18,26,38,.92);color:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
 #hud #campus-tag.it{background:#c62828}
 #hud #campus-tag[hidden]{display:none}
+/* campus-chat.js 빠른 말 */
+#campus-chat .cc-quick{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#campus-chat .cc-quick::-webkit-scrollbar{display:none}
+#campus-chat .cc-quick button{flex:0 0 auto;border:0;border-radius:999px;padding:5px 10px;background:rgba(255,255,255,.12);color:#eef2f7;font-size:12px;cursor:pointer;white-space:nowrap}
+#campus-chat .cc-quick button:hover{background:rgba(255,255,255,.22)}
+/* 휴대폰에서 채팅 창이 열려 있으면 쪽지 카드와 쓰기 창은 위로 비킨다 */
+@media (max-width:700px){#hud #campus-chat:not([hidden]) ~ #campus-note,#hud #campus-chat:not([hidden]) ~ #campus-note-write{bottom:auto;top:150px}}
+/* campus-dash.js 깃발 경주 띠 */
+#hud #campus-dash{position:fixed;left:50%;top:142px;transform:translateX(-50%);z-index:9;padding:7px 14px;border-radius:999px;background:rgba(150,30,20,.92);color:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#hud #campus-dash[hidden]{display:none}
+#campus-chat .cc-sys{color:#9fd8b4;font-size:12px;font-style:italic}
+#cf-invite{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;background:rgba(20,28,40,.94);color:#fff;border:1px solid #6fb3ff;border-radius:10px;padding:10px 12px;max-width:min(92vw,360px);box-shadow:0 4px 16px rgba(0,0,0,.4);font-size:14px}
+#cf-invite p{margin:0 0 8px}
+#cf-invite button{margin-right:6px;padding:5px 12px;border-radius:6px;border:0;background:#2d7fe0;color:#fff;font:inherit;cursor:pointer}
+#cf-invite button+button{background:#4a5566}
+/* 휴대폰: 술래, 깃발 띠는 왼쪽 위 상태 창 아래 빈 자리에 작게(시계, 미니맵, 채팅 창을 가리지 않게) */
+@media (max-width:700px){#hud #campus-tag,#hud #campus-dash{left:8px;transform:none;font-size:12px;padding:5px 10px;max-width:calc(100vw - 150px)}#hud #campus-tag{top:128px}#hud #campus-dash{top:160px}}

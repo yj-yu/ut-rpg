@@ -48,6 +48,10 @@ const { chromium } = require("playwright");
       await new Promise(r => setTimeout(r, 2500));
       await b.page.evaluate(id => window.__g.chat.send({ t: "dm", to: id, text: "같이 갈래?" }), aid);
       await until(a.page, id => (window.__g.friends.dms.get(id) || []).some(e => e.text === "같이 갈래?"), bid);
+      await new Promise(r => setTimeout(r, 1700)); // 방 초대 카드
+      await b.page.evaluate(id => window.__g.friends.invite(window.__g.friends.list.find(f => f.pid === id)), aid);
+      await a.page.waitForSelector("#cf-invite", { timeout: 10000 });
+      console.log("invite:", await a.page.textContent("#cf-invite p")); await a.page.click("#cf-invite button + button");
       console.log("friend:", JSON.stringify([...(await b.page.evaluate(() => [...window.__g.friends.where.values()]))]));
     } else console.log("friend: same passport in one browser context, skipped");
     // 꾸미기: a가 모자를 쓰면 b 화면의 a에게도 모자가 붙는다

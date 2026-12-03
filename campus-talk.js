@@ -45,6 +45,7 @@
       L("길 잃으면 지도 열어 보세요. 저도 아직 가끔 헤매요.", "If you get lost, open the map. I still do sometimes.")
     ];
     if (B) lines.push(L(`${bname(B)}에 가 봤어요? 안에 은근 볼 게 많아요.`, `Have you been inside ${bname(B)}? There's more there than you'd think.`));
+    if (K.loreLines) lines.push(...K.loreLines(B));
     if (K.clock && K.clock.night) lines.push(L("가로등 켜진 길로 다니세요. 그게 제일 예뻐요.", "Take the lamp-lit paths. They're the prettiest."));
     return pick(lines);
   }

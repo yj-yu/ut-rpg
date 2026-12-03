@@ -1,0 +1,28 @@
+{
+ "note": "학교마다 다른 걷는 사람 대사. talk은 아무 데서나, near는 rx에 맞는 건물이 120m 안에 있을 때. 공개 자료 바탕, 실존 인물 이름 금지.",
+ "talk": [
+  {"t": "봄엔 벚꽃길 때문에 시험 공부보다 사진이 먼저예요. 다들 그래요.", "en": "In spring the cherry blossom road wins over studying. Everyone's the same."},
+  {"t": "건물 번호가 E면 동쪽, W면 서쪽이에요. 가운데 길만 알면 안 헤매요.", "en": "E buildings are east, W buildings are west. Know the central road and you won't get lost."},
+  {"t": "정문 앞으로 요도천이 흘러요. 해 질 무렵 둑길 걷기 좋아요.", "en": "The Yodocheon stream runs past the main gate. The embankment is lovely at sunset."},
+  {"t": "정문 밖 대학로는 점심때 전쟁이에요. 도시락 하나 사는 데도 줄 서요.", "en": "Daehak-ro outside the gate is a battlefield at lunch. You queue even for a lunchbox."},
+  {"t": "철도 특성화 학교라 그런지 기차 얘기만 나오면 눈빛이 달라지는 친구가 있어요.", "en": "This is a railway-focused school, so some friends light up whenever trains come up."},
+  {"t": "철도 쪽 뿌리가 1905년까지 올라간대요. 기차만큼 긴 역사예요.", "en": "The railway side of the school goes back to 1905. A history as long as a train."},
+  {"t": "캠퍼스가 의왕, 증평에도 있어요. 친구한테 어느 캠이냐고 꼭 물어봐요.", "en": "There are campuses in Uiwang and Jeungpyeong too. Always ask a friend which one they mean."},
+  {"t": "학교 색이 버건디래요. 과잠 색 보면 바로 알아요.", "en": "The school color is burgundy. You can spot it on department jackets right away."},
+  {"t": "충주는 사과가 유명해요. 가을엔 길에서 사과 냄새가 나는 것 같아요.", "en": "Chungju is famous for apples. In autumn I swear the streets smell of them."},
+  {"t": "주말엔 탄금대나 충주호 쪽으로 바람 쐬러 가요.", "en": "On weekends I head to Tangeumdae or Chungjuho Lake for some air."},
+  {"t": "캠퍼스가 86만 제곱미터래요. 넓어서 수업 사이 걷는 게 운동이에요.", "en": "The campus is about 860,000 square meters. Walking between classes counts as exercise."},
+  {"t": "시험 기간엔 중앙도서관 자리가 아침에 다 차요. 알람 두 개는 기본이에요.", "en": "Central Library seats fill up by morning during exams. Two alarms minimum."},
+  {"t": "버스 시간 맞추는 게 이 학교 필수 과목이에요. 학점은 안 주지만요.", "en": "Catching the bus on time is a required course here. No credits, though."},
+  {"t": "안개 낀 아침엔 1교시 가는 길이 몽환적이에요.", "en": "On foggy mornings the walk to first period feels dreamy."}
+ ],
+ "near": [
+  {"rx": "중앙도서관", "t": "중앙도서관이에요. 창가 자리에서 보는 캠퍼스가 꽤 예뻐요.", "en": "That's the Central Library. The campus looks pretty from a window seat."},
+  {"rx": "경영항공관", "t": "경영항공관은 원래 중앙도서관이었대요. 책 냄새가 아직 남은 것 같아요.", "en": "The Business and Aviation Building used to be the Central Library. I think it still smells of books."},
+  {"rx": "국원노천극장", "t": "노천극장 계단에 앉아 있으면 축제 무대가 그려져요.", "en": "Sit on the open-air theater steps and you can picture festival night."},
+  {"rx": "국원생활관|대원생활관|중원생활관|예성생활관", "t": "생활관이 국원, 대원, 중원, 예성 네 곳이에요. 충주 옛 지명에서 따온 이름 같아요.", "en": "The dorms are Gugwon, Daewon, Jungwon and Yeseong. They sound like old place names from around Chungju."},
+  {"rx": "대학본부", "t": "대학본부예요. 학기 초엔 서류 든 사람들로 붐벼요.", "en": "That's the University Headquarters. Busy with paperwork at the start of term."},
+  {"rx": "학생회관", "t": "학생회관 앞에서 약속 잡으면 실패가 없어요. 다 아는 자리라서요.", "en": "Meeting in front of the Student Center never fails. Everyone knows the spot."},
+  {"rx": "체육관", "t": "체육관에서 농구공 튀는 소리 들리면 저녁이 된 거예요.", "en": "When basketballs start bouncing in the gym, evening has arrived."}
+ ]
+}

@@ -1,5 +1,5 @@
 /* campus-sky.js: 한 가지 색이던 하늘을 위로 갈수록 짙어지는 하늘 돔으로. 지평선은 안개 색(campus-clock.js가 시간 따라 바꾼다, 톤매핑 없이 예전 배경처럼)과
-   같아서 먼 땅과 이어진다. 해 둘레는 따뜻하게 번지고, 밤에는 희미한 별이 보인다. 구름은 천천히 흐르고 실제 날씨가 흐리면 많아진다. 구 하나(그리기 호출 1번), 계산은 셰이더에서.
+   같아서 먼 땅과 이어진다. 해 둘레는 따뜻하게 번지고, 밤에는 희미한 별과 달이 보인다. 구름은 천천히 흐르고 실제 날씨가 흐리면 많아진다. 구 하나(그리기 호출 1번), 계산은 셰이더에서.
    끄기: ?sky=flat. API: KRPG.skyDome */
 (function () {
   "use strict";
@@ -8,12 +8,12 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform float uTime; uniform float uCover; uniform vec3 uCloudCol; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform float uCover; uniform vec3 uCloudCol; uniform int uOct; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -24,7 +24,10 @@
         " c += vec3(1.0, 0.78, 0.5) * (pow(s, 12.0) * 0.28 + pow(s, 600.0) * 0.9) * uSun;",
         // 지평선 아래는 안개 색뿐이라 별과 구름 계산을 건너뛴다. 별은 밤에만
         " if (y > 0.0) {",
-        "  float st = 0.0; if (uNight > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * uNight; }",
+        "  float st = 0.0; if (uNight > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * uNight;",
+        // 달: 시각 따라 하늘을 가로지르는 둥근 원판과 옅은 달무리. 원판 안에 무늬를 조금 넣는다
+        "   float m = dot(d, uMoonDir); float disk = smoothstep(0.99955, 0.99975, m);",
+        "   c += (vec3(0.92, 0.94, 1.0) * disk * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18) * uNight; st *= 1.0 - disk; }",
         // 구름: 하늘을 위쪽 평면에 펼쳐 놓고 잡음을 깐다. 지평선 가까이는 안개에 묻히게 흐린다
         "  vec2 uv = d.xz / (y + 0.12) * 1.6 + vec2(uTime * 0.012, uTime * 0.004);",
         "  float th = 0.66 - uCover * 0.36; float cl = smoothstep(th, th + 0.2, fbm(uv)) * smoothstep(0.0, 0.25, y);",
@@ -46,6 +49,9 @@
       hz.getHSL(hsl); const L = hsl.l, day = Math.max(0, Math.min(1, (L - .12) / .45));
       uni.uZenith.value.copy(hz).lerp(deep, .55 * day).lerp(night, (1 - day) * .6);
       uni.uNight.value = Math.max(0, 1 - day * 3);
+      // 달은 18시쯤 동쪽(+x)에서 떠서 자정에 남쪽 하늘 높이, 6시쯤 서쪽으로 진다
+      const hr = K.clock?.hour ?? 0, a = (((hr - 18) % 24 + 24) % 24) / 12 * Math.PI;
+      uni.uMoonDir.value.set(Math.cos(a) * .85, Math.max(.06, Math.sin(a) * .8), .45).normalize();
       // 구름 양은 실제 날씨(campus-weather.js의 cloud, 0..1)를 따르고, 날씨를 모를 때도 맑은 날 구름 몇 점은 띄운다
       const W = K.weather || {}, wet = W.kind === "rain" || W.kind === "snow";
       uni.uTime.value += dt; uni.uCover.value += ((wet ? .85 : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);

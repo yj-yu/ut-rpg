@@ -142,8 +142,8 @@
     }
 
     /* ---------- 소품 합치기(정점 색 메시 하나) ---------- */
-    const props = { p: [], n: [], c: [] }, tpl = new Map();
-    function T_(k, mk) { let t = tpl.get(k); if (!t) { const g0 = mk(), g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); t = { p: g.attributes.position.array, n: g.attributes.normal.array }; tpl.set(k, t); } return t; }
+    const props = { p: [], n: [], c: [] }, propsS = { p: [], n: [], c: [] }, tpl = new Map(); // propsS: 작은 소품(휴대폰은 150m 밖에서 숨김)
+    function T_(k, mk) { let t = tpl.get(k); if (!t) { const g0 = mk(), g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); const pa = g.attributes.position.array; let rr = 0; for (let i = 0; i < pa.length; i++) rr = Math.max(rr, Math.abs(pa[i])); t = { p: pa, n: g.attributes.normal.array, r: rr }; tpl.set(k, t); } return t; }
     const box = (w, h, d) => T_(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d));
     const cyl = (a, b, h, n) => T_(`c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n || 8));
     const torus = (Rr, r, arc, n) => T_(`t${Rr},${r},${arc},${n}`, () => new T.TorusGeometry(Rr, r, 5, n || 10, arc));
@@ -154,13 +154,13 @@
       E.set((r && r[0]) || 0, (r && r[1]) || 0, (r && r[2]) || 0); Q.setFromEuler(E);
       Mloc.compose(V.set(p[0], p[1], p[2]), Q, SC.set(...(s || [1, 1, 1])));
       M4.compose(V.set(W[0], W[1], W[2]), Q.setFromAxisAngle(UPV, W[3] || 0), SC.set(1, 1, 1)).multiply(Mloc);
-      NM.getNormalMatrix(M4); col.set(color); const e = M4.elements, m = NM.elements;
+      NM.getNormalMatrix(M4); col.set(color); const e = M4.elements, m = NM.elements, sz = (t.r || 1) * Math.max(...(s || [1, 1, 1])), out = sz < .7 ? propsS : props;
       for (let i = 0; i < t.p.length; i += 3) {
         const x = t.p[i], y = t.p[i + 1], z = t.p[i + 2];
-        props.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+        out.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
         let nx = t.n[i], ny = t.n[i + 1], nz = t.n[i + 2];
         const ax = m[0] * nx + m[3] * ny + m[6] * nz, ay = m[1] * nx + m[4] * ny + m[7] * nz, az = m[2] * nx + m[5] * ny + m[8] * nz, l = Math.hypot(ax, ay, az) || 1;
-        props.n.push(ax / l, ay / l, az / l); props.c.push(col.r, col.g, col.b);
+        out.n.push(ax / l, ay / l, az / l); out.c.push(col.r, col.g, col.b);
       }
     }
     const free = (x, z, r) => inB(x, z) && !bAt(x, z) && !(K.buildingsNear && K.buildingsNear(x, z, r).some(B => K.distToBuilding(B, x, z) < r));
@@ -642,12 +642,18 @@
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], c = poly[(i + 1) % poly.length], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < .5) continue;
         const yaw = Math.atan2(dx, dz) + PI / 2;
+        let prev = 0, prevEnd = null, run = 0; // prev: 1 담장 칸, 2 길 틈
+        const pillar = (x, z) => { const W = [x, gY(x, z), z, yaw]; put(box(.7, 2.0, .7), "#a8a196", W, [0, 1.0, 0]); put(box(.86, .14, .86), "#8f897e", W, [0, 2.07, 0]); };
         for (let s = 0; s < Lg; s += 2.5) {
           const e = Math.min(2.5, Lg - s); if (e < .4) continue;
           const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg;
-          if (!near(mx, mz, LOW || MOB ? 380 : R) || !inB(mx, mz)) continue;
-          const rd = K.roadAt && K.roadAt(mx, mz); if (rd) continue;
-          if (onOther(mx, mz, null, 3) || bAt(mx, mz) || (K.buildingsNear && K.buildingsNear(mx, mz, 1.5).some(B => K.distToBuilding(B, mx, mz) < 1.2))) continue;
+          if (!near(mx, mz, LOW || MOB ? 380 : R) || !inB(mx, mz)) { prev = 0; continue; }
+          const rd = K.roadAt && K.roadAt(mx, mz);
+          if (rd || onOther(mx, mz, null, 3)) { if (prev === 1 && prevEnd) pillar(prevEnd[0], prevEnd[1]); prev = 2; continue; }
+          if (bAt(mx, mz) || (K.buildingsNear && K.buildingsNear(mx, mz, 1.5).some(B => K.distToBuilding(B, mx, mz) < 1.2))) { prev = 0; continue; }
+          if (prev === 2) pillar(a[0] + dx * s / Lg, a[1] + dz * s / Lg);
+          prev = 1; prevEnd = [a[0] + dx * (s + e) / Lg, a[1] + dz * (s + e) / Lg];
+          if (++run % 10 === 0) { const W0 = [a[0] + dx * s / Lg, 0, a[1] + dz * s / Lg, yaw]; W0[1] = gY(W0[0], W0[2]); put(box(.42, 1.75, .42), "#b1aa9d", W0, [0, .88, 0]); }
           // 다음 칸이 길이면 이 칸 끝에 기둥을 크게(문기둥 느낌)
           const y = gY(mx, mz), W = [mx, y, mz, yaw];
           put(box(e, .55, .32), "#b9b2a5", W, [0, .2, 0]); put(box(e, .06, .38), "#a49d90", W, [0, .5, 0]);
@@ -1058,8 +1064,8 @@
     const markMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     for (let i = 0; i < curb.p.length / 3; i++) { props.p.push(curb.p[i * 3], curb.p[i * 3 + 1], curb.p[i * 3 + 2]); props.n.push(curb.n[i * 3], curb.n[i * 3 + 1], curb.n[i * 3 + 2]); props.c.push(curb.c[i * 3], curb.c[i * 3 + 1], curb.c[i * 3 + 2]); }
     // 200m 칸으로 나눠 메시를 만든다: 카메라 뒤와 먼 칸은 그리지 않는다(절두체 컬링 + 거리)
-    const TILE = 200, tileGroups = [];
-    function tiled(P, N, U, C, mat, name, shadow) {
+    const tileGroups = [];
+    function tiled(P, N, U, C, mat, name, shadow, TILE, far) {
       if (!P.length) return null;
       const bk = new Map();
       for (let t = 0; t < P.length / 9; t++) {
@@ -1075,15 +1081,18 @@
         g.computeBoundingSphere();
         const m = new T.Mesh(g, mat); m.name = name; m.matrixAutoUpdate = false; m.receiveShadow = K.renderer.shadowMap.enabled; m.castShadow = !!shadow; grp.add(m);
       }
-      grp.userData.tris = P.length / 9; K.scene.add(grp); tileGroups.push(grp); return grp;
+      grp.userData.tris = P.length / 9; grp.userData.far = far; K.scene.add(grp); tileGroups.push(grp); return grp;
     }
-    const aM = tiled(asph.p, asph.n, asph.u, asph.c, asphMat, "street-asphalt"), sM = tiled(side.p, side.n, side.u, side.c, sideMat, "street-sidewalk"), mM = tiled(mark.p, mark.n, null, mark.c, markMat, "street-markings");
-    const pM = tiled(props.p, props.n, null, props.c, new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08 }), "street-props", !LOW);
-    // 먼 칸 숨기기(휴대폰 520m, 그 밖 900m 너머). 시야 거리 안은 그대로 둔다
-    const FAR = LOW || MOB ? 520 : 900; let ft = 0;
+    const FAR = LOW || MOB ? 520 : 900, FT = LOW || MOB ? 400 : 200; // 휴대폰은 바닥 띠를 큰 칸으로(그리기 호출 줄이기)
+    const aM = tiled(asph.p, asph.n, asph.u, asph.c, asphMat, "street-asphalt", false, FT, FAR), sM = tiled(side.p, side.n, side.u, side.c, sideMat, "street-sidewalk", false, FT, FAR), mM = tiled(mark.p, mark.n, null, mark.c, markMat, "street-markings", false, FT, FAR);
+    const propMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08 });
+    const pM = tiled(props.p, props.n, null, props.c, propMat, "street-props", !LOW, FT, FAR);
+    const psM = tiled(propsS.p, propsS.n, null, propsS.c, propMat, "street-props-small", !LOW, LOW || MOB ? 150 : 200, LOW || MOB ? 150 : FAR);
+    // 먼 칸 숨기기(휴대폰 520m, 그 밖 900m 너머, 휴대폰 작은 소품은 150m). 시야 거리 안 건물 부품은 그대로 둔다
+    let ft = 0;
     K.onFrame((dt, end, wallDt) => {
       if ((ft += wallDt || dt) < .4) return; ft = 0; const cp = K.camera.position;
-      for (const grp of tileGroups) for (const m of grp.children) { const sp = m.geometry.boundingSphere; m.visible = Math.hypot(sp.center.x - cp.x, sp.center.z - cp.z) - sp.radius < FAR; }
+      for (const grp of tileGroups) { const far = grp.userData.far; for (const m of grp.children) { const sp = m.geometry.boundingSphere; m.visible = Math.hypot(sp.center.x - cp.x, sp.center.z - cp.z) - sp.radius < far; } }
     });
     // 젖은 날: 아스팔트와 보도블록이 어둡고 반들거린다
     let wt = 0, lastWet = -1;
@@ -1094,6 +1103,6 @@
     });
     const tris = m => !m ? 0 : m.userData && m.userData.tris != null ? m.userData.tris : m.geometry.attributes.position.count / 3;
     K.street = { counts: stats, groundY: gY, roadWidth, meshes: { asphalt: aM, sidewalk: sM, markings: mM, props: pM, labels: textMesh }, stone: stoneAt, board: boardAt,
-      tris: tris(aM) + tris(sM) + tris(mM) + tris(pM) + tris(textMesh), ms: Math.round(performance.now() - t0) };
+      tris: tris(aM) + tris(sM) + tris(mM) + tris(pM) + tris(psM) + tris(textMesh), ms: Math.round(performance.now() - t0) };
   });
 })();

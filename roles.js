@@ -35,6 +35,49 @@
     }
     SPOTS = out;
   }
+  // 2장: 1장(roles.json)을 마친 역할에 열리는 이야기. 학교마다 건물 종류(k)로 캠퍼스 안 이름 있는 건물을 골라 채운다
+  const CH = [
+    { n: ["축제 주간", "Festival Week"], steps: [
+      ["club", "{s}에서 축제 부스 자리 받기(E)", "Get a festival booth spot at {s} (E)", "배치도 앞에 사람이 몰려 있다. 우리 부스는 생각보다 명당이다.", "A crowd around the booth map. Our spot is better than expected."],
+      ["food", "{s}에서 부스용 음료 상자 받아 오기(E)", "Pick up drink boxes for the booth at {s} (E)", "상자 두 개를 겹쳐 들었다. 오늘 팔 수 있는 만큼 팔아 보자.", "Two boxes stacked in your arms. Sell as much as you can today."],
+      ["lecture", "{s} 게시판에 홍보 포스터 붙이기(E)", "Put up a poster on the board at {s} (E)", "빈자리를 겨우 찾았다. 테이프가 모자라 옆 부스에 빌렸다.", "You finally find a free spot. You borrow tape from the next booth."],
+      ["dorm", "{s}에 들러 친구 불러내기(E)", "Drag a friend out of {s} (E)", "축제 소리에 창문 몇 개가 열려 있다. 친구는 슬리퍼 차림으로 따라 나왔다.", "Festival noise has a few windows open. Your friend follows you out in slippers."],
+      ["admin", "{s}에 부스 정리 확인 받기(E)", "Get your booth cleanup signed off at {s} (E)", "불 꺼진 부스 거리. 확인 도장을 받고 나서야 다리가 아프다는 걸 알았다.", "The booth street is dark. Only after the stamp do you notice your aching legs."]] },
+    { n: ["시험 기간", "Exam Week"], steps: [
+      ["library", "{s}에서 열람실 자리 잡기(E)", "Find a seat in the reading room at {s} (E)", "빈자리 하나. 가방을 내려놓는 순간 시험 기간이 시작된 기분이다.", "One empty seat. The moment you drop your bag, exam week begins."],
+      ["lab", "{s}에서 실험 보고서 마무리(E)", "Finish the lab report at {s} (E)", "그래프 축 이름을 고치다 보니 해가 졌다.", "Fixing axis labels, you notice the sun has set."],
+      ["food", "{s}에서 늦은 저녁(E)", "Late dinner at {s} (E)", "식당 문 닫기 십 분 전. 남은 반찬이 오늘은 유난히 맛있다.", "Ten minutes before closing. The leftover side dishes taste extra good tonight."],
+      ["lecture", "{s} 시험장 미리 가 보기(E)", "Scout the exam room at {s} (E)", "내일 앉을 자리를 확인했다. 이상하게 마음이 조금 놓인다.", "You check where you will sit tomorrow. Oddly, it calms you a little."],
+      ["dorm", "{s}에서 일찍 자기(E)", "Get to bed early at {s} (E)", "알람을 세 개 맞췄다. 오늘만큼은 밤을 새우지 않기로 한다.", "Three alarms set. Tonight, no all-nighter."]] },
+    { n: ["졸업식 날", "Graduation Day"], steps: [
+      ["admin", "{s}에서 학위복 빌리기(E)", "Borrow a gown at {s} (E)", "학위모가 생각보다 작다. 거울 앞에서 몇 번이나 고쳐 쓴다.", "The cap is smaller than you thought. You adjust it a few times at the mirror."],
+      ["library", "{s} 앞에서 마지막 사진(E)", "One last photo in front of {s} (E)", "여기서 보낸 밤을 세어 보려다 그만둔다. 그냥 웃으며 찍는다.", "You try to count the nights spent here, then give up and smile for the photo."],
+      ["club", "{s}에서 후배들 인사 받기(E)", "Say goodbye to juniors at {s} (E)", "꽃다발 하나와 손편지 몇 장. 주머니가 금세 두둑해졌다.", "One bouquet and a few handwritten notes. Your pockets fill up fast."],
+      ["food", "{s}에서 마지막 학식(E)", "Last cafeteria meal at {s} (E)", "늘 먹던 메뉴를 골랐다. 오늘은 줄이 길어도 괜찮다.", "You pick the usual. Today the long line doesn't bother you."],
+      ["lecture", "{s} 빈 강의실 둘러보기(E)", "Look around an empty classroom at {s} (E)", "처음 들어왔던 날의 자리. 거기 잠깐 앉았다 일어난다.", "The seat from your first day. You sit there a moment, then stand up."]] },
+    { n: ["비 오는 저녁", "A Rainy Evening"], steps: [
+      ["food", "{s} 처마 밑에서 비 피하기(E)", "Shelter from the rain at {s} (E)", "우산을 두고 왔다. 처마 밑에 낯선 사람 셋과 나란히 선다.", "You forgot your umbrella. You stand under the eaves with three strangers."],
+      ["library", "{s}에서 비 그칠 때까지 책 보기(E)", "Read at {s} until the rain stops (E)", "창밖 빗소리가 좋아 한 장만 더, 한 장만 더 하게 된다.", "The rain on the window keeps you reading one more page, then another."],
+      ["club", "{s}에서 빌린 우산 돌려주기(E)", "Return a borrowed umbrella at {s} (E)", "우산 손잡이에 붙은 이름표 덕분에 주인을 금방 찾았다.", "Thanks to the name tag on the handle, you find the owner quickly."],
+      ["lecture", "{s} 복도에서 젖은 신발 말리기(E)", "Dry your shoes in the hallway at {s} (E)", "복도에 발자국이 길게 남는다. 미화 담당 분께 고개 숙여 인사한다.", "Your footprints trail down the hall. You bow to the cleaning staff on your way."],
+      ["dorm", "{s}로 돌아가기(E)", "Head back to {s} (E)", "비 그친 길에 가로등 불빛이 번진다. 오늘 캠퍼스는 조금 다르게 보였다.", "Streetlights shimmer on the wet path. Campus looked a little different today."]] }
+  ];
+  function addChapters() {
+    const inside = K.buildings.filter(B => B.b.in && B.b.n && !/^\d+$/.test(B.b.n));
+    if (inside.length < 5) return;
+    const en = I18N.lang === "en", base = DATA.roles.filter(r => !r.ch);
+    base.forEach((r, i) => {
+      const c = CH[i % CH.length], used = new Set(); let seed = [...r.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0;
+      const steps = c.steps.map(([k, t, te, say, se]) => {
+        const pool = inside.filter(B => B.b.k === k && !used.has(B)), any = inside.filter(B => !used.has(B));
+        const list = pool.length ? pool : any; seed = (seed * 16807) % 2147483647;
+        const B = list[seed % list.length]; used.add(B);
+        const nm = (en && B.b.en) || B.b.n;
+        return { b: B.b.n, xp: 50, t: (en ? te : t).replace("{s}", nm), say: en ? se : say };
+      });
+      DATA.roles.push({ id: r.id + "2", ch: r.id, icon: r.icon, color: r.color, xp: 250, n: en ? `${r.n} II: ${c.n[1]}` : `${r.n} 2장: ${c.n[0]}`, d: en ? "Unlocked after the first story." : "1장을 마치면 열린다.", steps });
+    });
+  }
   const cen = p => [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length];
   const bld = name => K.buildings.find(B => B.b.n === name);
 
@@ -60,7 +103,7 @@
   function pick() {
     if (!DATA) return;
     $("card").innerHTML = `<h2>${esc(L("누구로 걸어 볼까요?", "Who will you be today?"))}</h2><div class="sub">${esc(L("역할마다 캠퍼스를 도는 길이 달라요. 언제든 ⇄ 로 바꿀 수 있어요.", "Each role walks a different route. Switch any time with ⇄."))}</div>` +
-      DATA.roles.map(r => `<button class="rolebtn" data-r="${r.id}"><span>${esc(r.icon)}</span><b>${esc(r.n)}${S.done[r.id] ? " ✓" : ""}</b><small>${esc(r.d)}</small></button>`).join("") +
+      DATA.roles.filter(r => !r.ch || S.done[r.ch]).map(r => `<button class="rolebtn" data-r="${r.id}"><span>${esc(r.icon)}</span><b>${esc(r.n)}${S.done[r.id] ? " ✓" : ""}</b><small>${esc(r.d)}</small></button>`).join("") +
       `<div class="row"><button class="ghost" id="c-close">${esc(L("나중에", "Later"))}</button></div>`;
     $("card").hidden = false; $("c-close").onclick = K.closeCard;
     for (const b of $("card").querySelectorAll(".rolebtn")) b.onclick = () => setRole(b.dataset.r);
@@ -84,6 +127,7 @@
       S.done[r.id] = 1; save();
       K.toast(L(`${r.n} 이야기 완료! +${r.xp} XP`, `${r.n} story complete! +${r.xp} XP`), true);
       K.rpg.addXP(r.xp, r.n);
+      if (!r.ch && DATA.roles.some(x => x.ch === r.id)) setTimeout(() => K.toast(L("2장이 열렸어요. ⇄ 로 이어서 해 보세요", "Chapter II unlocked. Continue with ⇄"), true), 2500);
     } else { save(); K.toast(L(`다음: ${r.steps[S.step].t}`, `Next: ${r.steps[S.step].t}`)); }
     paint();
   }
@@ -100,7 +144,7 @@
     b.onclick = () => ready.then(pick);
     ready.then(() => {
       if (!DATA) return;
-      findSpots(); look(); paint();
+      findSpots(); addChapters(); look(); paint();
       K.spots = SPOTS; K.role = { state: S, pick, setRole, target: () => { const st = step(); return st && target(st); } };
       // 처음이면 도움말 카드가 닫힌 뒤 역할 고르기
       if (!S.role) { const iv = setInterval(() => { if (S.role) return clearInterval(iv); if ($("card").hidden) { clearInterval(iv); pick(); } }, 600); }

@@ -1,12 +1,12 @@
 /* campus-breath.js: 바깥이 추우면(실제 기온 4°C 이하, 또는 눈) 숨 쉴 때마다 입김이 하얗게 피어오른다. 뛰면 더 자주 나온다.
-   점 24개짜리 Points 하나(그리기 호출 1번)에 점마다 크기와 투명도를 따로 준다. 건물 안, 차 안에서는 안 나온다.
+   내 둘레 걷는 사람들도 입김을 낸다. 점 64개짜리 Points 하나(그리기 호출 1번)에 점마다 크기와 투명도를 따로 준다. 건물 안, 차 안에서는 안 나온다.
    기온은 campus-weather.js(KRPG.weather.temp)를 읽는다. 끄기: ?breath=off. API: KRPG.breath {on, live} */
 (function () {
   "use strict";
   const K = window.KRPG;
   if (new URLSearchParams(location.search).get("breath") === "off") return;
   K.onBuilt(function () {
-    const T = K.T, N = 24, pos = new Float32Array(N * 3), sz = new Float32Array(N), al = new Float32Array(N);
+    const T = K.T, N = 64, pos = new Float32Array(N * 3), sz = new Float32Array(N), al = new Float32Array(N);
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("aSize", new T.BufferAttribute(sz, 1)); geo.setAttribute("aAlpha", new T.BufferAttribute(al, 1));
     const mat = new T.ShaderMaterial({
@@ -22,21 +22,32 @@
     const parts = []; for (let i = 0; i < N; i++) parts.push({ t: 9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 });
     const state = K.breath = { on: false, live: 0 };
     let next = 0, slot = 0;
-    function puff(P, strong) {
-      const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), y = P.pos.y + 1.58 + (P.jumping ? .3 : 0);
-      for (let k = 0; k < 4; k++) {
+    function puff(x, y, z, yaw, speed, strong, k0) {
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      for (let k = 0; k < k0; k++) {
         const p = parts[slot]; slot = (slot + 1) % N;
         const sp = (strong ? .9 : .55) + Math.random() * .25;
-        p.t = 0; p.x = P.pos.x + fx * .22; p.y = y; p.z = P.pos.z + fz * .22; p.s = .14 + Math.random() * .08;
-        p.vx = fx * sp + (Math.random() - .5) * .15 + (P.speed || 0) * fx * .6; p.vz = fz * sp + (Math.random() - .5) * .15 + (P.speed || 0) * fz * .6; p.vy = .08 + Math.random() * .1;
+        p.t = 0; p.x = x + fx * .22; p.y = y; p.z = z + fz * .22; p.s = .14 + Math.random() * .08;
+        p.vx = fx * sp + (Math.random() - .5) * .15 + speed * fx * .6; p.vz = fz * sp + (Math.random() - .5) * .15 + speed * fz * .6; p.vy = .08 + Math.random() * .1;
       }
     }
+    // 가까이 걷는 사람들(25m 안, 많아야 8명)도 저마다 박자로 입김을 낸다
+    const pedNext = new WeakMap();
     K.onFrame(function (dt) {
       const P = K.player, W = K.weather; if (!P) return;
       const temp = W?.temp, cold = (Number.isFinite(temp) && temp <= 4) || W?.kind === "snow";
       const on = cold && !K.inside && !K.vehicles?.active && !!P.mesh?.visible;
       state.on = on;
-      if (on && (next -= dt) <= 0) { const run = P.run || (P.speed || 0) > 5; puff(P, run); next = run ? .9 + Math.random() * .3 : 1.6 + Math.random() * .8; }
+      if (on && (next -= dt) <= 0) { const run = P.run || (P.speed || 0) > 5; puff(P.pos.x, P.pos.y + 1.58 + (P.jumping ? .3 : 0), P.pos.z, P.yaw, P.speed || 0, run, 4); next = run ? .9 + Math.random() * .3 : 1.6 + Math.random() * .8; }
+      if (cold && !K.inside) {
+        let c = 0;
+        for (const q of K.combat?.pedestrians || []) {
+          if (c >= 8) break; if (!q.position || q.prone > 0 || q.driver) continue;
+          if (Math.abs(q.position.x - P.pos.x) > 25 || Math.abs(q.position.z - P.pos.z) > 25) continue; c++;
+          const nt = (pedNext.get(q) ?? Math.random() * 2) - dt;
+          if (nt <= 0) { puff(q.position.x, q.position.y + 1.58 * (q.stature || 1), q.position.z, q.yaw || 0, 1.2, false, 3); pedNext.set(q, 1.8 + Math.random() * 1.2); } else pedNext.set(q, nt);
+        }
+      }
       let live = 0;
       for (let i = 0; i < N; i++) {
         const p = parts[i];

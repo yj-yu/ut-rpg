@@ -21,7 +21,9 @@
         "void main(){ vec3 d = normalize(vDir); float y = max(d.y, 0.0);",
         " vec3 c = mix(uHorizon, uZenith, pow(y, 0.55));",
         " float s = max(dot(d, normalize(uSunDir)), 0.0);",
-        " c += vec3(1.0, 0.78, 0.5) * (pow(s, 12.0) * 0.28 + pow(s, 600.0) * 0.9) * uSun;",
+        // 해는 낮게 뜰수록 붉고, 지평선 가까이 퍼지는 빛무리가 넓다
+        " float sy = normalize(uSunDir).y; vec3 sc = mix(vec3(1.0, 0.42, 0.18), vec3(1.0, 0.82, 0.58), smoothstep(0.0, 0.35, sy));",
+        " c += sc * (pow(s, mix(5.0, 12.0, smoothstep(0.0, 0.3, sy))) * 0.28 + pow(s, 600.0) * 0.9) * uSun;",
         // 지평선 아래는 안개 색뿐이라 별과 구름 계산을 건너뛴다. 별과 달은 밤에만, 하늘이 구름으로 덮이면(비, 눈, 흐림) 가려진다
         " if (y > 0.0) {",
         "  float st = 0.0, un = uNight * (1.0 - smoothstep(0.6, 0.85, uCover)); if (un > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un;",
@@ -32,6 +34,9 @@
         "    float mu = dot(dl, mw), mvv = dot(dl, mv), ph = uPhase < 0.5 ? uPhase : 1.0 - uPhase, side = uPhase < 0.5 ? mu : -mu;",
         "    lit = 0.035 + 0.965 * smoothstep(-0.06, 0.06, side - cos(6.2832 * ph) * sqrt(max(0.0, 1.0 - mvv * mvv))); }",
         "   float glow = 0.25 + 0.75 * (1.0 - cos(6.2832 * uPhase)) * 0.5;",
+        // 은하수: 달빛이 약한 맑은 밤에만 하늘을 가로지르는 옅은 띠(별을 조금 더 촘촘히)
+        "   float gal = exp(-pow(dot(d, normalize(vec3(0.45, 0.35, -0.82))) / 0.16, 2.0)) * (1.0 - glow) * smoothstep(0.1, 0.4, y);",
+        "   if (gal > 0.01) { float gn = n2(d.xz * 18.0 + d.y * 7.0) * 0.6 + n2(d.zy * 41.0) * 0.4; c += vec3(0.08, 0.085, 0.115) * gal * gn * un; st = max(st, step(0.993, h(q)) * gal * un); }",
         "   c += (vec3(0.92, 0.94, 1.0) * disk * lit * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18 * glow) * un; st *= 1.0 - disk;",
         // 별똥별: 맑은 밤 가끔 하늘에 짧은 빛줄기가 긋는다(uMet.y가 0이면 건너뛴다). A에서 B로 가는 큰 원 위의 꼬리 달린 선분
         "   if (uMet.y > 0.0) { vec3 mn = normalize(cross(uMA, uMB)); vec3 mh = normalize(mix(uMA, uMB, uMet.x)), mt = normalize(mix(uMA, uMB, max(0.0, uMet.x - 0.3)));",

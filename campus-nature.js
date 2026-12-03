@@ -341,14 +341,16 @@
       M.compose(V.set(t.x + (ja - .5) * .5 * s, y + sh[0] * s * sh[4], t.z + (jb - .5) * .5 * s), Q, S.set(s * sh[1] * (.88 + ja * .24), s * sh[2] * (.9 + jb * .2), s * sh[1] * (.88 + jb * .24)));
       M.toArray(bMat, i * 16);
     });
-    let lodX = 1e9, lodZ = 1e9;
+    let lodX = 1e9, lodZ = 1e9, lodFX = 0, lodFZ = 0;
     const NEAR_R = LOW ? 70 : HIGH ? 220 : 140;
     function relod(px, pz) {
       lodX = px; lodZ = pz; let n = 0, f = 0; const R2 = NEAR_R * NEAR_R;
+      const cx = K.camera.position.x, cz = K.camera.position.z, [vx, vz] = VC_ON ? vcView() : [0, 0]; lodFX = vx; lodFZ = vz;
       const nm = leafNear.instanceMatrix.array, fm = leafFar.instanceMatrix.array, nc = leafNear.instanceColor.array, fc = leafFar.instanceColor.array;
       for (let i = 0; i < broad.length; i++) {
         if (!bOn[i]) continue;
-        const t = broad[i], close = (t.x - px) ** 2 + (t.z - pz) ** 2 < R2;
+        const t = broad[i]; if ((t.x - cx) * vx + (t.z - cz) * vz < -VC_BACK) continue;
+        const close = (t.x - px) ** 2 + (t.z - pz) ** 2 < R2;
         if (close) { nm.set(bMat.subarray(i * 16, i * 16 + 16), n * 16); nc[n * 3] = bCol[i * 3]; nc[n * 3 + 1] = bCol[i * 3 + 1]; nc[n * 3 + 2] = bCol[i * 3 + 2]; n++; }
         else { fm.set(bMat.subarray(i * 16, i * 16 + 16), f * 16); fc[f * 3] = bCol[i * 3]; fc[f * 3 + 1] = bCol[i * 3 + 1]; fc[f * 3 + 2] = bCol[i * 3 + 2]; f++; }
       }
@@ -618,10 +620,39 @@
 
     /* 계절 바꾸기 */
     let month = -1;
+    /* 카메라 뒤 덜어내기: 나무 줄기, 침엽수, 덤불, 꽃, 바위 인스턴스 가운데 카메라 앞 반쪽(뒤로 여유 VC_BACK m)만 그린다.
+       그리기 호출은 그대로이고, 카메라가 15m 넘게 움직이거나 14도 넘게 돌 때만 다시 고른다. 화면 안에 들어오는 것은 빼지 않는다.
+       휴대폰(낮음)은 꽃만 120m 밖을 덜어낸다. 위에서 내려다보면(지도 보기) 다 그린다. 끄기: ?vcull=off */
+    const VC_ON = new URLSearchParams(location.search).get("vcull") !== "off", VC_BACK = HIGH ? 60 : 25;
+    const VC = [[trunkM, 0], [pineM, 0], [shrubM, 0], [flowerM, LOW ? 120 : 0], [rockM, 0]];
+    let vcX = 1e9, vcZ = 1e9, vcFX = 0, vcFZ = 0, vcN = 0;
+    const vcStat = { drawn: 0, total: 0, runs: 0 };
+    function vcRestore() { for (const [m] of VC) { const u = m.userData; if (!u.mm) continue; m.instanceMatrix.array.set(u.mm); if (u.mc && m.instanceColor) m.instanceColor.array.set(u.mc); m.count = u.mn; } }
+    function vcSnap() { for (const [m] of VC) { const u = m.userData; u.mn = m.count; u.mm = m.instanceMatrix.array.slice(0, m.count * 16); u.mc = m.instanceColor ? m.instanceColor.array.slice(0, m.count * 3) : null; } }
+    function vcApply(cx, cz, fx, fz) {
+      vcX = cx; vcZ = cz; vcFX = fx; vcFZ = fz; vcStat.runs++; let drawn = 0, total = 0;
+      for (const [m, maxD] of VC) {
+        const u = m.userData; if (!u.mm) continue; const mm = u.mm, mc = u.mc, ma = m.instanceMatrix.array, ca = m.instanceColor ? m.instanceColor.array : null, D2 = maxD * maxD;
+        let n = 0;
+        for (let i = 0; i < u.mn; i++) {
+          const dx = mm[i * 16 + 12] - cx, dz = mm[i * 16 + 14] - cz;
+          if (VC_ON && dx * fx + dz * fz < -VC_BACK) continue;
+          if (maxD && dx * dx + dz * dz > D2) continue;
+          ma.set(mm.subarray(i * 16, i * 16 + 16), n * 16); if (ca && mc) { ca[n * 3] = mc[i * 3]; ca[n * 3 + 1] = mc[i * 3 + 1]; ca[n * 3 + 2] = mc[i * 3 + 2]; }
+          n++;
+        }
+        m.count = n; m.instanceMatrix.needsUpdate = true; if (ca) m.instanceColor.needsUpdate = true; drawn += n; total += u.mn;
+      }
+      vcStat.drawn = drawn; vcStat.total = total;
+    }
+    const vcDir = new T.Vector3();
+    function vcView() { const cam = K.camera; cam.getWorldDirection(vcDir); const hl = Math.hypot(vcDir.x, vcDir.z); return hl < .25 ? [0, 0] : [vcDir.x / hl, vcDir.z / hl]; }
     function applySeason(m) {
+      vcRestore();
       month = m; colorTrees(m); colorShrubs(m); placeFlowers(m); placeLitter(m); colorPond(m);
       const g = grassTint(m); grassU.value.set(g[0], g[1], g[2]);
       tuftBase.setRGB(.27 * g[0], .42 * g[1], .15 * g[2]); if (m === 12 || m <= 2) tuftBase.setRGB(.42, .38, .2); tuftCX = 1e9;
+      vcSnap(); { const f = vcView(); vcApply(K.camera.position.x, K.camera.position.z, f[0], f[1]); }
       relod(K.player ? K.player.pos.x : CX, K.player ? K.player.pos.z : CZ);
     }
     applySeason(curMonth());
@@ -649,6 +680,7 @@
       get month() { return month; }, get season() { return nameOf(month); }, get forced() { return forced; }, setSeason,
       counts: { reeds: reeds.length, pads: pads.length, trees: trees.length, street: nStreet, shrubs: shrubs.length, flowers: flowers.length, rocks: rocks.length, ponds: ponds.length, tufts: TN },
       landAt,
+      vcull: vcStat,
       ponds: pondInfo.map(([a, lv]) => ({ p: a.p, lv })), // 낚시(campus-fishing.js)가 쓴다
       inPond: (x, z) => { for (const [a, lv] of pondInfo) if (pip(x, z, a.p)) return lv; return null; }
     };
@@ -664,6 +696,11 @@
       const cam = K.camera, P = K.player, px = P ? P.pos.x : cam.position.x, pz = P ? P.pos.z : cam.position.z;
       if (mtn) mtn.position.set(CX + (cam.position.x - CX) * .5, 0, CZ + (cam.position.z - CZ) * .5);
       if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);
+      if (VC_ON && (vcN = (vcN + 1) % 3) === 0) { // 세 프레임에 한 번 카메라를 보고, 많이 움직였거나 돌았으면 다시 고른다
+        const f = vcView(), c = cam.position, turned = f[0] * vcFX + f[1] * vcFZ < .97 || (f[0] === 0) !== (vcFX === 0);
+        if (turned || (c.x - vcX) ** 2 + (c.z - vcZ) ** 2 > 225) vcApply(c.x, c.z, f[0], f[1]);
+        if (f[0] * lodFX + f[1] * lodFZ < .97 || (f[0] === 0) !== (lodFX === 0)) relod(px, pz);
+      }
       if ((px - lodX) ** 2 + (pz - lodZ) ** 2 > 400) relod(px, pz);
       if ((slow += dt) < .4) return; slow = 0;
       const fog = scene.fog ? scene.fog.color : scene.background;

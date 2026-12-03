@@ -8,12 +8,12 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uPhase: { value: .5 }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uPhase: { value: .5 }, uOct: { value: K.tier === "low" ? 3 : 4 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform int uOct; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -26,18 +26,18 @@
         " c += sc * (pow(s, mix(5.0, 12.0, smoothstep(0.0, 0.3, sy))) * 0.28 + pow(s, 600.0) * 0.9) * uSun;",
         // 지평선 아래는 안개 색뿐이라 별과 구름 계산을 건너뛴다. 별과 달은 밤에만, 하늘이 구름으로 덮이면(비, 눈, 흐림) 가려진다
         " if (y > 0.0) {",
-        "  float st = 0.0, un = uNight * (1.0 - smoothstep(0.6, 0.85, uCover)); if (un > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un * (0.6 + 0.4 * sin(uTime * (1.5 + 3.0 * h(q + 1.7)) + h(q + 3.1) * 40.0) * (1.0 - smoothstep(0.2, 0.7, y) * 0.6));",
+        "  float clr = 1.0 - smoothstep(0.6, 0.85, uCover), st = 0.0, un = uNight * clr, um = uMoonVis * clr; if (un > 0.0 || um > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un * (0.6 + 0.4 * sin(uTime * (1.5 + 3.0 * h(q + 1.7)) + h(q + 3.1) * 40.0) * (1.0 - smoothstep(0.2, 0.7, y) * 0.6));",
         // 달: 시각 따라 하늘을 가로지르는 둥근 원판과 옅은 달무리. 원판 안에 무늬를 조금 넣는다
         "   float m = dot(d, uMoonDir); float disk = smoothstep(0.99955, 0.99975, m);",
         // 달의 위상(실제 날짜): 원판 위 좌표(u: 서쪽, v: 위)로 밝은 쪽을 가른다. 차는 달은 서쪽이, 기우는 달은 동쪽이 밝다
         "   float lit = 1.0; if (disk > 0.0) { vec3 mw = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0))), mv = cross(mw, uMoonDir); vec3 dl = (d - uMoonDir * m) / 0.0265;",
         "    float mu = dot(dl, mw), mvv = dot(dl, mv), ph = uPhase < 0.5 ? uPhase : 1.0 - uPhase, side = uPhase < 0.5 ? mu : -mu;",
         "    lit = 0.035 + 0.965 * smoothstep(-0.06, 0.06, side - cos(6.2832 * ph) * sqrt(max(0.0, 1.0 - mvv * mvv))); }",
-        "   float glow = 0.25 + 0.75 * (1.0 - cos(6.2832 * uPhase)) * 0.5;",
+        "   float glow = (0.25 + 0.75 * (1.0 - cos(6.2832 * uPhase)) * 0.5) * smoothstep(-0.05, 0.1, uMoonDir.y);",
         // 은하수: 달빛이 약한 맑은 밤에만 하늘을 가로지르는 옅은 띠(별을 조금 더 촘촘히)
         "   float gal = exp(-pow(dot(d, normalize(vec3(0.45, 0.35, -0.82))) / 0.16, 2.0)) * (1.0 - glow) * smoothstep(0.1, 0.4, y);",
         "   if (gal > 0.01) { float gn = n2(d.xz * 18.0 + d.y * 7.0) * 0.6 + n2(d.zy * 41.0) * 0.4; c += vec3(0.08, 0.085, 0.115) * gal * gn * un; st = max(st, step(0.993, h(q)) * gal * un); }",
-        "   c += (vec3(0.92, 0.94, 1.0) * disk * lit * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18 * glow) * un; st *= 1.0 - disk;",
+        "   c += (vec3(0.92, 0.94, 1.0) * disk * lit * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18 * glow) * um; st *= 1.0 - disk;",
         // 별똥별: 맑은 밤 가끔 하늘에 짧은 빛줄기가 긋는다(uMet.y가 0이면 건너뛴다). A에서 B로 가는 큰 원 위의 꼬리 달린 선분
         "   if (uMet.y > 0.0) { vec3 mn = normalize(cross(uMA, uMB)); vec3 mh = normalize(mix(uMA, uMB, uMet.x)), mt = normalize(mix(uMA, uMB, max(0.0, uMet.x - 0.3)));",
         "    float off = abs(dot(d, mn)); if (off < 0.004 && dot(cross(mt, d), mn) > 0.0 && dot(cross(d, mh), mn) > 0.0) { float a = acos(clamp(dot(mt, d), -1.0, 1.0)) / max(1e-4, acos(clamp(dot(mt, mh), -1.0, 1.0)));",
@@ -74,8 +74,15 @@
       uni.uZenith.value.copy(hz).lerp(deep, .55 * day).lerp(night, (1 - day) * .6);
       uni.uNight.value = Math.max(0, 1 - day * 3);
       // 달은 18시쯤 동쪽(+x)에서 떠서 자정에 남쪽 하늘 높이, 6시쯤 서쪽으로 진다
-      const hr = K.clock?.hour ?? 0, a = (((hr - 18) % 24 + 24) % 24) / 12 * Math.PI;
-      uni.uMoonDir.value.set(Math.cos(a) * .85, Math.max(.06, Math.sin(a) * .8), .45).normalize();
+      // 달 길(실제 위상): 달은 해보다 날마다 50분쯤 늦게 남중한다. 새달은 해와 함께, 상현은 낮 12시쯤 떠서 저녁에 남쪽, 보름은 해 질 때 떠서 자정에 남쪽.
+      // 적위는 해와 위상으로 어림(보름달은 해 반대편이라 겨울엔 높고 여름엔 낮다). 해 길과 같은 식(+x 동쪽, +z 남쪽)
+      const hr = K.clock?.hour ?? 0, st = K.clock?.sun, lat = st ? st.lat : .63, noon = st ? st.noon : 12.5, sdec = st ? st.dec : 0;
+      const mdec = sdec * Math.cos(2 * Math.PI * moon.phase), H = ((((hr - noon - moon.phase * 24.84) % 24) + 36) % 24 - 12) * Math.PI / 12, cd = Math.cos(mdec);
+      uni.uMoonDir.value.set(-cd * Math.sin(H), Math.sin(lat) * Math.sin(mdec) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(mdec)).normalize();
+      const alt = uni.uMoonDir.value.y; moon.dir = uni.uMoonDir.value; moon.alt = Math.asin(Math.max(-1, Math.min(1, alt))) * 57.3;
+      moon.light = moon.illum * Math.max(0, Math.min(1, (alt + .02) / .12)); // 달이 떠 있어야 밤길이 밝다
+      // 낮달: 해가 떠 있어도 달이 하늘에 있으면 옅게 보인다(밤의 0.3쯤)
+      uni.uMoonVis.value = alt > -.02 ? uni.uNight.value + (1 - uni.uNight.value) * .3 * Math.min(1, moon.illum * 3) : 0;
       // 구름 양은 실제 날씨(campus-weather.js의 cloud, 0..1)를 따르고, 날씨를 모를 때도 맑은 날 구름 몇 점은 띄운다
       const W = K.weather || {}, wet = W.kind === "rain" || W.kind === "snow";
       const cs = dt * (.5 + 3 * (K.wind?.strength ?? .15)); uni.uTime.value += cs; // 바람이 세면 구름이 빨리 흘러간다

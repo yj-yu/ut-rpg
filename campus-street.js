@@ -408,22 +408,39 @@
       if (!best) continue;
       const { mx, mz, nx, nz } = best, x = mx + nx * .02, z = mz + nz * .02, y = gY(mx + nx * 1.2, mz + nz * 1.2), yaw = Math.atan2(nx, nz), W = [x, y, z, yaw];
       const hgt = B.top - y; if (hgt < 3.6) continue;
-      const big = best.Lg > 24 && hgt > 9, dw = big ? 3.6 : 2.4, cw = dw + (big ? 2.6 : 1.8);
-      put(box(dw, 2.5, .14), "#33414e", W, [0, 1.25, .04]);
-      put(box(dw + .3, .14, .2), "#cfd2d4", W, [0, 2.57, .05]);
-      for (const sx of [-1, 0, 1]) put(box(.09, 2.5, .2), "#cfd2d4", W, [sx * dw / 2, 1.25, .05]);
-      put(box(cw, .22, big ? 3 : 2), "#e2e0da", W, [0, 3.25, (big ? 3 : 2) / 2]);
-      put(box(cw + .02, .06, (big ? 3 : 2) + .02), "#8c9196", W, [0, 3.13, (big ? 3 : 2) / 2]);
-      if (big) for (const sx of [-1, 1]) put(cyl(.08, .08, 3.15, 8), "#9aa0a6", W, [sx * (cw / 2 - .3), 1.58, 2.7]);
-      put(box(cw + .6, .16, (big ? 3.4 : 2.4)), "#c4beb2", W, [0, .02, (big ? 3.4 : 2.4) / 2]);
+      const roomy = !onOther(mx + nx * 4.5, mz + nz * 4.5, null, .3) && !bAt(mx + nx * 4.5, mz + nz * 4.5);
+      const big = roomy && best.Lg > 24 && hgt > 9, dw = big ? 3.6 : 2.4, cw = dw + (big ? 2.6 : 1.8);
+      // 큰 입구는 45cm 높은 현관: 앞 계단 두 단, 한쪽에 난간 달린 경사로
+      const lift = big && best.Lg > 34 ? .45 : 0, Wd = [x, y + lift, z, yaw], dep = big ? 3.4 : 2.4;
+      put(box(dw, 2.5, .14), "#33414e", Wd, [0, 1.25, .04]);
+      put(box(dw + .3, .14, .2), "#cfd2d4", Wd, [0, 2.57, .05]);
+      for (const sx of [-1, 0, 1]) put(box(.09, 2.5, .2), "#cfd2d4", Wd, [sx * dw / 2, 1.25, .05]);
+      put(box(cw, .22, big ? 3 : 2), "#e2e0da", Wd, [0, 3.25, (big ? 3 : 2) / 2]);
+      put(box(cw + .02, .06, (big ? 3 : 2) + .02), "#8c9196", Wd, [0, 3.13, (big ? 3 : 2) / 2]);
+      if (big) for (const sx of [-1, 1]) put(cyl(.08, .08, 3.15 + lift, 8), "#9aa0a6", W, [sx * (cw / 2 - .3), (3.15 + lift) / 2, 2.7]);
+      put(box(cw + .6, .16 + lift, dep), "#c4beb2", W, [0, (.16 + lift) / 2 - .06, dep / 2]);
+      let rampSide = 0;
+      if (lift) {
+        for (let k = 1; k <= 2; k++) put(box(cw + .6, lift * (3 - k) / 3 + .02, .35), "#cbc5b9", W, [0, (lift * (3 - k) / 3) / 2, dep + .35 * (k - .5)]);
+        for (const sd of [1, -1]) {
+          const rl = lift * 12, x0 = sd * (cw / 2 + .3), cxr = x0 + sd * rl / 2, wx = x + Math.cos(yaw) * (x0 + sd * rl) + nx * .7, wz = z - Math.sin(yaw) * (x0 + sd * rl) + nz * .7;
+          if (bAt(wx, wz) || !free(wx + nx * 1.2, wz + nz * 1.2, .3)) continue;
+          const ang = Math.atan2(lift, rl) * -sd;
+          put(box(rl, .12, 1.4), "#bfb9ad", W, [cxr, lift / 2 - .02, .75], [0, 0, ang]);
+          for (let q = 0; q <= 4; q++) { const t = q / 4, px = x0 + sd * rl * t, py = lift * (1 - t); put(box(.05, .9, .05), "#8a9096", W, [px, py + .45, 1.42]); }
+          put(box(rl * 1.01, .05, .05), "#8a9096", W, [cxr, lift / 2 + .9, 1.42], [0, 0, ang]);
+          rampSide = sd; break;
+        }
+      }
       for (const sx of [-1, 1]) {
+        if (sx === rampSide) continue;
         const px = sx * (cw / 2 + .7), wx = x + Math.cos(yaw) * px + nx * .6, wz = z - Math.sin(yaw) * px + nz * .6;
         if (bAt(wx, wz)) continue;
         put(box(.8, .62, .8), "#8e8b85", W, [px, .31, .6]); put(rock(), "#55803f", W, [px, .78, .6], null, [.42, .3, .42]);
       }
       const nm = B.b.n && (window.I18N && I18N.lang === "en" && B.b.en ? B.b.en : B.b.n);
-      if (nm && plates++ < (LOW ? 20 : 40) && hgt > 4.6) label(nm, W, [0, Math.min(hgt - .6, 4.05), .03], Math.min(cw + 1.2, 7), .62, { bg: "#30353c", fg: "#ffffff", back: false, pri: 4 });
-      entrances.push({ x: x + nx * 2.5, z: z + nz * 2.5, B, yaw });
+      if (nm && plates++ < (LOW ? 20 : 40) && hgt > 4.6) label(nm, Wd, [0, Math.min(hgt - .6 - lift, 4.05), .03], Math.min(cw + 1.2, 7), .62, { bg: "#30353c", fg: "#ffffff", back: false, pri: 4 });
+      entrances.push({ x: x + nx * 2.5, z: z + nz * 2.5, B, yaw, lift });
       stats.entrances++;
     }
     K.entrances = entrances;
@@ -608,7 +625,7 @@
       for (const [x, z, yaw] of parkSlots) {
         if (cars >= cmax) break;
         const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (h < .42) continue;
-        if (!free(x, z, 1.2) || placedCars.some(p => Math.hypot(p[0] - x, p[1] - z) < (Math.abs(Math.sin(p[2] - yaw)) > .3 ? 4.7 : 2.45))) continue;
+        if (!free(x, z, 1.2) || entrances.some(e => Math.hypot(e.x - x, e.z - z) < 7) || placedCars.some(p => Math.hypot(p[0] - x, p[1] - z) < (Math.abs(Math.sin(p[2] - yaw)) > .3 ? 4.7 : 2.45))) continue;
         placedCars.push([x, z, yaw]);
         const W = [x, gY(x, z) + YR, z, yaw + (h > .9 ? PI : 0)], c = CAR[Math.floor(h * 97) % CAR.length], suv = h > .78;
         put(box(1.78, suv ? .78 : .62, 4.3), c, W, [0, suv ? .56 : .5, 0]);

@@ -29,6 +29,7 @@
     { id: "vend", ev: "vend", goal: 2, i: "🥤", t: ["자판기 음료 두 캔", "Buy 2 vending drinks"], ok: () => !!(K.streetVend && K.streetVend.length) },
     { id: "arcade", ev: "arcade", goal: 1, i: "🚌", t: ["셔틀 꼬리잡기 한 판", "Play a round of shuttle snake"] },
     { id: "plog", ev: "plog", goal: 5, i: "♻️", t: ["쓰레기 다섯 개 분리수거", "Sort 5 pieces of litter"] },
+    { id: "sugang", ev: "sugang", goal: 1, i: "📝", t: ["수강신청 한 번", "Try course registration"] },
     { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }
   ];

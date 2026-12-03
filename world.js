@@ -150,6 +150,25 @@
     walls.castShadow = roofs.castShadow = renderer.shadowMap.enabled; walls.receiveShadow = roofs.receiveShadow = renderer.shadowMap.enabled;
     walls.name = "buildings-walls"; roofs.name = "buildings-roofs"; scene.add(walls, roofs);
     K.buildingMeshes = { walls, roofs, facade };
+    // 밤 창문: 4x4칸 무늬에 불 켜진 창을 섞은 발광 맵(텍스처 하나, 그리기 호출 그대로). 해 질 녘부터 켜지고 새벽에 꺼진다
+    {
+      const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); let sd = 3;
+      const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      x.fillStyle = "#000"; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const [wx, ww] of [[9, 22], [33, 22]]) {
+        if (rnd() > .3) continue;
+        x.fillStyle = ["#ffd9a0", "#fff1d0", "#cfe4ff", "#ffe2b0"][Math.floor(rnd() * 4)];
+        x.fillRect(i * 64 + wx, 256 - (j + 1) * 64 + 17, ww, 27);
+      }
+      const em = new T.CanvasTexture(c); em.wrapS = em.wrapT = T.RepeatWrapping; em.repeat.set(.25, .25); em.colorSpace = T.SRGBColorSpace;
+      walls.material.emissive = new T.Color("#ffffff"); walls.material.emissiveMap = em; walls.material.emissiveIntensity = 0;
+      let et = 0;
+      K.onFrame(dt => {
+        if ((et += dt) < .5) return; et = 0;
+        const h = K.clock ? K.clock.hour : 12, glow = Math.max(0, Math.min(1, (h - 18.2) / 1.6, 1), Math.min(1, (6.3 - h) / 1));
+        const v = Math.max(0, glow) * .6; if (Math.abs(v - walls.material.emissiveIntensity) > .01) walls.material.emissiveIntensity = v;
+      });
+    }
 
     /* 건물 찾기: 20m 격자 */
     const CELL = 20, grid = new Map(), key = (i, j) => i * 100000 + j;

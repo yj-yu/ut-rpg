@@ -46,6 +46,12 @@
       const rank = { lecture: 0, library: 0, food: 0, club: 1, dorm: 1, admin: 2, lab: 2 };
       const cands = K.buildings.filter(B => B.b.in && B.b.n).sort((a, b) => (rank[a.b.k] ?? 3) - (rank[b.b.k] ?? 3) || (a.b.n < b.b.n ? -1 : a.b.n > b.b.n ? 1 : 0));
       const picked = [];
+      // 첫 화면이 비어 보이지 않게 시작 자리에서 가까운 이름 있는 건물 셋을 먼저 넣는다.
+      const st = window.SCHOOL.start;
+      if (st) {
+        const near = cands.map(B => [Math.hypot(B.c[0] - st[0], B.c[1] - st[1]), B]).filter(([d]) => d < 160).sort((a, b) => a[0] - b[0]);
+        for (const [, B] of near) { if (picked.length >= 3) break; if (picked.some(o => Math.hypot(o.c[0] - B.c[0], o.c[1] - B.c[1]) < 40 || o.b.n === B.b.n)) continue; picked.push(B); }
+      }
       for (const B of cands) { if (picked.length >= 24) break; if (picked.some(o => Math.hypot(o.c[0] - B.c[0], o.c[1] - B.c[1]) < 60)) continue; if (picked.some(o => o.b.n === B.b.n)) continue; picked.push(B); }
       window.CampusPeople = {
         anchors: picked.slice(0, 8).map((B, i) => [B.b.n, i % 2 ? 0 : 36, i % 2 ? 30 : 0]),

@@ -141,9 +141,33 @@
       return { pts: out, N };
     }
 
+    /* ---------- 소품 합치기(정점 색 메시 하나) ---------- */
+    const props = { p: [], n: [], c: [] }, tpl = new Map();
+    function T_(k, mk) { let t = tpl.get(k); if (!t) { const g0 = mk(), g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); t = { p: g.attributes.position.array, n: g.attributes.normal.array }; tpl.set(k, t); } return t; }
+    const box = (w, h, d) => T_(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d));
+    const cyl = (a, b, h, n) => T_(`c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n || 8));
+    const torus = (Rr, r, arc, n) => T_(`t${Rr},${r},${arc},${n}`, () => new T.TorusGeometry(Rr, r, 5, n || 10, arc));
+    const rock = () => T_("rock", () => { const g = new T.DodecahedronGeometry(1, 1); const p = g.attributes.position; const r = i => { const v = Math.sin(Math.round(p.getX(i) * 97) * 12.9898 + Math.round(p.getY(i) * 97) * 78.233 + Math.round(p.getZ(i) * 97) * 37.719) * 43758.5453; return v - Math.floor(v); }; for (let i = 0; i < p.count; i++) { const k = .9 + r(i) * .2; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
+    const UPV = new T.Vector3(0, 1, 0), M4 = new T.Matrix4(), Mloc = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), SC = new T.Vector3(), NM = new T.Matrix3(), col = new T.Color();
+    // W: 놓는 자리(x, y, z, yaw). 지역 좌표: x 옆, y 위, z 앞
+    function put(t, color, W, p, r, s) {
+      E.set((r && r[0]) || 0, (r && r[1]) || 0, (r && r[2]) || 0); Q.setFromEuler(E);
+      Mloc.compose(V.set(p[0], p[1], p[2]), Q, SC.set(...(s || [1, 1, 1])));
+      M4.compose(V.set(W[0], W[1], W[2]), Q.setFromAxisAngle(UPV, W[3] || 0), SC.set(1, 1, 1)).multiply(Mloc);
+      NM.getNormalMatrix(M4); col.set(color); const e = M4.elements, m = NM.elements;
+      for (let i = 0; i < t.p.length; i += 3) {
+        const x = t.p[i], y = t.p[i + 1], z = t.p[i + 2];
+        props.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+        let nx = t.n[i], ny = t.n[i + 1], nz = t.n[i + 2];
+        const ax = m[0] * nx + m[3] * ny + m[6] * nz, ay = m[1] * nx + m[4] * ny + m[7] * nz, az = m[2] * nx + m[5] * ny + m[8] * nz, l = Math.hypot(ax, ay, az) || 1;
+        props.n.push(ax / l, ay / l, az / l); props.c.push(col.r, col.g, col.b);
+      }
+    }
+    const free = (x, z, r) => inB(x, z) && !bAt(x, z) && !(K.buildingsNear && K.buildingsNear(x, z, r).some(B => K.distToBuilding(B, x, z) < r));
+
     /* ---------- 1. 차도, 인도, 연석, 노면 표시 ---------- */
     const asph = new Strip(6), side = new Strip(2), mark = new Strip(0), curb = new Strip(0);
-    const SWC = new T.Color("#ffffff"), WHITE = new T.Color("#eceae4"), YEL = new T.Color("#e2b43a"), TACT = new T.Color("#e7c23a"), CURB = new T.Color("#bdbab3"), CURBS = new T.Color("#9e9b94");
+    const SWC = new T.Color("#ffffff"), MANH = new T.Color("#4a4c4f"), GRATE = new T.Color("#2f3133"), WHITE = new T.Color("#eceae4"), YEL = new T.Color("#e2b43a"), TACT = new T.Color("#e7c23a"), CURB = new T.Color("#bdbab3"), CURBS = new T.Color("#9e9b94");
     const YR = .035, YS = .075, YC = .14; // 차도, 인도, 연석 윗면 높이(땅에서)
     const benchSpots = [], stats = { roads: 0, sidewalkM: 0, crossings: 0, stops: 0, signals: 0, benches: 0, racks: 0, entrances: 0, shops: 0 };
     const nodeCount = new Map(), pk = q => q[0] + "," + q[1];
@@ -156,7 +180,8 @@
       const sw = o.t === base ? SIDEW[base] || 0 : 0;
       const centerYellow = /^(primary|secondary|tertiary|trunk)$/.test(base) ? 2 : /^(residential|unclassified)$/.test(base) ? 1 : 0;
       const edges = /^(primary|secondary|trunk)$/.test(base);
-      let swRun = [0, 0];
+      let swRun = [0, 0], dRun = 17, pRun = 0, poles = [];
+      const wantPoles = /^(residential|unclassified|tertiary)$/.test(base);
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1], na = N[i], nb = N[i + 1];
         const off = (q, n, d, y) => { const x = q[0] + n[0] * d * n[2], z = q[1] + n[1] * d * n[2]; return [x, gY(x, z) + y, z]; };
@@ -169,6 +194,21 @@
         if (centerYellow && !other && !onOther(mx, mz, o, 1.5)) {
           for (const c of centerYellow === 2 ? [-.16, .16] : [0]) mark.quad(off(a, na, c - .07, YR + .006), off(b, nb, c - .07, YR + .006), off(b, nb, c + .07, YR + .006), off(a, na, c + .07, YR + .006), null, YEL);
           if (edges) for (const sd of [-1, 1]) { const e = sd * (hw - .35); mark.quad(off(a, na, e - .07, YR + .006), off(b, nb, e - .07, YR + .006), off(b, nb, e + .07, YR + .006), off(a, na, e + .07, YR + .006), null, WHITE); }
+        }
+        // 맨홀(가운데에서 조금 비켜)과 연석 옆 빗물받이, 40m마다(시작 자리 450m 안)
+        if ((dRun += segL) > 40 && !other && near(mx, mz, 450)) {
+          dRun = 0; const ux = (b[0] - a[0]) / segL, uz = (b[1] - a[1]) / segL, nx = -uz, nz = ux, mo = hw > 3.5 ? 1.6 : .9;
+          const cxm = mx + nx * mo, czm = mz + nz * mo, ring = [];
+          for (let k = 0; k < 10; k++) { const t = k / 10 * 2 * PI, x = cxm + Math.cos(t) * .34, z = czm + Math.sin(t) * .34; ring.push([x, gY(x, z) + YR + .007, z]); }
+          const cy = [cxm, gY(cxm, czm) + YR + .007, czm]; for (let k = 0; k < 10; k++) mark.quad(cy, ring[k], ring[(k + 1) % 10], cy, null, MANH);
+          for (const sd of sw ? [-1, 1] : []) { const gx = mx + nx * sd * (hw - .3), gz = mz + nz * sd * (hw - .3), P = (s1, t1) => { const x = gx + ux * s1 + nx * t1, z = gz + uz * s1 + nz * t1; return [x, gY(x, z) + YR + .007, z]; }; mark.quad(P(-.45, -.2), P(.45, -.2), P(.45, .2), P(-.45, .2), null, GRATE); }
+          stats.manholes = (stats.manholes || 0) + 1;
+        }
+        // 캠퍼스 밖 골목, 동네 길은 전봇대(한쪽, 32m마다). 전선은 길이 끝나면 잇는다
+        if (wantPoles && !inCampus(mx, mz) && near(mx, mz, LOW || MOB ? 300 : 650) && (pRun += segL) > 32) {
+          pRun = 0; const d = hw + (sw ? .18 + .45 : .7), px = mx + (na[0] + nb[0]) / 2 * d, pz = mz + (na[1] + nb[1]) / 2 * d;
+          if (free(px, pz, .5) && !onOther(px, pz, o, .2)) poles.push([px, gY(px, pz) + (sw ? YS : 0), pz, Math.atan2(na[0], na[1])]);
+          else poles.push(null);
         }
         // 인도와 연석: 건물 안, 다른 차도 위, 지도 밖이면 끊는다
         if (sw) for (const sd of [-1, 1]) {
@@ -193,6 +233,22 @@
             if (!bAt(bx, bz)) benchSpots.push({ x: bx, z: bz, yaw: Math.atan2(-na[0] * sd, -na[1] * sd), y: gY(bx, bz) + YS });
           }
         }
+      }
+      // 전봇대와 전선(두 가닥, 가운데가 처지게 두 토막)
+      for (let i = 0; i < poles.length; i++) {
+        const P0 = poles[i]; if (!P0) continue; const W = [P0[0], P0[1], P0[2], P0[3]];
+        put(cyl(.13, .17, 9, 7), "#9a968c", W, [0, 4.5, 0]); put(box(1.8, .12, .12), "#6a6a66", W, [0, 8.2, 0]); put(cyl(.28, .28, .7, 8), "#7d7f80", W, [.4, 7.3, .2]);
+        const P1 = poles[i + 1]; if (!P1) continue;
+        for (const ox of [-.75, .75]) {
+          const ax = P0[0] + Math.cos(P0[3]) * ox, az = P0[2] - Math.sin(P0[3]) * ox, bx = P1[0] + Math.cos(P1[3]) * ox, bz = P1[2] - Math.sin(P1[3]) * ox;
+          const ay = P0[1] + 8.3, by = P1[1] + 8.3, mxw = (ax + bx) / 2, mzw = (az + bz) / 2, myw = (ay + by) / 2 - .6;
+          for (const [q0, q1] of [[[ax, ay, az], [mxw, myw, mzw]], [[mxw, myw, mzw], [bx, by, bz]]]) {
+            const dx = q1[0] - q0[0], dy = q1[1] - q0[1], dz = q1[2] - q0[2], Lw = Math.hypot(dx, dy, dz); if (Lw < .1) continue;
+            const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+            put(box(.03, .03, Lw), "#2a2a2a", [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2, (q0[2] + q1[2]) / 2, yaw], [0, 0, 0], [pitch, 0, 0]);
+          }
+        }
+        stats.poles = (stats.poles || 0) + 1; (K.streetPoles = K.streetPoles || []).push([P0[0], P0[2]]);
       }
       // 길 끝과 갈림목은 둥근 판으로 메운다
       for (const q of [o.r.p[0], o.r.p[o.r.p.length - 1]].concat(o.r.p.filter(q => nodeCount.get(pk(q)) > 1))) {
@@ -225,29 +281,6 @@
         for (let k = 0; k < n; k++) { const a1 = k / n * 2 * PI, a2 = (k + 1) / n * 2 * PI, p1 = [q[0] + Math.cos(a1) * hw, 0, q[1] + Math.sin(a1) * hw], p2 = [q[0] + Math.cos(a2) * hw, 0, q[1] + Math.sin(a2) * hw]; p1[1] = gY(p1[0], p1[2]) + FY - .003; p2[1] = gY(p2[0], p2[2]) + FY - .003; side.quad(c0, p2, p1, c0, null, tint); } }
     }
 
-    /* ---------- 소품 합치기(정점 색 메시 하나) ---------- */
-    const props = { p: [], n: [], c: [] }, tpl = new Map();
-    function T_(k, mk) { let t = tpl.get(k); if (!t) { const g0 = mk(), g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); t = { p: g.attributes.position.array, n: g.attributes.normal.array }; tpl.set(k, t); } return t; }
-    const box = (w, h, d) => T_(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d));
-    const cyl = (a, b, h, n) => T_(`c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n || 8));
-    const torus = (Rr, r, arc, n) => T_(`t${Rr},${r},${arc},${n}`, () => new T.TorusGeometry(Rr, r, 5, n || 10, arc));
-    const rock = () => T_("rock", () => { const g = new T.DodecahedronGeometry(1, 1); const p = g.attributes.position; const r = i => { const v = Math.sin(Math.round(p.getX(i) * 97) * 12.9898 + Math.round(p.getY(i) * 97) * 78.233 + Math.round(p.getZ(i) * 97) * 37.719) * 43758.5453; return v - Math.floor(v); }; for (let i = 0; i < p.count; i++) { const k = .9 + r(i) * .2; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
-    const UPV = new T.Vector3(0, 1, 0), M4 = new T.Matrix4(), Mloc = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), SC = new T.Vector3(), NM = new T.Matrix3(), col = new T.Color();
-    // W: 놓는 자리(x, y, z, yaw). 지역 좌표: x 옆, y 위, z 앞
-    function put(t, color, W, p, r, s) {
-      E.set((r && r[0]) || 0, (r && r[1]) || 0, (r && r[2]) || 0); Q.setFromEuler(E);
-      Mloc.compose(V.set(p[0], p[1], p[2]), Q, SC.set(...(s || [1, 1, 1])));
-      M4.compose(V.set(W[0], W[1], W[2]), Q.setFromAxisAngle(UPV, W[3] || 0), SC.set(1, 1, 1)).multiply(Mloc);
-      NM.getNormalMatrix(M4); col.set(color); const e = M4.elements, m = NM.elements;
-      for (let i = 0; i < t.p.length; i += 3) {
-        const x = t.p[i], y = t.p[i + 1], z = t.p[i + 2];
-        props.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
-        let nx = t.n[i], ny = t.n[i + 1], nz = t.n[i + 2];
-        const ax = m[0] * nx + m[3] * ny + m[6] * nz, ay = m[1] * nx + m[4] * ny + m[7] * nz, az = m[2] * nx + m[5] * ny + m[8] * nz, l = Math.hypot(ax, ay, az) || 1;
-        props.n.push(ax / l, ay / l, az / l); props.c.push(col.r, col.g, col.b);
-      }
-    }
-    const free = (x, z, r) => inB(x, z) && !bAt(x, z) && !(K.buildingsNear && K.buildingsNear(x, z, r).some(B => K.distToBuilding(B, x, z) < r));
 
     /* 글자판(아틀라스 하나) */
     const labels = [];
@@ -494,8 +527,8 @@
       if (at) {
         const yaw = Math.atan2(SX - at[0], SZ - at[1]), W = [at[0], gY(at[0], at[1]), at[1], yaw];
         for (const sx of [-1.45, 1.45]) put(box(.14, 2.8, .14), "#3b4b5e", W, [sx, 1.4, 0]);
-        put(box(3.1, 2.05, .12), "#2d3b4c", W, [0, 1.75, 0]); put(box(3.2, .14, .5), "#2d3b4c", W, [0, 2.85, .1]);
-        label("@map", W, [0, 1.75, .07], 2.9, 1.82, { cell: "map", back: false, at });
+        put(box(3.1, 2.05, .12), "#2d3b4c", W, [0, 1.75, 0]); put(box(3.2, .14, .6), "#2d3b4c", W, [0, 2.85, 0]);
+        label("@map", W, [0, 1.75, .07], 2.9, 1.82, { cell: "map", back: true, at, pri: 0 }); // 앞뒤 모두 지도(시작 카메라가 어느 쪽에서 보든)
         boardAt = at;
       }
     }

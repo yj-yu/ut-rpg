@@ -105,6 +105,9 @@
       x.fillStyle = "#00000018"; x.fillRect(0, 118, 128, 10);
       const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
     })();
+    // OSM building:colour 의 이름 색(red, gray...)은 원색이라 실제 외벽 재료 색으로 바꾼다
+    const MATC = { red: "#a5523e", maroon: "#7d3f33", brown: "#7b5a44", gray: "#9a9890", grey: "#9a9890", silver: "#c4c6c8", white: "#e8e4da", black: "#3e3e3e", yellow: "#d9c27a", orange: "#c98250", beige: "#d8c8a8", tan: "#c9b08a", blue: "#6d86a0", green: "#7f9a7a", pink: "#d4a6a0" };
+    const matCol = c => MATC[String(c).toLowerCase()] || c;
     const PAL = { lecture: ["#d9d2c5", "#cfc6b6", "#e2dccf"], lab: ["#cfd3d6", "#c3c8cc", "#d8dadb"], dorm: ["#e6d9c4", "#d8c3a6", "#eadfcd"], food: ["#e9d4b8", "#dcc7a9"], library: ["#c9b9a0", "#bba98f"], club: ["#d6d9df", "#e0e3e8"], admin: ["#e8e4da", "#dcd6c8"], other: ["#d0ccc4", "#c6c1b8"] };
     const ROOFC = ["#8a8f93", "#7d8a7b", "#9a9488", "#6f7c86"];
     const wp = [], wn = [], wu = [], wc = [], rp = [], rn = [], rc = [];
@@ -117,7 +120,7 @@
       if (area < 0) p.reverse(); // 바깥을 보는 벽이 되게 한 방향으로
       let gmin = Infinity, gmax = -Infinity; for (const q of p) { const h = hAt(q[0], q[1]); gmin = Math.min(gmin, h); gmax = Math.max(gmax, h); }
       const y0 = gmin - 0.5, top = gmax + (b.h || 8), r = hash(String(b.osm || idx));
-      const pal = PAL[b.k] || PAL.other; col.set(b.col && /^#|^[a-z]+$/.test(b.col) ? b.col : pal[Math.floor(r * pal.length)]);
+      const pal = PAL[b.k] || PAL.other; col.set(b.col && /^#|^[a-z]+$/.test(b.col) ? matCol(b.col) : pal[Math.floor(r * pal.length)]);
       if (!b.in) col.lerp(new T.Color("#c9c4bb"), .5);
       const cr = col.r, cg = col.g, cb = col.b, ws = b.in ? 1 : 0.35; // 캠퍼스 밖 건물은 창문을 흐리게(u 좌표를 줄여 같은 재질 공유)
       let run = 0;
@@ -129,7 +132,7 @@
         for (const q of quad) { wp.push(q[0], q[1], q[2]); wn.push(nx, 0, nz); wu.push(q[3], q[4]); wc.push(cr, cg, cb); }
       }
       const tri = T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []);
-      col.set(b.rcol && /^#|^[a-z]+$/.test(b.rcol) ? b.rcol : ROOFC[Math.floor(r * 97) % ROOFC.length]);
+      col.set(b.rcol && /^#|^[a-z]+$/.test(b.rcol) ? matCol(b.rcol) : ROOFC[Math.floor(r * 97) % ROOFC.length]);
       for (const t of tri) for (const k of [t[0], t[2], t[1]]) { rp.push(p[k][0], top, p[k][1]); rn.push(0, 1, 0); rc.push(col.r, col.g, col.b); }
       let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length;
       let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity; for (const q of p) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); minz = Math.min(minz, q[1]); maxz = Math.max(maxz, q[1]); }

@@ -40,6 +40,7 @@ window.KRPG.onBuilt(K => {
     else if (o.win < 3) { o.win++; K.rpg && K.rpg.addXP(12, L("술래잡기 끝까지 살아남음", "Survived a round of tag")); }
     else K.toast(L("술래잡기 끝! 끝까지 안 잡혔어요", "Tag's over. You made it to the end"));
     save(o); K.emit("tagEnd", { it: was });
+    K.chat?.sys?.(L(`🏃 술래잡기 끝. 마지막 술래: ${G.name}`, `🏃 Tag over. Last one it: ${G.name}`));
   }
   K.on("netSocial", m => {
     if (!m || m.kind !== "tag") return;

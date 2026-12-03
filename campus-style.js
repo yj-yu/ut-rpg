@@ -18,6 +18,7 @@
     { id: "bucket", slot: "hat", icon: "👒", t: ["벙거지", "Bucket hat"], need: () => got("photo10") || got("walk5k"), hint: ["업적 '캠퍼스 사진가' 또는 '만 보 채우기'", "Achievement 'Campus photographer' or 'Ten thousand steps'"] },
     { id: "catears", slot: "hat", icon: "🐱", t: ["고양이 귀 머리띠", "Cat ear headband"], need: () => got("cat20"), hint: ["업적 '캠퍼스 집사'", "Achievement 'Campus cat butler'"] },
     { id: "grad", slot: "hat", icon: "🎓", t: ["학사모", "Graduation cap"], need: () => lv() >= 15, hint: ["레벨 15", "Level 15"] },
+    { id: "santa", slot: "hat", icon: "🎅", t: ["산타 모자", "Santa hat"], need: () => got("advent5"), hint: ["12월 어드벤트 달력 다섯 칸", "Open 5 advent calendar doors in December"] },
     { id: "crown", slot: "hat", icon: "👑", t: ["황금 왕관", "Golden crown"], need: () => got("gold5"), hint: ["황금 배지 다섯 개 모두", "All five golden badges"] },
     { id: "helmet", slot: "hat", icon: "⛑️", t: ["달리기 헬멧", "Racing helmet"], need: () => got("racegold"), hint: ["달리기 금메달", "A race gold medal"] },
     { id: "pawband", slot: "hat", icon: "🐾", t: ["발바닥 머리핀", "Paw hairpin"], need: () => got("hide6"), hint: ["업적 '고양이 탐정'", "Achievement 'Cat detective'"] },
@@ -42,6 +43,7 @@
       case "catears": for (const s of [-1, 1]) { const e = add(new T.ConeGeometry(.045, .09, 4), "#2a2a2e", s * .075, 1.85, 0); e.rotation.z = -s * .25; } add(new T.TorusGeometry(.125, .008, 6, 20, Math.PI), "#2a2a2e", 0, 1.72, 0).rotation.z = 0; break;
       case "pawband": add(new T.SphereGeometry(.035, 8, 6), "#f08bb4", .09, 1.8, .05); for (const [x, y] of [[.06, 1.84], [.09, 1.85], [.12, 1.83]]) add(new T.SphereGeometry(.014, 6, 4), "#f08bb4", x, y, .06); break;
       case "grad": add(new T.CylinderGeometry(.13, .13, .07, 16), "#1b1b22", 0, 1.79, 0); add(new T.BoxGeometry(.32, .015, .32), "#1b1b22", 0, 1.83, 0); add(new T.CylinderGeometry(.006, .006, .14, 4), "#f3c04f", .14, 1.77, .14); break;
+      case "santa": { const c = add(new T.ConeGeometry(.12, .3, 14), "#c8262f", .02, 1.86, -.02); c.rotation.z = -.35; add(new T.CylinderGeometry(.14, .14, .045, 16), "#f4f1ea", 0, 1.73, 0); add(new T.SphereGeometry(.04, 8, 6), "#f4f1ea", .11, 1.97, -.02); } break;
       case "crown": { const m = { metalness: .8, roughness: .25, emissive: "#4d3600" }; add(new T.CylinderGeometry(.115, .11, .07, 12, 1, true), "#f3c04f", 0, 1.83, 0, m).material.side = T.DoubleSide; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new T.ConeGeometry(.025, .06, 4), "#f3c04f", Math.sin(a) * .11, 1.89, Math.cos(a) * .11, m); } add(new T.SphereGeometry(.018, 8, 6), "#e0384a", 0, 1.84, .118, { emissive: "#5a0010" }); break; }
       case "helmet": add(new T.SphereGeometry(.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), "#f5f5f2", 0, 1.73, -.005, { roughness: .3 }); add(new T.BoxGeometry(.03, .02, .27), C(), 0, 1.873, 0); break;
       case "glasses": for (const s of [-1, 1]) add(new T.TorusGeometry(.03, .005, 6, 16), "#2b2b30", s * .048, 1.666, .125); add(new T.BoxGeometry(.03, .005, .005), "#2b2b30", 0, 1.67, .125); break;

@@ -31,6 +31,7 @@ window.KRPG.onBuilt(K => {
   function end() {
     if (!D.on) return;
     D.on = false; flag.visible = false; draw();
+    K.chat?.sys?.(D.ranks.length ? L(`🚩 깃발 경주(${D.label}): ${D.ranks.map((r, i) => `${i + 1}등 ${r}`).join(", ")}`, `🚩 Flag race (${D.label}): ${D.ranks.map((r, i) => `#${i + 1} ${r}`).join(", ")}`) : L(`🚩 깃발 경주(${D.label}): 아무도 못 닿음`, `🚩 Flag race (${D.label}): nobody made it`));
     if (D.ranks.length) K.toast(L(`🚩 깃발 경주 끝! ${D.ranks.map((r, i) => `${i + 1}등 ${r}`).join(", ")}`, `🚩 Flag race over! ${D.ranks.map((r, i) => `#${i + 1} ${r}`).join(", ")}`));
     else K.toast(L("🚩 깃발 경주 끝. 아무도 못 닿았어요", "🚩 Flag race over. Nobody made it"));
   }

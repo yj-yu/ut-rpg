@@ -256,3 +256,4 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 /* campus-dash.js 깃발 경주 띠 */
 #hud #campus-dash{position:fixed;left:50%;top:142px;transform:translateX(-50%);z-index:9;padding:7px 14px;border-radius:999px;background:rgba(150,30,20,.92);color:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #hud #campus-dash[hidden]{display:none}
+#campus-chat .cc-sys{color:#9fd8b4;font-size:12px;font-style:italic}

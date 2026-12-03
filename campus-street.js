@@ -981,6 +981,59 @@
       stats.bumps = bumps; stats.vending = vend; stats.topNames = tops;
     }
 
+    /* ---------- 19. 운동장: 흰 선(네모난 곳), 둘레 공막이 울타리, 긴 변 한쪽 계단 관람석 ---------- */
+    {
+      let fields = 0;
+      for (const ar of D.a || []) {
+        if (!/^(pitch|track)$/.test(ar.t) || !ar.p || ar.p.length < 4) continue;
+        let p = ar.p; if (Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < .5) p = p.slice(0, -1);
+        const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length;
+        if (!near(cx, cz, LOW || MOB ? 360 : 750)) continue;
+        if (fields >= (LOW ? 3 : 14)) break;
+        // 선: 네모(점 4개)인 축구장만
+        if (ar.t === "pitch" && p.length === 4) {
+          const e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1]], e2 = [p[2][0] - p[1][0], p[2][1] - p[1][1]], l1 = Math.hypot(...e1), l2 = Math.hypot(...e2);
+          const ll = Math.max(l1, l2), ww = Math.min(l1, l2);
+          if (ll > 30 && ww > 15) {
+            const u = l1 >= l2 ? [e1[0] / l1, e1[1] / l1] : [e2[0] / l2, e2[1] / l2], v = [-u[1], u[0]], hl = ll / 2 - 2, hw = ww / 2 - 2, lw = .08;
+            const Pt = (a, b) => { const x = cx + u[0] * a + v[0] * b, z = cz + u[1] * a + v[1] * b; return [x, gY(x, z) + .03, z]; };
+            const seg = (a0, b0, a1, b1) => { const dl = Math.hypot(a1 - a0, b1 - b0) || 1, na = -(b1 - b0) / dl * lw, nb = (a1 - a0) / dl * lw, n = Math.max(1, Math.ceil(dl / 6)); for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, A = a0 + (a1 - a0) * t0, B = b0 + (b1 - b0) * t0, A2 = a0 + (a1 - a0) * t1, B2 = b0 + (b1 - b0) * t1; mark.quad(Pt(A - na, B - nb), Pt(A2 - na, B2 - nb), Pt(A2 + na, B2 + nb), Pt(A + na, B + nb), null, WHITE); } };
+            seg(-hl, -hw, hl, -hw); seg(hl, -hw, hl, hw); seg(hl, hw, -hl, hw); seg(-hl, hw, -hl, -hw); seg(0, -hw, 0, hw);
+            const cr = Math.min(9.15, hw * .5); for (let k = 0; k < 24; k++) { const a1 = k / 24 * 2 * PI, a2 = (k + 1) / 24 * 2 * PI; seg(Math.cos(a1) * cr, Math.sin(a1) * cr, Math.cos(a2) * cr, Math.sin(a2) * cr); }
+            const bw = Math.min(20, hw * .8), bd = Math.min(16.5, hl * .3);
+            for (const sd of [-1, 1]) { seg(sd * hl, -bw, sd * (hl - bd), -bw); seg(sd * (hl - bd), -bw, sd * (hl - bd), bw); seg(sd * (hl - bd), bw, sd * hl, bw); }
+          }
+        }
+        // 공막이 울타리(기둥 4m마다, 높이 4m, 가로대 셋)
+        let longest = null;
+        for (let i = 0; i < p.length; i++) {
+          const a = p[i], c = p[(i + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < 2) continue;
+          if (!longest || Lg > longest.Lg) longest = { a, c, Lg };
+          const yaw = Math.atan2(dx, dz) + PI / 2;
+          for (let s = 0; s < Lg; s += 4) {
+            const e = Math.min(4, Lg - s); if (e < .5) continue;
+            const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg; if (bAt(mx, mz) || onOther(mx, mz, null, .5)) continue;
+            const W = [mx, gY(mx, mz), mz, yaw];
+            put(box(.08, 4, .08), "#5c6a5e", W, [-e / 2, 2, 0]);
+            for (const yy of [.15, 2, 3.95]) put(box(e, .05, .05), "#5c6a5e", W, [0, yy, 0]);
+          }
+        }
+        // 관람석: 가장 긴 변 바깥, 3단 계단
+        if (longest && longest.Lg > 25) {
+          const { a, c, Lg } = longest, ux = (c[0] - a[0]) / Lg, uz = (c[1] - a[1]) / Lg; let nx = -uz, nz = ux;
+          if (pip((a[0] + c[0]) / 2 + nx * 2, (a[1] + c[1]) / 2 + nz * 2, p)) { nx = -nx; nz = -nz; }
+          const sl = Math.min(30, Lg * .6), mx = (a[0] + c[0]) / 2 + nx * 2.6, mz = (a[1] + c[1]) / 2 + nz * 2.6;
+          const ok = [-sl / 2, 0, sl / 2].every(t => { const x = mx + ux * t + nx * 1.5, z = mz + uz * t + nz * 1.5; return free(x, z, 1.6) && !onOther(x, z, null, .5) && !(D.a || []).some(o => /^(pitch|track|stadium)$/.test(o.t) && o.p && pip(x, z, o.p)); });
+          if (ok) {
+            const W = [mx, gY(mx, mz), mz, Math.atan2(-nx, -nz)];
+            for (let k = 0; k < 3; k++) { put(box(sl, .45 * (k + 1), .8), "#bdb8ae", W, [0, .225 * (k + 1), -.4 - k * .8]); put(box(sl, .06, .35), k % 2 ? "#2f6db0" : "#c8463b", W, [0, .45 * (k + 1) + .03, -.3 - k * .8]); }
+          }
+        }
+        fields++; (K.streetFields = K.streetFields || []).push({ x: cx, z: cz, y: gY(cx, cz), nx: .6, nz: .8 });
+      }
+      stats.fields = fields;
+    }
+
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;
     if (labels.length) {

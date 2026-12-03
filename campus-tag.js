@@ -83,12 +83,6 @@ window.KRPG.onBuilt(K => {
   }
   const sRow = document.querySelector("#campus-social .cs-row");
   if (sRow) { const b = document.createElement("button"); b.type = "button"; b.textContent = L("🏃 술래잡기", "🏃 Tag"); b.title = L("같은 방 사람들과 90초 술래잡기", "90 seconds of tag with your room"); b.onclick = start; sRow.insertBefore(b, sRow.querySelector(".cs-x")); }
-  // 미니맵: 술래 자리에 빨간 동그라미
-  (K.miniHooks = K.miniHooks || []).push((g, pos, k) => {
-    if (!G.it || !mark.visible) return;
-    const dx = mark.position.x - pos.x, dz = mark.position.z - pos.z;
-    g.beginPath(); g.arc(dx * k, dz * k, 5, 0, Math.PI * 2); g.fillStyle = "#ff3b3b"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
-  });
   K.tag = { start, get it() { return G.it; }, get on() { return !!G.it; }, get left() { return Math.max(0, G.ends - performance.now()); } };
   (K.helpLines = K.helpLines || []).push(L("🙌 창의 🏃 술래잡기: 같은 방 사람들과 90초. 술래는 가까이 가기만 하면 잡는다. 끝까지 안 잡히면 XP.", "🏃 Tag in the 🙌 panel: 90 seconds with your room. Whoever is it tags by getting close. Survive to the end for XP."));
 });

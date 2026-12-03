@@ -112,7 +112,3 @@ body.mb-land #campus-chat .cc-list{height:auto}
 body.mb-touch input:not([type=checkbox]):not([type=radio]):not([type=range]),body.mb-touch textarea,body.mb-touch select{font-size:16px}
 /* 가로 화면 휴대폰은 너비가 761px을 넘어 데스크톱 카드 높이(100vh - 118px)를 받는다. 높이를 거의 다 쓰게 */
 html body.mb-land #card{max-height:calc(100dvh - 16px)!important}
-/* 가로 화면 큰 지도: 높이를 다 쓰고 지도 칸을 키운다 */
-body.mb-land #kaist-map{height:calc(100dvh - 16px);max-height:none;padding:8px 10px}
-body.mb-land #kaist-map canvas{height:calc(100% - 72px)}
-body.mb-land #kaist-map .mb-mapzoom{bottom:40px}

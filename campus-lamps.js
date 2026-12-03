@@ -1,9 +1,10 @@
 /* campus-lamps.js: 길가 가로등. 큰길(K.ROUTE_TYPES)을 따라 일정 간격으로 InstancedMesh 두 개(기둥, 등)를 세운다.
-   밤(K.clock.night)이면 등이 빛난다. 빛 자체(PointLight)는 쓰지 않고 발광 재질만 바꿔 그리기 호출이 2번뿐. */
+   밤(K.clock.night)이면 등이 빛난다. 빛 자체(PointLight)는 쓰지 않고 발광 재질만 바꾼다.
+   밤에는 길바닥 불빛 원판과 등 빛무리도 켠다(그리기 호출 2번 더, 자리는 처음 한 번만 정한다). API: KRPG.lamps {count, pools, halos} */
 (function () {
   "use strict";
   const K = window.KRPG;
-  let headMat = null, glow = -1;
+  let headMat = null, glow = -1, poolMat = null, haloMat = null, pools = null, halos = null;
   K.onBuilt(() => {
     const T = K.T, D = K.D, rx = K.ROUTE_TYPES || /^(tertiary|secondary|primary|residential|service|unclassified)$/;
     const spots = [], GAP = K.mobile ? 60 : 42, MAX = K.mobile ? 160 : 320, taken = new Set();
@@ -31,12 +32,33 @@
     spots.forEach(([x, z, yaw], i) => { Q.setFromAxisAngle(Y, yaw); V.set(x, K.hAt(x, z), z); M.compose(V, Q, S); poleMesh.setMatrixAt(i, M); headMesh.setMatrixAt(i, M); });
     poleMesh.name = "street-lamp-poles"; headMesh.name = "street-lamp-heads";
     poleMesh.computeBoundingSphere(); headMesh.computeBoundingSphere();
-    K.scene.add(poleMesh, headMesh); K.lamps = { count: spots.length };
+    K.scene.add(poleMesh, headMesh);
+    // 밤에 가로등 밑 길바닥에 번지는 불빛(가산 혼합 원판)과 등 둘레 빛무리(점 하나씩). 자리는 한 번만 정하고 밤낮으로 보였다 숨긴다
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 1, 32, 32, 31); grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(.4, "rgba(255,255,255,.45)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+    poolMat = new T.MeshBasicMaterial({ map: tex, color: "#ffcf8a", transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    pools = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, spots.length);
+    const hp = new Float32Array(spots.length * 3);
+    spots.forEach(([x, z, yaw], i) => {
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), cx = x + fx * 1.6, cz = z + fz * 1.6;
+      V.set(cx, Math.max(K.hAt(cx, cz), K.hAt(x, z)) + .12, cz); M.compose(V, Q.identity(), S.set(12, 1, 12)); pools.setMatrixAt(i, M);
+      hp.set([x + fx * .45, K.hAt(x, z) + 4.88, z + fz * .45], i * 3);
+    });
+    const hg = new T.BufferGeometry(); hg.setAttribute("position", new T.BufferAttribute(hp, 3));
+    haloMat = new T.PointsMaterial({ map: tex, color: "#ffd9a0", size: 2.6, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
+    halos = new T.Points(hg, haloMat);
+    pools.name = "street-lamp-pools"; halos.name = "street-lamp-halos"; pools.renderOrder = 1;
+    pools.computeBoundingSphere(); hg.computeBoundingSphere(); pools.visible = halos.visible = false;
+    K.scene.add(pools, halos);
+    K.lamps = { count: spots.length, pools, halos };
   });
   let t = 0;
   K.onFrame((dt, end) => {
     if (!headMat || !end || (t += dt) < .5) return; t = 0;
     const h = K.clock ? K.clock.hour : 12, want = h >= 19 || h < 6 ? 1.6 : h >= 18 ? .6 : 0;
-    if (want !== glow) { glow = want; headMat.emissiveIntensity = want; }
+    if (want !== glow) { glow = want; headMat.emissiveIntensity = want;
+      if (pools) { pools.visible = halos.visible = want > 0; poolMat.opacity = .5 * want / 1.6; haloMat.opacity = .8 * want / 1.6; } }
+    if (pools) { const ins = !!K.inside; pools.visible = halos.visible = glow > 0 && !ins; }
   });
 })();

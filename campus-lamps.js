@@ -13,7 +13,7 @@
       let carry = GAP / 2, side = 1;
       for (let i = 1; i < r.p.length && spots.length < MAX; i++) {
         const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], len = Math.hypot(bx - ax, bz - az); if (!len) continue;
-        const nx = -(bz - az) / len, nz = (bx - ax) / len, off = r.t === "service" ? 3.2 : 5;
+        const nx = -(bz - az) / len, nz = (bx - ax) / len, off = K.roadWidth && K.roadWidth(r.t) ? K.roadWidth(r.t) / 2 + 1.1 : r.t === "service" ? 3.2 : 5; // 연석 바로 바깥 인도 위
         for (let s = carry; s < len; s += GAP) {
           const x = ax + (bx - ax) * s / len + nx * off * side, z = az + (bz - az) * s / len + nz * off * side;
           const cell = Math.round(x / 20) + "," + Math.round(z / 20); if (taken.has(cell)) continue; taken.add(cell);

@@ -102,13 +102,28 @@
     far.rotation.x = -Math.PI / 2; far.position.set((X0 + X1) / 2, -2, (Z0 + Z1) / 2); scene.add(far);
 
     /* 건물: 벽 한 메시 + 지붕 한 메시(그리기 호출 2번). 정점 색으로 건물마다 색을 다르게 */
-    const facade = (() => { // 창문 띠 무늬(가로 3m, 세로 한 층 3.8m 가 한 칸)
-      const c = document.createElement("canvas"); c.width = 128; c.height = 128; const x = c.getContext("2d");
-      x.fillStyle = "#f4f1ea"; x.fillRect(0, 0, 128, 128);
-      x.fillStyle = "#5d7690"; x.fillRect(14, 30, 100, 62);
-      x.fillStyle = "#8fb0cf"; x.fillRect(18, 34, 44, 54); x.fillStyle = "#7fa1c2"; x.fillRect(66, 34, 44, 54);
-      x.fillStyle = "#00000018"; x.fillRect(0, 118, 128, 10);
-      const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+    const facade = (() => { // 창문 무늬(가로 3m, 세로 한 층 3.8m 가 한 칸): 창틀, 창턱, 창 위 그늘, 층마다 띠. 유리 자리는 밤 창문 발광 맵과 같다
+      const N = TIER === "low" ? 128 : 256, c = document.createElement("canvas"); c.width = c.height = N; const x = c.getContext("2d"), k = N / 256;
+      x.scale(k, k);
+      x.fillStyle = "#f4f1ea"; x.fillRect(0, 0, 256, 256);
+      let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 900; i++) { const v = rn() < .5 ? "0,0,0" : "255,255,255"; x.fillStyle = `rgba(${v},${.025 + rn() * .03})`; x.fillRect(rn() * 256, rn() * 256, 1 + rn() * 3, 1 + rn() * 3); }
+      // 층 띠(슬래브 끝): 위는 밝게, 아래는 그늘
+      x.fillStyle = "#e6e1d6"; x.fillRect(0, 232, 256, 18); x.fillStyle = "#ffffff55"; x.fillRect(0, 232, 256, 3); x.fillStyle = "#0000001f"; x.fillRect(0, 250, 256, 6);
+      // 창 둘레 움푹 들어간 자리와 위쪽 그늘
+      x.fillStyle = "#56636f"; x.fillRect(28, 59, 200, 126);
+      const sh = x.createLinearGradient(0, 59, 0, 80); sh.addColorStop(0, "#00000055"); sh.addColorStop(1, "#00000000"); x.fillStyle = sh; x.fillRect(28, 59, 200, 21);
+      // 알루미늄 창틀과 유리 두 장(밤 발광 맵 창 자리: 가로 .14~.48, .52~.86, 세로 위에서 .27~.69)
+      x.fillStyle = "#c8ccd0"; x.fillRect(32, 64, 192, 118);
+      for (const [gx, gw] of [[36, 87], [133, 87]]) {
+        const gr = x.createLinearGradient(0, 69, 0, 177); gr.addColorStop(0, "#a9c4dd"); gr.addColorStop(.55, "#7f9fc0"); gr.addColorStop(1, "#6a8bad"); x.fillStyle = gr; x.fillRect(gx, 69, gw, 108);
+        x.fillStyle = "rgba(255,255,255,.16)"; x.beginPath(); x.moveTo(gx + gw * .15, 69); x.lineTo(gx + gw * .45, 69); x.lineTo(gx + gw * .1, 177); x.lineTo(gx, 177); x.lineTo(gx, 150); x.closePath(); x.fill();
+        x.fillStyle = "#c8ccd0"; x.fillRect(gx, 108, gw, 4); // 가로 창살(위 환기창)
+      }
+      x.fillStyle = "#b4b9be"; x.fillRect(123, 64, 10, 118);
+      // 창턱: 창보다 조금 넓은 밝은 돌, 밑에 그늘
+      x.fillStyle = "#e9e6df"; x.fillRect(22, 184, 212, 8); x.fillStyle = "#00000026"; x.fillRect(24, 192, 208, 5);
+      const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = TIER === "low" ? 2 : 8; return t;
     })();
     // OSM building:colour 의 이름 색(red, gray...)은 원색이라 실제 외벽 재료 색으로 바꾼다
     const MATC = { red: "#a5523e", maroon: "#7d3f33", brown: "#7b5a44", gray: "#9a9890", grey: "#9a9890", silver: "#c4c6c8", white: "#e8e4da", black: "#3e3e3e", yellow: "#d9c27a", orange: "#c98250", beige: "#d8c8a8", tan: "#c9b08a", blue: "#6d86a0", green: "#7f9a7a", pink: "#d4a6a0" };

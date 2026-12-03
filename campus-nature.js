@@ -350,7 +350,7 @@
       for (let i = 0; i < broad.length; i++) {
         if (!bOn[i]) continue;
         const t = broad[i]; if ((t.x - cx) * vx + (t.z - cz) * vz < -VC_BACK) continue;
-        const close = (t.x - px) ** 2 + (t.z - pz) ** 2 < R2;
+        const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2, close = d2 < R2; if (LOW && d2 > 360000) continue;
         if (close) { nm.set(bMat.subarray(i * 16, i * 16 + 16), n * 16); nc[n * 3] = bCol[i * 3]; nc[n * 3 + 1] = bCol[i * 3 + 1]; nc[n * 3 + 2] = bCol[i * 3 + 2]; n++; }
         else { fm.set(bMat.subarray(i * 16, i * 16 + 16), f * 16); fc[f * 3] = bCol[i * 3]; fc[f * 3 + 1] = bCol[i * 3 + 1]; fc[f * 3 + 2] = bCol[i * 3 + 2]; f++; }
       }
@@ -622,9 +622,9 @@
     let month = -1;
     /* 카메라 뒤 덜어내기: 나무 줄기, 침엽수, 덤불, 꽃, 바위 인스턴스 가운데 카메라 앞 반쪽(뒤로 여유 VC_BACK m)만 그린다.
        그리기 호출은 그대로이고, 카메라가 15m 넘게 움직이거나 14도 넘게 돌 때만 다시 고른다. 화면 안에 들어오는 것은 빼지 않는다.
-       휴대폰(낮음)은 꽃만 120m 밖을 덜어낸다. 위에서 내려다보면(지도 보기) 다 그린다. 끄기: ?vcull=off */
+       휴대폰(낮음)은 안개(250m부터 짙어짐)에 묻히는 먼 것을 덜어낸다: 꽃 120m, 덤불 200m, 바위 300m, 줄기 450m, 먼 잎 600m 밖. 침엽수와 산 실루엣은 그대로. 위에서 내려다보면(지도 보기) 다 그린다. 끄기: ?vcull=off */
     const VC_ON = new URLSearchParams(location.search).get("vcull") !== "off", VC_BACK = HIGH ? 60 : 25;
-    const VC = [[trunkM, 0], [pineM, 0], [shrubM, 0], [flowerM, LOW ? 120 : 0], [rockM, 0]];
+    const VC = [[trunkM, LOW ? 450 : 0], [pineM, 0], [shrubM, LOW ? 200 : 0], [flowerM, LOW ? 120 : 0], [rockM, LOW ? 300 : 0]];
     let vcX = 1e9, vcZ = 1e9, vcFX = 0, vcFZ = 0, vcN = 0;
     const vcStat = { drawn: 0, total: 0, runs: 0 };
     function vcRestore() { for (const [m] of VC) { const u = m.userData; if (!u.mm) continue; m.instanceMatrix.array.set(u.mm); if (u.mc && m.instanceColor) m.instanceColor.array.set(u.mc); m.count = u.mn; } }

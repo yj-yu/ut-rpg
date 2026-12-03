@@ -23,6 +23,7 @@
     { id: "fish", ev: "fish", goal: 1, i: "🎣", t: ["물고기 한 마리", "Catch a fish"], ok: () => !!(K.fishing && K.fishing.hasWater() && !K.boat) },
     { id: "band", ev: "band", goal: 1, i: "🎸", t: ["동아리방 합주", "Play a club jam"] },
     { id: "goal", ev: "goal", goal: 1, i: "⚽", t: ["운동장에서 한 골", "Score a goal"], ok: () => !!(K.soccer && K.soccer.pitches.length) },
+    { id: "firework", ev: "firework", goal: 1, i: "🎆", t: ["불꽃 한 발", "Launch a firework"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }
   ];
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];

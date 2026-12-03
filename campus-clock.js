@@ -24,7 +24,7 @@ K.clock={
 };
 K.liveEnvironment={clock:()=>minute*60000,hour,get night(){return night();},get synced(){return false;},get weather(){return null;}};
 K.onBuilt(()=>{
- const T=K.T,scene=K.scene,day=new T.Color("#b9d8ef"),dusk=new T.Color("#df9c78"),nightSky=new T.Color("#14213b"),sky=new T.Color(),cloudSky=new T.Color("#8f9cab");
+ const T=K.T,scene=K.scene,day=new T.Color("#b9d8ef"),dusk=new T.Color("#df9c78"),nightSky=new T.Color("#14213b"),sky=new T.Color(),cloudSky=new T.Color("#8f9cab"),hazeG=new T.Color("#a7a49a"),hazeY=new T.Color("#c4ab78");
  const sunDay=new T.Color("#fff1d8"),sunDusk=new T.Color("#f5a66b"),sunNight=new T.Color("#7789aa");
  const ambient=scene.children.find(o=>o.isAmbientLight);
  let lastNight=null,lastLabel="";
@@ -53,7 +53,7 @@ K.onBuilt(()=>{
    const h=hour(),dawn=clamp((h-5.5)/1.6,0,1),duskFactor=clamp((20.5-h)/1.7,0,1),light=Math.min(dawn,duskFactor);
    const warm=Math.max(0,1-Math.abs(h-7.1)/1.5,1-Math.abs(h-18.7)/1.8);
    sky.copy(nightSky).lerp(day,light).lerp(dusk,clamp(warm,0,1)*.72);
-   const wx=K.weather||{},cl=wx.cloud||0;if(cl)sky.lerp(cloudSky,cl*.6*light); // 실제 날씨(campus-weather.js)가 흐리면 회색 하늘
+   const wx=K.weather||{},cl=wx.cloud||0;if(cl)sky.lerp(cloudSky,cl*.6*light);const hz=wx.haze||0;if(hz)sky.lerp(wx.yellow?hazeY:hazeG,hz*.7*(.35+.65*light)); // 미세먼지는 잿빛, 황사는 누렇게 // 실제 날씨(campus-weather.js)가 흐리면 회색 하늘
    scene.background.copy(sky);if(scene.fog?.color)scene.fog.color.copy(sky);
    // 해 길: 6시쯤 동쪽에서 떠 정오에 남쪽 하늘(위도 36도쯤), 18시쯤 서쪽으로. 너무 낮으면 그림자가 끝없이 길어져 7도쯤에서 멈춘다
    // 밤(19시 반~5시)에는 달빛이 비추는 쪽으로 바꾼다(campus-sky.js 의 달과 같은 길)

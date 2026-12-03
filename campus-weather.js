@@ -2,11 +2,12 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), label()} */
+   API: KRPG.weather {code, temp, kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), haze(0..1 미세먼지, 황사), pm10, dust, label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
   const QS = new URLSearchParams(location.search);
+  const FORCE_HAZE = QS.get("haze") === "on"; // 시험: 미세먼지 매우 나쁨처럼
   const W = K.weather = { code: -1, temp: null, kind: "none", light: 1, cloud: 0, at: 0, label: () => "" };
   if (QS.get("weather") === "off" || (navigator.webdriver && QS.get("weather") !== "on")) return;
   const RAIN = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99], SNOW = [71, 73, 75, 77, 85, 86];
@@ -45,9 +46,27 @@
         tag.title = L("지금 이 도시의 실제 날씨(Open-Meteo)", "Real weather in this city right now (Open-Meteo)");
         p.appendChild(tag);
       }
-      tag.textContent = L("지금 바깥: ", "Outside now: ") + W.label() + (W.windKmh >= 9 ? L(`, 바람 ${Math.round(W.windKmh / 3.6)}m/s`, `, wind ${Math.round(W.windKmh / 3.6)} m/s`) : "");
+      const parts = [W.label(), W.windKmh >= 9 ? L(`바람 ${Math.round(W.windKmh / 3.6)}m/s`, `wind ${Math.round(W.windKmh / 3.6)} m/s`) : "",
+        W.pm10 > 150 || W.dust > 150 ? (W.yellow ? L("황사 매우 짙음", "heavy yellow dust") : L("미세먼지 매우 나쁨", "very poor air")) : W.pm10 > 80 || W.dust > 80 ? (W.yellow ? L("황사", "yellow dust") : L("미세먼지 나쁨", "poor air")) : ""].filter(Boolean);
+      tag.textContent = parts.length ? L("지금 바깥: ", "Outside now: ") + parts.join(", ") : "";
     }
     refresh(); setInterval(refresh, 20 * 60 * 1000);
+    // 미세먼지와 황사(Open-Meteo 대기질, 한 시간에 한 번): PM10 81 이상이면 나쁨, 151 이상이면 매우 나쁨. 황사(dust)가 짙으면 누렇게.
+    // W.haze(0..1)만큼 하늘과 안개가 누르스름한 잿빛으로 바뀌고(campus-clock.js) 먼 곳이 흐려진다(아래 안개 거리)
+    W.haze = 0; W.pm10 = null; W.dust = null;
+    async function air() {
+      try {
+        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "pm10,pm2_5,dust", timezone: "Asia/Seoul" });
+        const r = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + q, { signal: AbortSignal.timeout(10000) });
+        if (!r.ok) return;
+        const c = (await r.json()).current || {};
+        W.pm10 = Number.isFinite(c.pm10) ? c.pm10 : null; W.dust = Number.isFinite(c.dust) ? c.dust : null;
+        const v = Math.max(W.pm10 || 0, (W.dust || 0) * 1.2);
+        W.haze = Math.max(0, Math.min(1, (v - 60) / 140)); W.yellow = (W.dust || 0) > 60;
+        badge();
+      } catch (e) { /* 대기질을 못 받으면 맑은 공기로 */ }
+    }
+    if (FORCE_HAZE) { W.haze = .8; W.pm10 = 170; W.dust = 120; W.yellow = true; setTimeout(badge, 1500); setTimeout(badge, 5000); } else { air(); setInterval(air, 60 * 60 * 1000); }
 
     const count = K.mobile ? 160 : 360, arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) { arr[i * 3] = (Math.random() - .5) * 34; arr[i * 3 + 1] = Math.random() * 22; arr[i * 3 + 2] = (Math.random() - .5) * 34; }
@@ -124,7 +143,7 @@
       const fog = W.kind === "fog";
       // 이른 아침 물안개: 6시 반쯤 가장 짙고 9시면 걷힌다(안개 날씨가 아닐 때). 안개 거리만 줄여 비용이 없다
       // 아침 물안개에 더해 비는 먼 곳을 조금, 눈은 꽤 흐리게 한다(0..1, 안개 거리만 줄인다)
-      const h = K.clock?.hour ?? 12, mist = fog ? 0 : Math.max(0, Math.min((h - 4.8) / 1.7, (9 - h) / 2.5, 1), W.kind === "snow" ? .75 : W.kind === "rain" ? .45 : 0);
+      const h = K.clock?.hour ?? 12, mist = fog ? 0 : Math.max(0, Math.min((h - 4.8) / 1.7, (9 - h) / 2.5, 1), W.kind === "snow" ? .75 : W.kind === "rain" ? .45 : 0, (W.haze || 0) * .7);
       if (scene.fog && (fog !== fogOn || Math.abs(mist - mistOn) > .02)) {
         fogOn = fog; mistOn = mist;
         scene.fog.near = fog ? 35 : near0 * (1 - .6 * mist); scene.fog.far = fog ? 220 : far0 * (1 - .55 * mist);

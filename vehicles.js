@@ -1567,10 +1567,8 @@
     // must not strand a bus and a turning car nose to nose in the intersection.
     // The longer clearances cover the shuttle's swept body at bends and junctions
     // where the ordinary routes cross it, including the tight W11 and KISTI turns.
-    const crossings=[[-117.7,-81],[-61.8,-31.8],[-20.3,14.1],[26.5,-16.2],[222,422],[150.3,310.9],
-      [25.9,-179.6,17],[194.4,-78.4,17],[472.6,9.3,17],[550.6,127.9,17],[408.4,343.8,17],
-      [-25.5,618.8,17],[-140.5,713.3,17],[-293.5,450.9,17],[-507.2,-162.3,17],[-345.5,-196.6,17]
-    ].map(([x,z,clearance=8])=>({x,z,clearance,owner:null}));
+    // 학교 campus-traffic.js 의 crossings(교차로 자리, [x,z,여유])를 쓴다. 없으면 교차로 예약 없음.
+    const crossings=(window.CampusTraffic?.crossings || []).map(([x,z,clearance=8])=>({x,z,clearance,owner:null}));
     function yieldAtCrossing(v,next) {
       for (const cross of crossings) {
         const range=cross.clearance+v.spec.length/2;

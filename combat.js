@@ -203,13 +203,25 @@
         if (length >= 7) paths.push({ x, z, dx: dx / length, dz: dz / length, length });
       }
     }
+    // 지도에 인도가 거의 없는 학교를 위해: 작은 차도 양쪽 가장자리(차가 다니는 폭 밖)도 걷는 길 후보로 둔다.
+    const EDGE = { service: 2.5, living_street: 2.5, residential: 3.25, unclassified: 3, tertiary: 4 }, edgePaths = [];
+    for (const road of K.D.r) {
+      const half = EDGE[road.t]; if (road.tu || !half) continue;
+      for (let i = 1; i < road.p.length; i++) {
+        const [ax, az] = road.p[i - 1], [bx, bz] = road.p[i], dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz);
+        if (length < 9) continue;
+        const ux = dx / length, uz = dz / length, off = half + .9;
+        for (const sd of [1, -1]) edgePaths.push({ x: ax - uz * off * sd, z: az + ux * off * sd, dx: ux, dz: uz, length });
+      }
+    }
     const walkable = new Set(["footway", "pedestrian", "path", "cycleway"]);
     function clearPatrol([a, b], sidewalk) {
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-      const steps = Math.ceil(length / (sidewalk ? .55 : 2));
+      const steps = Math.ceil(length / (sidewalk === true ? .55 : sidewalk ? 1 : 2));
       for (let i = 0; i <= steps; i++) {
         const x = a[0] + dx * i / steps, z = a[1] + dz * i / steps;
         if (P.blocked(x, z)) return false;
+        if (sidewalk === "edge") { const t = K.roadAt(x, z)?.type; if (t && !walkable.has(t)) return false; continue; }
         if (sidewalk && (!walkable.has(K.roadAt(x, z)?.type) ||
           P.blocked(x - .3 * dz / length, z + .3 * dx / length) ||
           P.blocked(x + .3 * dz / length, z - .3 * dx / length))) return false;
@@ -217,8 +229,11 @@
       return true;
     }
     function patrolNear(x, z, separate = false) {
+      return patrolOn(paths, x, z, separate, separate) || patrolOn(edgePaths, x, z, separate, "edge");
+    }
+    function patrolOn(list, x, z, separate, sidewalk) {
       const candidates = [];
-      for (const path of paths) {
+      for (const path of list) {
         const u = Math.max(0, Math.min(path.length, (x - path.x) * path.dx + (z - path.z) * path.dz));
         const d = Math.hypot(path.x + u * path.dx - x, path.z + u * path.dz - z);
         if (d < 100) candidates.push({ path, u, d });
@@ -230,7 +245,7 @@
         const mid = point((hi + lo) / 2);
         if (separate && pedestrians.some(p => Math.hypot(p.position.x - mid[0], p.position.z - mid[1]) < 12)) continue;
         const route = [point(lo), point(hi)];
-        if (clearPatrol(route, separate)) return route;
+        if (clearPatrol(route, sidewalk)) return route;
       }
       return null;
     }
@@ -409,6 +424,17 @@
             companion.pace = person.pace;
           }
         }
+      }
+    }
+
+    // 첫 화면이 비지 않게: 시작 자리 60m 안에 걷는 사람이 셋보다 적으면 근처 길에 더 둔다(모든 접속자가 같은 순서로 만든다).
+    const st = window.SCHOOL?.start;
+    if (st) {
+      const near = (x, z, r) => Math.hypot(x - st[0], z - st[1]) < r;
+      for (const [dx, dz] of [[16, 0], [-16, 10], [0, -20], [12, 24], [-24, -12]]) {
+        if (pedestrians.filter(p => near(p.position.x, p.position.z, 60)).length >= 3) break;
+        const route = patrolNear(st[0] + dx, st[1] + dz, true);
+        if (route && near((route[0][0] + route[1][0]) / 2, (route[0][1] + route[1][1]) / 2, 60)) createPerson(route, false, roles[pedestrians.length % roles.length]);
       }
     }
 

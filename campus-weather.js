@@ -2,7 +2,7 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), label()} */
+   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
@@ -54,10 +54,19 @@
     const drops = new T.Points(geo, mat); drops.frustumCulled = false; drops.visible = false; scene.add(drops);
     const near0 = scene.fog?.near, far0 = scene.fog?.far;
     let fogOn = false;
+    // 젖은 땅: 비가 오면 1분쯤에 걸쳐 땅이 짙어지고 조금 반들거리며, 그치면 3분쯤에 걸쳐 마른다. W.wet(0..1)
+    const gm = K.ground?.material, far = scene.children.find(o => o.isMesh && o.material?.isMeshBasicMaterial && o.geometry?.parameters?.width === 9000);
+    const g0 = gm ? { c: gm.color.clone(), r: gm.roughness } : null, f0 = far ? far.material.color.clone() : null;
+    W.wet = 0; let wetShown = -1;
     K.onFrame(function (dt) {
       const P = K.player; if (!P) return;
       const wet = W.kind === "rain" || W.kind === "snow";
       drops.visible = wet && !K.inside;
+      W.wet = Math.max(0, Math.min(1, W.wet + (W.kind === "rain" ? dt / 60 : -dt / 180)));
+      if (g0 && Math.abs(W.wet - wetShown) > .01) {
+        wetShown = W.wet; gm.color.copy(g0.c).multiplyScalar(1 - .3 * W.wet); gm.roughness = g0.r - .4 * W.wet;
+        if (far) far.material.color.copy(f0).multiplyScalar(1 - .25 * W.wet);
+      }
       if (drops.visible) {
         const snow = W.kind === "snow", v = (snow ? 1.5 : 14) * dt;
         drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = snow ? .13 : .05; mat.color.set(snow ? 0xffffff : 0xbad9ff);

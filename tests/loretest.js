@@ -9,11 +9,14 @@ module.exports = async ({ browser, base }) => {
   const r = await page.evaluate(async () => {
     const j = await (await fetch("content/lore.json")).json();
     const names = window.__g.buildings.filter(B => B.b.in && B.b.n).map(B => B.b.n);
-    const all = [...(j.talk || []), ...(j.near || [])];
+    const all = [...(j.talk || []), ...(j.near || [])], S = j.seasons || [];
     await new Promise(f => setTimeout(f, 2500));
     return { talk: (j.talk || []).length, near: (j.near || []).length,
       noEn: all.filter(o => !o.en).map(o => o.t), dot: all.filter(o => /·/.test(o.t + o.en)).map(o => o.t),
       deadRx: (j.near || []).filter(o => !names.some(n => new RegExp(o.rx).test(n))).map(o => o.rx),
+      seasons: S.length, months: [...new Set(S.flatMap(s => s.months || []))].sort((a, b) => a - b),
+      badSeason: S.filter(s => !s.id || !s.en || !Array.isArray(s.months) || s.months.some(m => !(m >= 1 && m <= 12)) || /\u00b7/.test(JSON.stringify(s))
+        || (s.say && !s.sayEn) || (s.hint && !s.hintEn) || (s.rx ? !names.some(n => new RegExp(s.rx).test(n)) : !window.__g.buildings.some(B => B.b.in && B.b.k === s.kind))).map(s => s.id),
       lines: window.__g.loreLines(null) };
   });
   console.log("lore", JSON.stringify(r));
@@ -22,5 +25,6 @@ module.exports = async ({ browser, base }) => {
   assert.deepEqual(r.dot, [], "middle dot in lines");
   assert.deepEqual(r.deadRx, [], "near rx that matches no building");
   assert.ok(r.lines.length >= 1, "loreLines returned nothing");
+  assert.deepEqual(r.badSeason, [], "season entries with missing English, bad months or no matching building");
   if (errors.length) throw Error(errors.join(" | "));
 };

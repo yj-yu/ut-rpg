@@ -1,10 +1,10 @@
-/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 한여름 낮 매미, 분수 물소리, 밤 풀벌레, 차 엔진, 발소리, 주먹, 알림음, 레벨업.
+/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 한여름 낮 매미, 분수 물소리, 밤 풀벌레, 초여름 밤 연못 개구리, 차 엔진, 발소리, 주먹, 알림음, 레벨업.
    첫 클릭이나 키 입력 뒤에 켜진다(브라우저 정책). 🔊 버튼으로 끄고 켜며, 설정은 SCHOOL.id + ".audio"에 저장. */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".audio";
   let on = true; try { on = localStorage.getItem(KEY) !== "0"; } catch (e) {}
-  let ambF = null, gust = 0, cicGain = null, fGain = null, cicT = 0, ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
+  let frogScan = 0, frogDist = 1e9, nextFrog = 0, ambF = null, gust = 0, cicGain = null, fGain = null, cicT = 0, ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
   function start() {
     if (ctx || !on || navigator.webdriver) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -120,6 +120,16 @@
       const want = (m0 === 6 || m0 === 7) && h > 8 && h < 18.5 && !wet && hot;
       cicT += wallDt || dt; const sw = Math.max(0, Math.sin(cicT * .55)) ** .6;
       cicGain.gain.setTargetAtTime(want ? .035 * sw * (K.inside ? .3 : 1) * (v ? .5 : 1) : 0, t, .6); }
+    // 개구리: 실제 달력 5~8월 밤(15°C 넘을 때) 연못(KRPG.nature.inPond)이 50m 안에 있으면 가까울수록 크게 개굴개굴 운다
+    { const m1 = new Date().getMonth(), tp1 = K.weather?.temp, P = K.player?.pos;
+      if ((frogScan -= wallDt || dt) <= 0 && P) { frogScan = 1.5; frogDist = 1e9;
+        if (night && m1 >= 4 && m1 <= 7 && !wet && !K.inside && (!Number.isFinite(tp1) || tp1 >= 15) && K.nature?.inPond)
+          for (const r of [0, 12, 25, 38, 50]) for (let a = 0; a < 6.283 && frogDist > r; a += r ? 6.283 / 12 : 7) if (K.nature.inPond(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r) != null) { frogDist = r; break; } }
+      if (frogDist < 60 && t > nextFrog) {
+        const k = (1 - frogDist / 60) ** 1.5 * (v ? .4 : 1), f0 = 260 + Math.random() * 140, n = 2 + (Math.random() * 3 | 0);
+        for (let i = 0; i < n; i++) setTimeout(() => { blip(f0, .07, "square", .022 * k, f0 * .8); setTimeout(() => blip(f0 * 1.25, .05, "square", .016 * k, f0), 60); }, i * 170);
+        nextFrog = t + .35 + Math.random() * 1.1; K.audio.frogs = (K.audio.frogs || 0) + 1;
+      } }
     // 풀벌레는 따뜻한 철(실제 달력 4~10월, 10°C 넘을 때)에만 운다. 겨울밤은 조용하다
     const mo = new Date().getMonth(), tp = K.weather?.temp;
     if (night && (mo < 3 || mo > 9 || (Number.isFinite(tp) && tp < 10))) nextChirp = Math.max(nextChirp, t + 1);

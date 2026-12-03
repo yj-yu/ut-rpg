@@ -210,3 +210,4 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #campus-chat .cc-act{display:flex;gap:6px;margin:2px 0 6px}
 #campus-chat .cc-act button{flex:1;border:0;border-radius:8px;padding:6px;background:rgba(255,255,255,.12);color:inherit;cursor:pointer;font-size:12px}
 #campus-chat .cc-unmute{margin-left:8px;border:0;background:none;color:#9cc2ff;text-decoration:underline;cursor:pointer;font-size:12px}#campus-chat .cc-unmute[hidden]{display:none}
+#campus-chat .cc-heart{margin-left:6px;border:0;background:none;color:#9fb0c4;cursor:pointer;font-size:11px;padding:0 2px;opacity:.7}#campus-chat .cc-heart:hover,#campus-chat .cc-heart.on{opacity:1;color:#ff8fa3}

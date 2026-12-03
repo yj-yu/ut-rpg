@@ -8,12 +8,12 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uPhase: { value: .5 }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uPhase: { value: .5 }, uOct: { value: K.tier === "low" ? 3 : 4 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform int uOct; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -46,7 +46,7 @@
         "  if (uBow > 0.0) { float ba = acos(clamp(dot(d, -normalize(uSunDir)), -1.0, 1.0)); float bt = (ba - 0.69) / 0.045;",
         "   if (bt > 0.0 && bt < 1.0) { vec3 bc = clamp(abs(fract(vec3(0.0, 0.667, 0.333) + (1.0 - bt) * 0.75) * 6.0 - 3.0) - 1.0, 0.0, 1.0); c = mix(c, c + bc * 0.32, uBow * sin(bt * 3.14159) * smoothstep(0.0, 0.15, y)); } }",
         // 구름: 하늘을 위쪽 평면에 펼쳐 놓고 잡음을 깐다. 지평선 가까이는 안개에 묻히게 흐린다
-        "  vec2 uv = d.xz / (y + 0.12) * 1.6 + vec2(uTime * 0.012, uTime * 0.004);",
+        "  vec2 uv = d.xz / (y + 0.12) * 1.6 + uCOff;",
         "  float th = 0.66 - uCover * 0.36; float cl = smoothstep(th, th + 0.2, fbm(uv)) * smoothstep(0.0, 0.25, y);",
         "  vec3 cc = uCloudCol * (0.82 + 0.18 * n2(uv * 3.4 + 3.0)) + vec3(1.0, 0.8, 0.6) * pow(s, 6.0) * 0.35 * uSun;",
         // 밤엔 도시 불빛이 지평선과 구름 밑을 주황빛으로 옅게 물들인다(흐린 밤일수록 구름이 더 밝다)
@@ -78,7 +78,9 @@
       uni.uMoonDir.value.set(Math.cos(a) * .85, Math.max(.06, Math.sin(a) * .8), .45).normalize();
       // 구름 양은 실제 날씨(campus-weather.js의 cloud, 0..1)를 따르고, 날씨를 모를 때도 맑은 날 구름 몇 점은 띄운다
       const W = K.weather || {}, wet = W.kind === "rain" || W.kind === "snow";
-      uni.uTime.value += dt * (.5 + 3 * (K.wind?.strength ?? .15)); // 바람이 세면 구름이 빨리 흘러간다 uni.uCover.value += ((wet ? .85 : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);
+      const cs = dt * (.5 + 3 * (K.wind?.strength ?? .15)); uni.uTime.value += cs; // 바람이 세면 구름이 빨리 흘러간다
+      uni.uCOff.value.x -= cs * .0127 * (K.wind?.dx ?? .87); uni.uCOff.value.y -= cs * .0127 * (K.wind?.dz ?? .49); // 바람이 불어 가는 쪽으로
+      uni.uCover.value += ((wet ? .85 : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);
       // 구름 색: 낮엔 흰색, 비 오면 회색, 밤엔 지평선 색보다 조금 밝게
       uni.uCloudCol.value.setRGB(1, 1, 1).multiplyScalar(wet ? .62 : .95).lerp(hz, .35).lerp(hz, 1 - day).offsetHSL(0, 0, (1 - day) * .04);
       // 별똥별: 맑은 밤에 20~60초마다 한 번, 0.7초쯤 걸려 긋는다

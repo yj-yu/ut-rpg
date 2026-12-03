@@ -2,7 +2,7 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), label()} */
+   API: KRPG.weather {code, temp, kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
@@ -20,13 +20,15 @@
     if (!o) return;
     async function refresh() {
       try {
-        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,weather_code,cloud_cover", timezone: "Asia/Seoul" });
+        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m", timezone: "Asia/Seoul" });
         const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(10000) });
         if (!r.ok) return;
         const c = (await r.json()).current || {};
         if (!Number.isFinite(c.weather_code)) return;
         W.code = c.weather_code; W.temp = Number.isFinite(c.temperature_2m) ? c.temperature_2m : null; W.at = Date.now();
         W.cloud = Math.max(0, Math.min(1, (c.cloud_cover || 0) / 100));
+        // 바람(km/h, 불어오는 방위각). 세기와 방향은 campus-wind.js가 KRPG.wind로 넘긴다
+        W.windKmh = Number.isFinite(c.wind_speed_10m) ? c.wind_speed_10m : null; W.windDir = Number.isFinite(c.wind_direction_10m) ? c.wind_direction_10m : null;
         W.kind = SNOW.includes(W.code) ? "snow" : RAIN.includes(W.code) ? "rain" : [45, 48].includes(W.code) ? "fog" : W.cloud > .65 ? "cloudy" : W.cloud > .25 ? "partly" : "clear";
         W.light = 1 - W.cloud * .45 - (W.kind === "rain" || W.kind === "snow" ? .15 : 0);
         K.emit("weather", W);
@@ -43,7 +45,7 @@
         tag.title = L("지금 이 도시의 실제 날씨(Open-Meteo)", "Real weather in this city right now (Open-Meteo)");
         p.appendChild(tag);
       }
-      tag.textContent = L("지금 바깥: ", "Outside now: ") + W.label();
+      tag.textContent = L("지금 바깥: ", "Outside now: ") + W.label() + (W.windKmh >= 9 ? L(`, 바람 ${Math.round(W.windKmh / 3.6)}m/s`, `, wind ${Math.round(W.windKmh / 3.6)} m/s`) : "");
     }
     refresh(); setInterval(refresh, 20 * 60 * 1000);
 
@@ -100,12 +102,15 @@
         for (let i = 1; i < arr.length; i += 3) { arr[i] -= v; if (arr[i] < 0) arr[i] += 22; }
         if (snow) {
           // 눈송이는 내려오며 옆으로 조금씩 흔들린다
-          wob += dt; for (let i = 0; i < arr.length; i += 3) arr[i] += Math.sin(wob * 1.3 + i) * dt * .25;
+          wob += dt; const ws = K.wind?.strength ?? .1, ddx = (K.wind?.dx ?? .87) * ws * 3 * dt, ddz = (K.wind?.dz ?? .49) * ws * 3 * dt;
+          // 바람 쪽으로 흘러가고, 상자(34m) 밖으로 나가면 반대편에서 다시 들어온다
+          for (let i = 0; i < arr.length; i += 3) { arr[i] += Math.sin(wob * 1.3 + i) * dt * .25 + ddx; arr[i + 2] += ddz; if (arr[i] > 17) arr[i] -= 34; else if (arr[i] < -17) arr[i] += 34; if (arr[i + 2] > 17) arr[i + 2] -= 34; else if (arr[i + 2] < -17) arr[i + 2] += 34; }
           drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = .13; mat.color.set(0xffffff);
           geo.setDrawRange(0, W.code === 71 || W.code === 77 || W.code === 85 ? count >> 1 : count); // 약한 눈은 성기게
           geo.attributes.position.needsUpdate = true;
         } else {
-          const ws = Math.min(1, (K.wind?.strength ?? .1) / .32), sx = .22 * ws, sz = .1 * ws;
+          // 빗줄기 위 끝은 바람이 불어오는 쪽으로 기운다(KRPG.wind.dx, dz는 불어 가는 쪽)
+          const ws = Math.min(1.4, (K.wind?.strength ?? .1) / .32), sx = -.24 * ws * (K.wind?.dx ?? .87), sz = -.24 * ws * (K.wind?.dz ?? .49);
           for (let i = 0, j = 0; i < arr.length; i += 3, j += 6) {
             sArr[j] = arr[i]; sArr[j + 1] = arr[i + 1]; sArr[j + 2] = arr[i + 2];
             sArr[j + 3] = arr[i] + sx; sArr[j + 4] = arr[i + 1] + .55; sArr[j + 5] = arr[i + 2] + sz;

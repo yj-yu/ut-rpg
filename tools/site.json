@@ -1,0 +1,50 @@
+{
+ "_note": "임시: 공용 뼈대(경북대 대구캠퍼스) 지도 설정. 실제 캠퍼스로 맞출 때 name, origin, bbox, campus_way 를 바꾸고 fetch_osm.py, build_campus.py 를 다시 돌린다.",
+ "school": "국립한국교통대학교",
+ "school_en": "Korea National University of Transportation",
+ "name": "경북대학교 대구캠퍼스",
+ "name_en": "Kyungpook National University, Daegu campus",
+ "origin": [
+  128.6104,
+  35.8905
+ ],
+ "bbox": [
+  128.5999,
+  35.8815,
+  128.6208,
+  35.8994
+ ],
+ "tiles": [
+  3,
+  3
+ ],
+ "campus_relation": null,
+ "campus_way": 224705986,
+ "kinds": [
+  [
+   "dorm",
+   "생활관|기숙사|학사|BTL|dormitory"
+  ],
+  [
+   "food",
+   "식당|카페|cafeteria|restaurant|cafe|복지관"
+  ],
+  [
+   "library",
+   "도서관|library"
+  ],
+  [
+   "club",
+   "학생회관|체육관|강당|문화관|스포츠|gym"
+  ],
+  [
+   "admin",
+   "본부|본관|행정|admin"
+  ],
+  [
+   "lab",
+   "연구|실험|센터|온실|institute|lab"
+  ]
+ ],
+ "overrides": {}
+}

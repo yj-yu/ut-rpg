@@ -54,11 +54,15 @@
     K.lamps = { count: spots.length, pools, halos };
   });
   let t = 0;
-  K.onFrame((dt, end) => {
-    if (!headMat || !end || (t += dt) < .5) return; t = 0;
-    const h = K.clock ? K.clock.hour : 12, want = h >= 19 || h < 6 ? 1.6 : h >= 18 ? .6 : 0;
-    if (want !== glow) { glow = want; headMat.emissiveIntensity = want;
-      if (pools) { pools.visible = halos.visible = want > 0; poolMat.opacity = .5 * want / 1.6; haloMat.opacity = .8 * want / 1.6; } }
+  // 0.5초(실제 시간)마다 한 번만 고친다. 느린 기기에서도 밤이 되면 바로 켜지게 게임 dt가 아닌 실제 시간으로 잰다
+  K.onFrame((dt, end, wallDt) => {
+    if (!headMat || !end || (t += Number.isFinite(wallDt) ? wallDt : dt) < .5) return; t = 0;
+    // 비구름으로 어두운 날(햇빛 배율 0.6 아래)은 늦은 오후와 이른 아침에도 미리 켠다
+    const h = K.clock ? K.clock.hour : 12, dark = (K.weather?.light ?? 1) < .6, want = h >= 19 || h < 6 ? 1.6 : h >= 18 || (dark && (h >= 16.5 || h < 7.5)) ? .6 : 0;
+    if (want !== glow) { glow = want; headMat.emissiveIntensity = want; }
+    // 젖은 땅은 불빛을 더 밝게 되비추고, 비, 눈, 안개 속에서는 등 둘레 빛무리가 넓게 번진다
+    if (pools) { const W = K.weather || {}, wet = W.wet || 0, haze = W.kind === "rain" || W.kind === "snow" || W.kind === "fog" ? 1 : 0;
+      poolMat.opacity = .5 * want / 1.6 * (1 + .7 * wet); haloMat.opacity = .8 * want / 1.6 * (1 - .2 * haze); haloMat.size = 2.6 * (1 + .6 * haze); }
     if (pools) { const ins = !!K.inside; pools.visible = halos.visible = glow > 0 && !ins; }
   });
 })();

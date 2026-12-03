@@ -2,7 +2,7 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), label()} */
+   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
@@ -82,8 +82,11 @@
         if (far) far.material.color.copy(f0).multiplyScalar(1 - .25 * W.wet);
       }
       W.snow = Math.max(0, Math.min(1, W.snow + (W.kind === "snow" ? dt / 300 : -dt / 900)));
-      if (W.snow > 0 && !snowReady) { snowReady = true; snowify(gm, true); snowify(K.buildingMeshes?.roofs?.material, false); }
-      snowU.value = W.snow * .8;
+      // 서리: 영하 가까운 맑은 새벽이면 풀밭과 지붕이 옅게 하얗다가 해가 오르면(10시쯤) 녹는다. W.frost(0..1), 눈과 같은 셰이더
+      const hr = K.clock?.hour ?? 12, cold = Number.isFinite(W.temp) && W.temp <= 1 && W.kind !== "rain";
+      W.frost = cold ? Math.max(0, Math.min(1, (10 - hr) / 2, (hr - 3) / 1.5)) : 0;
+      if ((W.snow > 0 || W.frost > 0) && !snowReady) { snowReady = true; snowify(gm, true); snowify(K.buildingMeshes?.roofs?.material, false); }
+      snowU.value = Math.max(W.snow * .8, W.frost * .32);
       if (drops.visible) {
         const snow = W.kind === "snow", v = (snow ? 1.5 : 14) * dt;
         drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = snow ? .13 : .05; mat.color.set(snow ? 0xffffff : 0xbad9ff);

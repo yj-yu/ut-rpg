@@ -22,12 +22,12 @@
         " vec3 c = mix(uHorizon, uZenith, pow(y, 0.55));",
         " float s = max(dot(d, normalize(uSunDir)), 0.0);",
         " c += vec3(1.0, 0.78, 0.5) * (pow(s, 12.0) * 0.28 + pow(s, 600.0) * 0.9) * uSun;",
-        // 지평선 아래는 안개 색뿐이라 별과 구름 계산을 건너뛴다. 별은 밤에만
+        // 지평선 아래는 안개 색뿐이라 별과 구름 계산을 건너뛴다. 별과 달은 밤에만, 하늘이 구름으로 덮이면(비, 눈, 흐림) 가려진다
         " if (y > 0.0) {",
-        "  float st = 0.0; if (uNight > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * uNight;",
+        "  float st = 0.0, un = uNight * (1.0 - smoothstep(0.6, 0.85, uCover)); if (un > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un;",
         // 달: 시각 따라 하늘을 가로지르는 둥근 원판과 옅은 달무리. 원판 안에 무늬를 조금 넣는다
         "   float m = dot(d, uMoonDir); float disk = smoothstep(0.99955, 0.99975, m);",
-        "   c += (vec3(0.92, 0.94, 1.0) * disk * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18) * uNight; st *= 1.0 - disk; }",
+        "   c += (vec3(0.92, 0.94, 1.0) * disk * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18) * un; st *= 1.0 - disk; }",
         // 구름: 하늘을 위쪽 평면에 펼쳐 놓고 잡음을 깐다. 지평선 가까이는 안개에 묻히게 흐린다
         "  vec2 uv = d.xz / (y + 0.12) * 1.6 + vec2(uTime * 0.012, uTime * 0.004);",
         "  float th = 0.66 - uCover * 0.36; float cl = smoothstep(th, th + 0.2, fbm(uv)) * smoothstep(0.0, 0.25, y);",

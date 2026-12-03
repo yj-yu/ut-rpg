@@ -60,6 +60,16 @@
   K.on("quest", () => tune([[659, 0, .15], [988, 140, .35]]));
   K.on("targetHealth", () => blip(120, .14, "square", .12, 60));
   K.on("vehicleExplosion", () => blip(80, .9, "sawtooth", .3, 30));
+  // 천둥(campus-thunder.js): 번개가 친 뒤 거리만큼 늦게, 낮게 우르릉 울리다 잦아든다
+  let thunderBuf = null;
+  K.on("thunder", e => {
+    if (!ctx || !on) return;
+    if (!thunderBuf) { const n = Math.floor(ctx.sampleRate * 3.5); thunderBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = thunderBuf.getChannelData(0); let v = 0; for (let i = 0; i < n; i++) { v = v * .985 + (Math.random() * 2 - 1) * .15; d[i] = v; } }
+    const t = ctx.currentTime + (e?.delay || 1.5), src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), pw = (e?.power || .8) * (K.inside ? .5 : 1);
+    src.buffer = thunderBuf; src.playbackRate.value = .7 + Math.random() * .3; f.type = "lowpass"; f.frequency.value = 220;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55 * pw, t + .12); g.gain.setTargetAtTime(.25 * pw, t + .4, .4); g.gain.setTargetAtTime(0, t + 1.4, .7);
+    src.connect(f).connect(g).connect(master); src.start(t); src.stop(t + 4);
+  });
   K.onBuilt(() => {
     const b = K.addButton("audio", on ? "🔊" : "🔇", L("소리", "Sound"), () => {
       K.audio.toggle(); const ic = on ? "🔊" : "🔇"; b.textContent = ic;

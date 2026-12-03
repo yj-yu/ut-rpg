@@ -662,6 +662,69 @@
       }
     }
 
+    /* ---------- 15. 건물 둘레 포장(물받이 띠), 모서리 빗물 홈통, 길가 소화전 ---------- */
+    {
+      const AW_ = 1.1, AY = FY + .006, APC = new T.Color("#d3d0c8");
+      let aprons = 0, pipes = 0;
+      const nearB = (K.buildings || []).filter(B => near(B.c[0], B.c[1], LOW || MOB ? 360 : R)).sort((a, b) => Math.hypot(a.c[0] - SX, a.c[1] - SZ) - Math.hypot(b.c[0] - SX, b.c[1] - SZ)).slice(0, LOW ? 50 : 260);
+      for (const B of nearB) {
+        const p = B.p, n = p.length; if (!p || n < 3) continue;
+        // 바깥 법선 방향: 가장 긴 변의 가운데에서 확인
+        let li = 0, ll = 0; for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > ll) { ll = l; li = i; } }
+        if (ll < 3) continue;
+        let sg = 1; { const a = p[li], c = p[(li + 1) % n], nx = (c[1] - a[1]) / ll, nz = -(c[0] - a[0]) / ll; if (pip((a[0] + c[0]) / 2 + nx * .3, (a[1] + c[1]) / 2 + nz * .3, p)) sg = -1; }
+        const en = []; for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; en.push([sg * (c[1] - a[1]) / l, -sg * (c[0] - a[0]) / l]); }
+        const vn = p.map((q, i) => { const e0 = en[(i + n - 1) % n], e1 = en[i]; let x = e0[0] + e1[0], z = e0[1] + e1[1]; const l = Math.hypot(x, z) || 1; x /= l; z /= l; const m = 1 / Math.max(.5, x * e1[0] + z * e1[1]); return [x * m, z * m]; });
+        for (let i = 0; i < n; i++) {
+          const a = p[i], c = p[(i + 1) % n], na = vn[i], nc = vn[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < .5) continue;
+          const k = Math.max(1, Math.ceil(L / 4));
+          for (let s = 0; s < k; s++) {
+            const t0 = s / k, t1 = (s + 1) / k;
+            const P = (t, o) => { const x = a[0] + (c[0] - a[0]) * t + (na[0] + (nc[0] - na[0]) * t) * o, z = a[1] + (c[1] - a[1]) * t + (na[1] + (nc[1] - na[1]) * t) * o; return [x, gY(x, z) + AY, z]; };
+            const mo = P((t0 + t1) / 2, AW_ * .7);
+            if (bAt(mo[0], mo[2]) || onOther(mo[0], mo[2], null, 0)) continue;
+            side.quad(P(t0, -.06), P(t1, -.06), P(t1, AW_), P(t0, AW_), null, APC);
+          }
+        }
+        aprons++;
+        // 빗물 홈통: 볼록한 모서리 하나 건너 하나, 3층 이상
+        const h = B.top - gY(B.c[0], B.c[1]); if (h < 7 || pipes > (LOW ? 60 : 400)) continue;
+        for (let i = 0; i < n; i += 2) {
+          const e0 = en[(i + n - 1) % n], e1 = en[i]; if (e0[0] * e1[0] + e0[1] * e1[1] > .7) continue; // 거의 곧은 꼭짓점 건너뜀
+          const q = p[i], x = q[0] + vn[i][0] * .14, z = q[1] + vn[i][1] * .14; if (bAt(x, z)) continue;
+          const y = gY(x, z), hh = B.top - y;
+          put(cyl(.065, .065, 1, 6), "#9a9fa3", [x, y, z, 0], [0, hh / 2, 0], null, [1, hh, 1]);
+          put(box(.2, .12, .2), "#8a8f93", [x, y, z, 0], [0, hh - .1, 0]);
+          put(box(.16, .1, .32), "#8a8f93", [x, y, z, Math.atan2(vn[i][0], vn[i][1])], [0, .08, .12]);
+          pipes++;
+        }
+      }
+      // 소화전: 차도 가장자리 인도 위, 100m 남짓마다
+      let hyd = 0; const hmax = LOW ? 10 : 50, hyds = [];
+      for (const r of D.r || []) {
+        const rw = roadWidth(r.t); if (!rw || r.tu || !r.p || !DRIVE.test(r.t)) continue;
+        let acc = 37;
+        for (let i = 0; i < r.p.length - 1 && hyd < hmax; i++) {
+          const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue;
+          const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+          for (let s = 0; s < L; s += 4) {
+            acc += 4; if (acc < 105) continue;
+            const x0 = a[0] + ux * s, z0 = a[1] + uz * s; if (!near(x0, z0, LOW || MOB ? 360 : 650)) continue;
+            const sd = (hyd % 2) ? 1 : -1, x = x0 - uz * sd * (rw / 2 + .55), z = z0 + ux * sd * (rw / 2 + .55);
+            if (!free(x, z, .8) || onOther(x, z, null, 0) || hyds.some(h => Math.hypot(h[0] - x, h[1] - z) < 60)) continue;
+            const W = [x, gY(x, z) + YS, z, Math.atan2(-uz * sd, ux * sd)];
+            put(cyl(.13, .15, .62, 10), "#c62a2a", W, [0, .31, 0]);
+            put(cyl(.17, .17, .08, 10), "#c62a2a", W, [0, .62, 0]);
+            put(cyl(.1, .14, .14, 10), "#e0b83a", W, [0, .72, 0]);
+            for (const sx of [-1, 1]) put(cyl(.06, .06, .14, 8), "#c62a2a", W, [sx * .17, .42, 0], [0, 0, PI / 2]);
+            put(cyl(.075, .075, .1, 8), "#e0b83a", W, [0, .42, .17], [PI / 2, 0, 0]);
+            hyds.push([x, z]); hyd++; acc = 0;
+          }
+        }
+      }
+      stats.aprons = aprons; stats.downpipes = pipes; stats.hydrants = hyd;
+    }
+
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;
     if (labels.length) {

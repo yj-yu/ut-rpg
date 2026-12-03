@@ -94,8 +94,7 @@
 
   K.onBuilt(function () {
     // HUD: 역할 줄, 역할 바꾸기 단추
-    const col = document.createElement("div"); col.id = "qcol"; $("quest").before(col); col.appendChild($("quest"));
-    const q = document.createElement("div"); q.id = "rolequest"; q.hidden = true; col.appendChild(q);
+    const q = document.createElement("div"); q.id = "rolequest"; q.hidden = true; $("quest").after(q);
     const b = document.createElement("button"); b.id = "b-role"; b.textContent = "⇄"; b.setAttribute("aria-label", L("역할 바꾸기", "Switch role")); $("menu").prepend(b);
     b.onclick = () => ready.then(pick);
     ready.then(() => {

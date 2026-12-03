@@ -1,12 +1,12 @@
 # 그래픽 작업 안내 (Astra 등 외부 도구로 작업할 때)
 
-> 지금 지도는 임시(경북대 대구캠퍼스)다. 아래 원점 좌표는 실제 캠퍼스 지도를 맞추면 바뀐다.
+> 지도는 국립한국교통대학교 충주캠퍼스(OSM 관계 17851466). 원점은 캠퍼스 가운데.
 
 게임 로직과 그래픽이 부딪히지 않게, 그래픽은 아래 고리(window.KRPG)로 붙이면 된다. 새 파일(예: `gfx-buildings.js`)을 만들고 `index.html`의 `main.js` 앞에 `<script>` 한 줄을 더한다.
 
 ## 좌표
-- 미터 단위, 원점은 `tools/site.json`의 origin(128.6104E, 35.8905N). **x = 동쪽, z = 남쪽, y = 위**.
-- 땅 높이: `KRPG.hAt(x, z)` (해발에서 `KRPG.BASE`를 뺀 값). 위경도 → 게임 좌표: `x = (lon - 128.6104) * 111320 * cos(35.8905°)`, `z = -(lat - 35.8905) * 110574`.
+- 미터 단위, 원점은 `tools/site.json`의 origin(127.8720E, 36.9707N). **x = 동쪽, z = 남쪽, y = 위**.
+- 땅 높이: `KRPG.hAt(x, z)` (해발에서 `KRPG.BASE`를 뺀 값). 위경도 → 게임 좌표: `x = (lon - 127.8720) * 111320 * cos(36.9707°)`, `z = -(lat - 36.9707) * 110574`.
 - 건물: `KRPG.buildings[]` = `{ i, b, p, c, y0, top, box }`
   - `b` = campus.json 원본(`n` 이름, `en`, `d` 건물 번호 E3/N1, `fl` 층, `h` 높이, `k` 종류 lecture/lab/dorm/food/library/club/admin/other, `in` 캠퍼스 안?)
   - `p` 바닥 다각형(반시계, [x,z]), `c` 중심, `y0` 벽 아래 높이, `top` 지붕 높이

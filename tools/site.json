@@ -1,25 +1,24 @@
 {
- "_note": "임시: 공용 뼈대(경북대 대구캠퍼스) 지도 설정. 실제 캠퍼스로 맞출 때 name, origin, bbox, campus_way 를 바꾸고 fetch_osm.py, build_campus.py 를 다시 돌린다.",
  "school": "국립한국교통대학교",
  "school_en": "Korea National University of Transportation",
- "name": "경북대학교 대구캠퍼스",
- "name_en": "Kyungpook National University, Daegu campus",
+ "name": "국립한국교통대학교 충주캠퍼스",
+ "name_en": "Korea National University of Transportation, Chungju campus",
  "origin": [
-  128.6104,
-  35.8905
+  127.872,
+  36.9707
  ],
  "bbox": [
-  128.5999,
-  35.8815,
-  128.6208,
-  35.8994
+  127.861,
+  36.9615,
+  127.883,
+  36.98
  ],
  "tiles": [
   3,
   3
  ],
- "campus_relation": null,
- "campus_way": 224705986,
+ "campus_relation": 17851466,
+ "campus_way": null,
  "kinds": [
   [
    "dorm",
@@ -27,7 +26,7 @@
   ],
   [
    "food",
-   "식당|카페|cafeteria|restaurant|cafe|복지관"
+   "식당|카페|복지관|cafeteria|restaurant|cafe"
   ],
   [
    "library",
@@ -35,7 +34,7 @@
   ],
   [
    "club",
-   "학생회관|체육관|강당|문화관|스포츠|gym"
+   "학생회관|체육관|강당|문화관|동아리|노천극장|gym"
   ],
   [
    "admin",
@@ -43,8 +42,86 @@
   ],
   [
    "lab",
-   "연구|실험|센터|온실|institute|lab"
+   "연구|실험|센터|창업|온실|institute|lab"
   ]
  ],
- "overrides": {}
+ "overrides": {
+  "국원노천극장": {
+   "fl": 1,
+   "h": 3.5,
+   "en": "Gukwon Open-Air Theater"
+  },
+  "기프트샵": {
+   "en": "Gift Shop"
+  },
+  "대학본부": {
+   "en": "University Headquarters"
+  },
+  "학생회관": {
+   "en": "Student Center"
+  },
+  "복지관": {
+   "en": "Student Welfare Center"
+  },
+  "시스템관": {
+   "en": "Systems Hall"
+  },
+  "건축관": {
+   "en": "Architecture Hall"
+  },
+  "공동실험실": {
+   "en": "Joint Laboratory Building"
+  },
+  "경영항공관": {
+   "en": "Business and Aviation Hall"
+  },
+  "항공기계실습실": {
+   "en": "Aircraft Mechanics Workshop"
+  },
+  "역학시험동": {
+   "en": "Mechanics Testing Building"
+  },
+  "창업생산동": {
+   "en": "Startup Production Building"
+  },
+  "학생군사교육단": {
+   "en": "ROTC Building"
+  },
+  "스마트ICT관": {
+   "en": "Smart ICT Hall"
+  },
+  "건설환경관": {
+   "en": "Civil and Environmental Engineering Hall"
+  },
+  "인문사회관": {
+   "en": "Humanities and Social Sciences Hall"
+  },
+  "화학생명관": {
+   "en": "Chemistry and Life Sciences Hall"
+  },
+  "종합강의관": {
+   "en": "General Lecture Hall"
+  },
+  "중앙정보관": {
+   "en": "Central Information Hall"
+  },
+  "동아리관": {
+   "en": "Club House"
+  },
+  "체육관": {
+   "en": "Gymnasium"
+  },
+  "국제청년협력센터": {
+   "en": "International Youth Cooperation Center"
+  },
+  "대학원": {
+   "en": "Graduate School Building"
+  },
+  "환경관": {
+   "en": "Environment Hall"
+  },
+  "국원문화관": {
+   "en": "Gukwon Culture Hall"
+  }
+ }
 }

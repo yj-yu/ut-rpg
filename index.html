@@ -12,27 +12,58 @@
 <canvas id="view"></canvas>
 <div id="loading"><div class="lt">교통대 RPG</div><div id="loadmsg">지도 펴는 중</div><div class="bar"><i id="loadbar"></i></div></div>
 <div id="hud" hidden>
-  <div id="stat"><div id="lvl"></div><div class="xp"><i id="xpbar"></i></div><div id="title"></div></div>
-  <div id="quest"></div>
+  <div id="overview">
+    <div id="stat"><div id="lvl"></div><div class="xp"><i id="xpbar"></i></div><div id="title"></div>
+      <div class="vitals"><label for="hp">HP</label><progress id="hp" max="100" value="100"></progress><span id="hp-value"></span></div>
+      <div class="vitals" id="condition" hidden><label for="car-hp" id="condition-label"></label><progress id="car-hp" max="100" value="100"></progress><span id="car-hp-value"></span></div>
+    </div>
+    <div id="quest"></div>
+    <div id="shuttle-shift" hidden><button id="b-shuttle-map" type="button"></button><strong></strong><div></div></div>
+    <div id="opponent" hidden><label id="enemy-name" for="enemy-hp"></label><progress id="enemy-hp"></progress></div>
+  </div>
   <canvas id="mini" width="180" height="180"></canvas>
   <div id="hint" hidden></div>
+  <div id="wanted" hidden>
+    <div id="wanted-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div id="wanted-state" role="status"></div>
+  </div>
   <div id="toasts"></div>
   <div id="card" hidden></div>
   <div id="menu"><button id="b-help" aria-label="도움말">?</button><button id="b-lang">EN</button></div>
   <div id="stick" hidden><i></i></div>
   <button id="b-act" hidden>E</button>
+  <button id="b-punch" hidden></button>
+  <div id="fleet-controls" hidden>
+    <span id="fleet-keys" hidden></span>
+    <button type="button" data-fleet="lift" hidden></button>
+    <button type="button" data-fleet="boost" hidden></button>
+    <button type="button" data-fleet="roof" hidden></button>
+  </div>
 </div>
+<div id="overwork" role="alert" hidden><strong id="overwork-title"></strong></div>
 <div id="attr">© OpenStreetMap contributors</div>
 <script src="three.min.js"></script>
 <script src="config.js"></script>
 <script src="school.js"></script>
 <script src="i18n.js"></script>
 <script src="world.js"></script>
+<script src="ut-gta.js"></script>
+<script src="ut-traffic.js"></script>
 <script src="player.js"></script>
+<script src="combat.js"></script>
+<script src="fleet-specs.js"></script>
+<script src="fleet-roadster.js"></script>
+<script src="fleet-details.js"></script>
+<script src="fleet-police-model.js"></script>
+<script src="fleet-models.js"></script>
+<script src="fleet-adapter.js"></script>
+<script src="campus-olev-model.js"></script>
+<script src="vehicles.js"></script>
+<script src="wanted.js"></script>
+<script src="shuttle-job.js"></script>
 <script src="rpg.js"></script>
 <script src="ui.js"></script>
 <script src="roles.js"></script>
-<script src="gta.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

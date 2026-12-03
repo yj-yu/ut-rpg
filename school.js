@@ -1,5 +1,5 @@
 /* school.js: 이 저장소의 학교 설정. 엔진 파일은 지거국, 국립대 *-rpg 저장소가 같고 학교마다 다른 것은 이 파일, content/*.json, tools/site.json, campus.json 뿐이다.
-   지금 campus.json 과 start 는 공용 뼈대(경북대 지도)를 임시로 쓴다. 실제 캠퍼스 지도를 맞출 때 start, yaw, quests 를 함께 바꾼다. */
+   campus.json 은 국립한국교통대학교 충주캠퍼스 OSM 지도(tools/site.json). start 는 정문 안쪽 대학로, 북쪽(캠퍼스 안)을 본다. */
 window.SCHOOL = {
  "id": "ut",
  "short": [
@@ -15,10 +15,10 @@ window.SCHOOL = {
   "Chungju campus"
  ],
  "start": [
-  320,
-  581
+  -31,
+  405
  ],
- "yaw": -2.567,
+ "yaw": 3.1416,
  "titles": [
   [
    1,
@@ -37,8 +37,8 @@ window.SCHOOL = {
   ],
   [
    8,
-   "연못 벤치 단골",
-   "Pond Bench Regular"
+   "요도천 산책러",
+   "Yodocheon Walker"
   ],
   [
    12,
@@ -90,11 +90,11 @@ window.SCHOOL = {
   {
    "id": "food",
    "t": [
-    "식당과 카페 두 곳 찾기",
-    "Find two places to eat"
+    "복지관 식당 찾기",
+    "Find the welfare center cafeteria"
    ],
    "kind": "food",
-   "goal": 2,
+   "goal": 1,
    "xp": 60
   },
   {
@@ -116,9 +116,29 @@ window.SCHOOL = {
    "kind": "dorm",
    "goal": 3,
    "xp": 80
+  },
+  {
+   "id": "air",
+   "t": [
+    "항공 건물 두 곳 둘러보기",
+    "Visit two aviation buildings"
+   ],
+   "rx": "항공",
+   "goal": 2,
+   "xp": 70
+  },
+  {
+   "id": "ict",
+   "t": [
+    "IT관, 스마트ICT관, 중앙정보관 둘러보기",
+    "Tour the IT, Smart ICT and Central Information halls"
+   ],
+   "rx": "IT관|ICT관|정보관",
+   "goal": 3,
+   "xp": 90
   }
  ],
- "testBuilding": "본관"
+ "testBuilding": "대학본부"
 };
 document.documentElement.style.setProperty("--c1", "#003d7c");
 document.documentElement.style.setProperty("--c2", "#ef7d00");

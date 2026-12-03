@@ -1,0 +1,53 @@
+// 휴대폰 화면 배치(campus-mobile.js, .css): 아래 줄이 화면 안에 들어오고, ⋯ 판이 열리고, 가로 화면에서 조작 단추가 판에 가리지 않는지
+// node tests/run.js tests/mobiletest.js /tmp/out
+module.exports = async ({ browser, base, out }) => {
+  const rect = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return st.display === "none" || st.visibility === "hidden" || !r.width ? null : { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, sel);
+  const hit = (a, b) => a && b && a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1;
+  async function boot(vp, mobile) {
+    const page = await browser.newPage(mobile ? { viewport: vp, isMobile: true, hasTouch: true } : { viewport: vp });
+    const errs = []; page.on("pageerror", e => errs.push(e.message));
+    await page.goto(base + "index.html?server=off", { waitUntil: "commit" });
+    await page.waitForFunction(() => window.__g && window.__g.player && window.__g.role && document.getElementById("hx-bar"), null, { timeout: 90000 });
+    await page.evaluate(() => { const K = window.__g; K.role.setRole("fresh"); K.closeCard(); });
+    for (let i = 0; i < 4; i++) { await page.waitForTimeout(700); await page.evaluate(() => window.__g.closeCard()); }
+    await page.waitForTimeout(800);
+    return { page, errs };
+  }
+  for (const [name, vp] of [["portrait", { width: 390, height: 844 }], ["small", { width: 360, height: 640 }], ["land", { width: 844, height: 390 }]]) {
+    const { page, errs } = await boot(vp, true);
+    const cls = await page.evaluate(() => document.body.className);
+    if (!/mb-touch/.test(cls)) throw Error(name + ": no mb-touch class: " + cls);
+    const bar = await page.evaluate(() => [...document.querySelectorAll("#hx-bar>button")].filter(b => getComputedStyle(b).display !== "none").map(b => { const r = b.getBoundingClientRect(); return { id: b.id, x: r.x, r: r.right, b: r.bottom }; }));
+    console.log(name, "bar:", bar.map(b => b.id).join(" "));
+    if (bar.length > 6) throw Error(name + ": bar has " + bar.length + " buttons");
+    for (const b of bar) if (b.x < 0 || b.r > vp.width || b.b > vp.height) throw Error(name + ": bar button off screen " + b.id);
+    // 조작 단추가 다른 판과 겹치지 않는지
+    const ctl = { stick: await rect(page, "#stick"), act: await rect(page, "#b-act"), punch: await rect(page, "#b-punch") };
+    for (const s of ["#gk-mini-panel", "#qn-tracker", "#overview", "#hx-bar", "#shuttle-shift"]) {
+      const r = await rect(page, s);
+      for (const [k, c] of Object.entries(ctl)) if (hit(c, r)) throw Error(`${name}: ${k} overlaps ${s} ${JSON.stringify([c, r])}`);
+    }
+    await page.screenshot({ path: `${out}/mobile-${name}.png` });
+    await page.click("#hx-mbmore");
+    await page.waitForTimeout(300);
+    const sheet = await page.evaluate(() => { const s = document.getElementById("mb-sheet"); return s && !s.hidden && [...s.querySelectorAll("button")].map(b => b.id); });
+    console.log(name, "sheet:", sheet && sheet.join(" "));
+    if (!sheet || !sheet.includes("mb-settings") || sheet.length < 4) throw Error(name + ": sheet did not open");
+    const sr = await rect(page, "#mb-sheet");
+    if (sr.y < 0 || sr.r > vp.width || sr.b > vp.height) throw Error(name + ": sheet off screen " + JSON.stringify(sr));
+    await page.screenshot({ path: `${out}/mobile-${name}-sheet.png` });
+    // 판 안 단추를 누르면 판이 닫힌다
+    await page.click("#mb-sheet .mb-grid button");
+    await page.waitForTimeout(300);
+    if (await page.evaluate(() => !document.getElementById("mb-sheet").hidden)) throw Error(name + ": sheet stayed open");
+    if (errs.length) throw Error(name + " errors: " + errs.join(" | "));
+    await page.close();
+  }
+  // 데스크톱은 그대로
+  const { page, errs } = await boot({ width: 1280, height: 800 }, false);
+  const d = await page.evaluate(() => ({ cls: document.body.className, more: !!document.getElementById("hx-mbmore"), n: document.querySelectorAll("#hx-bar>button").length }));
+  console.log("desktop", JSON.stringify(d));
+  if (/mb-touch/.test(d.cls) || d.more || d.n < 6) throw Error("desktop layout changed");
+  if (errs.length) throw Error("desktop errors: " + errs.join(" | "));
+  await page.close();
+};

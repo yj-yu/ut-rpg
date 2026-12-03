@@ -9,9 +9,12 @@
   // Keep full-detail models usable when an offline session lacks the optional LOD asset.
   const source = document.currentScript?.src || document.baseURI;
   let baked;
-  fetch(new URL("content/vehicles/distance.json", source))
+  // 먼 차 실루엣(130KB gzip)은 첫 화면에 필요 없다: 세계가 서고 잠시 쉰 뒤에 받는다(그 전엔 가까운 모델 그대로).
+  const loadBaked = () => fetch(new URL("content/vehicles/distance.json", source))
     .then(response => response.ok ? response.json() : null)
     .then(data => { baked = data; }).catch(() => {});
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1));
+  if (K.onBuilt) K.onBuilt(() => setTimeout(() => idle(loadBaked, { timeout: 4000 }), 1500)); else loadBaked();
 
   function bytes(encoded) {
     return Uint8Array.from(atob(encoded), char => char.charCodeAt(0));

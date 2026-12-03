@@ -1,0 +1,41 @@
+{
+ "name": "교통대 RPG",
+ "short_name": "교통대 RPG",
+ "description": "국립한국교통대학교 충주캠퍼스를 걸어 다니는 3D 캠퍼스 RPG (비공식 팬 프로젝트)",
+ "lang": "ko",
+ "start_url": "./",
+ "scope": "./",
+ "id": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "any",
+ "background_color": "#0b3d91",
+ "theme_color": "#0b3d91",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "categories": [
+  "games",
+  "education"
+ ]
+}

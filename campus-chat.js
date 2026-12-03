@@ -97,7 +97,7 @@
     send({ t: "say", text: t.slice(0, 200) }); input.value = "";
   }
   function autoJoin() {
-    if (!auto() || navigator.webdriver || !K.net || K.net.online || query.get("autojoin") || !endpoint()) return;
+    if (!auto() || (K.play && K.play.asking) || navigator.webdriver || !K.net || K.net.online || query.get("autojoin") || !endpoint()) return;
     const st = K.net.status(); if (st.state === "connecting" || st.state === "online") return;
     K.net.join({ room: "plaza", name: myName(), endpoint: endpoint().href });
   }

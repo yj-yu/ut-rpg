@@ -122,7 +122,7 @@
     const css = document.createElement("style");
     css.textContent = "#fish-ui{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:9;min-width:260px;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:14px;background:rgba(18,26,38,.92);color:#eef3f8;font:600 14px/1.3 system-ui,sans-serif;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.3);pointer-events:auto}#fish-ui[hidden],#fish-ui .fx-bar[hidden]{display:none}#fish-ui .fx-bar{position:relative;height:16px;margin:8px 0;border-radius:8px;background:#3a4656;overflow:hidden}#fish-ui .fx-zone{position:absolute;top:0;bottom:0;background:#3ec46d}#fish-ui .fx-m{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2px;background:#fff;border-radius:3px}#fish-ui .fx-go{margin-top:6px;padding:8px 18px;border:0;border-radius:999px;background:#ffd447;color:#1a1a1a;font-weight:700;font-size:15px}.gc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin:8px 0;max-height:46vh;overflow:auto}.gc{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:9px;border:2px solid;background:rgba(127,127,127,.12)}.gc span{font-size:24px;line-height:1}.gc small{font-size:11px;text-align:center;line-height:1.25}.gc.no{opacity:.5;border-style:dashed}";
     document.head.append(css);
-    if (!hasWater()) return;
+    if (!hasWater() || K.boat) return; // 해양대처럼 학교 전용 바다 낚시(K.boat 모듈)가 있으면 그쪽을 쓴다
     if (K.addButton) K.addButton("fishing", "🎣", L("낚시", "Fishing"), () => (S ? press() : open()));
     (K.helpLines = K.helpLines || []).push(L("🎣 연못이나 바닷가에 바짝 서서 낚시. 찌가 들어가면 E, 표시가 초록 칸에 오면 다시 E.", "🎣 Fish at a pond or the seaside. Press E when the float dips, then again when the marker hits the green."));
   }, 0));

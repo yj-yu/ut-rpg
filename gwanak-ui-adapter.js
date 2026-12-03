@@ -85,8 +85,9 @@ K.onBuilt(()=>{
    body.append(button(L("로어 수첩 열기 (L)","Open lore journal (L)"),()=>{closeMenu();dispatchEvent(new KeyboardEvent("keydown",{code:"KeyL",key:"l",bubbles:true}));}));
    const p=document.createElement("p");p.className="gm-note";p.textContent=L("발견한 건물 "+count+"곳. 새로운 장소를 방문하면 경험치를 얻습니다.","Buildings discovered: "+count+". Visit new places to earn XP.");body.append(p);
   }else if(currentTab==="online"){
-   section(L("친구와 같은 캠퍼스에서","Meet friends on campus"),L("같은 방 코드로 입장하면 서로의 캐릭터를 볼 수 있습니다.","Join with the same room code to see each other's characters."));
-   body.append(button(L("멀티플레이 로비 열기","Open multiplayer lobby"),()=>{closeMenu();$("b-multi")?.click();},true));
+   section(L("친구와 같은 캠퍼스에서","Meet friends on campus"),L("광장 방에 들어가면 이 캠퍼스에 온 사람들을 바로 만나요. 친구끼리만 놀려면 새 방을 만들어 초대 링크를 보내세요.","Join the plaza to meet everyone on this campus right away. For just your friends, make a new room and send the invite link."));
+   if(!K.net?.online&&K.play)body.append(button(L("👥 광장에 들어가기","👥 Join the plaza"),()=>{closeMenu();K.play.joinPlaza();},true));
+   body.append(button(L("멀티플레이 창 열기","Open multiplayer"),()=>{closeMenu();$("b-multi")?.click();},!(!K.net?.online&&K.play)));
    const status=document.createElement("p");status.className="gm-note";status.textContent=K.net?.online?L("온라인 연결됨","Connected"):L("현재 오프라인 플레이 중","Currently playing offline");body.append(status);
   }else{
    section(L("게임 설정","Game settings"),L("게임 시계는 현실 시계와 독립적으로 흐릅니다.","The game clock runs independently of real-world time."));

@@ -7,7 +7,7 @@ window.KRPG.onBuilt(K => {
   const strings = {
     "mp-title": ["멀티플레이", "Multiplayer"], "mp-room-label": ["방 코드", "Room code"],
     "mp-name-label": ["이름", "Player name"], "mp-server-label": ["서버 주소", "Server address"],
-    "mp-join": ["입장", "Join"], "mp-leave": ["나가기", "Leave"], "mp-share": ["초대 링크 복사", "Copy invite"],
+    "mp-join": ["이 코드로 입장", "Join this room"], "mp-leave": ["나가기", "Leave"], "mp-share": ["초대 링크 복사", "Copy invite"],
     "mp-server-help": ["게임 서버에서 열었다면 비워 두세요. 공개 사이트에서는 운영 중인 서버의 wss 주소를 입력하세요.",
       "Leave blank when playing on the game server. On a static site, enter your hosted server’s wss address."]
   };
@@ -22,9 +22,26 @@ window.KRPG.onBuilt(K => {
   server.value = query.get("server") || window.UNIV_SERVER || "";
   const needsServer = location.hostname.endsWith(".github.io") && !server.value;
   if (needsServer) $("mp-network").open = true;
+  // 단추 하나로 들어가기: 광장, 친구끼리 새 방. 방 코드와 서버 주소는 "방 코드로 들어가기" 안에 접어 둔다.
+  const quick = document.createElement("div"); quick.className = "mp-quick";
+  const qb = (icon, title, note, fn) => { const b = document.createElement("button"); b.type = "button"; const t = document.createElement("b"); t.textContent = icon + " " + title; const n = document.createElement("small"); n.textContent = note; b.append(t, n); b.onclick = fn; quick.append(b); return b; };
+  const goPlaza = qb("👥", L("광장에 들어가기", "Join the plaza"), L("이 캠퍼스에 온 사람들이 다 모이는 방", "The room everyone on this campus shares"), () => { room.value = "plaza"; form.requestSubmit(); });
+  const goNew = qb("🔒", L("친구끼리 방 만들기", "Make a room for friends"), L("새 방에 들어가 초대 링크를 복사해요", "Opens a new room and copies an invite link"), () => { room.value = K.play ? K.play.newRoom() : "f-" + Math.random().toString(36).slice(2, 7); wantShare = true; form.requestSubmit(); });
+  const byCode = document.createElement("details"); byCode.className = "mp-code";
+  const sum = document.createElement("summary"); sum.textContent = L("방 코드로 들어가기", "Join with a room code"); byCode.append(sum);
+  const roomLabelEl = room.closest("label"), nameLabelEl = name.closest("label");
+  form.insertBefore(quick, roomLabelEl); form.insertBefore(byCode, roomLabelEl); byCode.append(roomLabelEl, $("mp-network"), $("mp-join"));
+  form.insertBefore(nameLabelEl, quick);
+  let wantShare = false;
+  K.on("netStatus", s => { if (wantShare && s.state === "online") { wantShare = false; setTimeout(() => $("mp-share").click(), 200); } if (s.state === "error") wantShare = false; });
+  if (query.get("room") && query.get("room") !== "plaza") byCode.open = true;
   function refresh(status) {
     const online = status.state === "online", busy = online || ["connecting","retrying"].includes(status.state);
-    button.textContent = online ? L("접속 ", "Online ") + status.count : L("멀티", "Online");
+    const rl = K.play ? K.play.roomLabel(status.room) : status.room;
+    button.textContent = online ? "👥 " + L(`${rl} ${status.count}명`, `${rl} ${status.count}`) : L("👥 멀티", "👥 Online");
+    quick.hidden = busy; byCode.hidden = busy;
+    const hx = $("hx-online"); // 아래 행동 막대의 🌐 단추에도 지금 방과 사람 수
+    if (hx && hx.children.length >= 2) { hx.children[0].textContent = online ? "🟢" : busy ? "⏳" : "🌐"; hx.children[1].textContent = online ? L(`${rl} ${status.count}명`, `${rl} ${status.count}`) : L("함께", "Online"); hx.classList.toggle("on", online); }
     button.ariaLabel = $("mp-title").textContent;
     room.disabled = name.disabled = server.disabled = busy;
     $("mp-join").hidden = busy;
@@ -33,10 +50,10 @@ window.KRPG.onBuilt(K => {
     if (!online) $("mp-invite").hidden = true;
     const errors = {full:L("방이 가득 찼습니다. 다른 방 코드를 입력하세요.","Room is full. Try another room code."),
       invalid:L("방 코드나 서버 주소를 확인하세요.","Check the room code and server address.")};
-    const messages = {offline: L("같은 방 코드로 친구와 만나세요.", "Use the same room code as your friends."),
+    const messages = {offline: L("광장에 들어가면 이 캠퍼스에 온 사람들을 만나요.", "Join the plaza to meet everyone on this campus."),
       connecting: L("방에 접속 중…", "Joining room…"), retrying: L("연결이 끊겨 다시 접속 중…", "Reconnecting…"),
       error: errors[status.reason] || L("방에 접속하지 못했습니다. 방 코드와 서버 주소를 확인하세요.", "Could not join. Check the room code and server address.")};
-    $("mp-status").textContent = online ? L(`${status.room} 방에 ${status.count}명 접속 중`, `${status.count} online in ${status.room}`) : messages[status.state];
+    $("mp-status").textContent = online ? L(`${rl} 방에 ${status.count}명 접속 중`, `${status.count} online in ${rl}`) : messages[status.state];
   }
   button.onclick = () => { K.closeCard?.(); refresh(K.net.status()); dialog.showModal(); };
   $("mp-close").onclick = () => dialog.close();

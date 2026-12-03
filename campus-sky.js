@@ -1,6 +1,6 @@
 /* campus-sky.js: 한 가지 색이던 하늘을 위로 갈수록 짙어지는 하늘 돔으로. 지평선은 안개 색(campus-clock.js가 시간 따라 바꾼다, 톤매핑 없이 예전 배경처럼)과
    같아서 먼 땅과 이어진다. 해 둘레는 따뜻하게 번지고, 밤에는 희미한 별과 달이 보인다. 구름은 천천히 흐르고 실제 날씨가 흐리면 많아진다. 구 하나(그리기 호출 1번), 계산은 셰이더에서.
-   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). API: KRPG.skyDome, KRPG.meteors {n}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름)}, KRPG.moon {phase, illum, dir, alt, light} */
+   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). 실제 날짜의 큰 유성우(쌍둥이자리 등, 극대 앞뒤 이틀)엔 별똥별이 잦고 복사점에서 뻗는다(?shower=gem 시험). API: KRPG.skyDome, KRPG.meteors {n, shower}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름)}, KRPG.moon {phase, illum, dir, alt, light} */
 (function () {
   "use strict";
   const K = window.KRPG;
@@ -74,7 +74,21 @@
     const dome = new T.Mesh(new T.SphereGeometry(1, 32, 16), mat);
     dome.scale.setScalar(Math.min(3000, cam.far * .9)); dome.frustumCulled = false; dome.renderOrder = -10; dome.name = "sky-dome";
     scene.add(dome); K.skyDome = dome;
-    const met = K.meteors = { t: -1, wait: 8, n: 0 };
+    const met = K.meteors = { t: -1, wait: 8, n: 0, shower: "" };
+    // 큰 유성우(실제 날짜, 극대 앞뒤 이틀): [id, 극대 달, 날, 복사점 적경(시), 적위(도), 한국어, 영어, 보는 쪽]
+    const SHOWERS = [["qua", 1, 3, 15.3, 49, "사분의자리", "Quadrantid", ["북동쪽", "northeast"]], ["lyr", 4, 22, 18.1, 34, "거문고자리", "Lyrid", ["동쪽", "east"]],
+      ["eta", 5, 6, 22.5, -1, "물병자리 에타", "Eta Aquariid", ["동쪽", "east"]], ["per", 8, 12, 3.2, 58, "페르세우스자리", "Perseid", ["북동쪽", "northeast"]],
+      ["ori", 10, 21, 6.3, 16, "오리온자리", "Orionid", ["동쪽", "east"]], ["leo", 11, 17, 10.2, 22, "사자자리", "Leonid", ["동쪽", "east"]], ["gem", 12, 14, 7.5, 32, "쌍둥이자리", "Geminid", ["동쪽", "east"]]];
+    const SHOW_ON = new URLSearchParams(location.search).get("shower");
+    function shower() {
+      const now = new Date(); let hit = null;
+      for (const s of SHOWERS) { if (SHOW_ON === s[0]) { hit = s; break; } const pk = new Date(now.getFullYear(), s[1] - 1, s[2]); if (Math.abs(now - pk) < 2.5 * 864e5) hit = s; }
+      met.shower = hit ? hit[0] : ""; return hit ? { id: hit[0], ra: hit[3], dec: hit[4], ko: hit[5], en: hit[6], where: hit[7] } : null;
+    }
+    function radiant(sh) { // 별자리와 같은 식(항성시 KRPG.stars.lst, 캠퍼스 위도)
+      const lst = K.stars?.lst; if (lst == null) return null; const lat = (K.D?.origin?.[1] ?? 36) * Math.PI / 180, H = (lst - sh.ra) * Math.PI / 12, de = sh.dec * Math.PI / 180, cd = Math.cos(de);
+      return new T.Vector3(-cd * Math.sin(H), Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(de)).normalize();
+    }
     // 달의 위상: 실제 날짜로 2000-01-06 18:14 UTC 삭(새달)부터 29.53일 주기. phase 0 새달, .5 보름, illum 밝은 비율
     const moon = K.moon = { phase: .5, illum: 1 };
     const moonPhase = () => { moon.phase = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530589) % 1 + 1) % 1; moon.illum = (1 - Math.cos(2 * Math.PI * moon.phase)) / 2; uni.uPhase.value = moon.phase; };
@@ -127,8 +141,18 @@
       uni.uCloudCol.value.setRGB(1, 1, 1).multiplyScalar(wet ? .62 : .95).lerp(hz, .35).lerp(hz, 1 - day).offsetHSL(0, 0, (1 - day) * .04);
       // 별똥별: 맑은 밤에 20~60초마다 한 번, 0.7초쯤 걸려 긋는다
       if (uni.uNight.value > .5 && uni.uCover.value < .6) {
-        if (met.t < 0 && (met.wait -= dt) <= 0) { const az = Math.random() * 6.28, el = .5 + Math.random() * .5, dz = az + (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .25);
-          uni.uMA.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)); uni.uMB.value.set(Math.cos(dz) * Math.cos(el - .3), Math.sin(el - .3), Math.sin(dz) * Math.cos(el - .3)); met.t = 0; met.wait = 20 + Math.random() * 40; met.n++; }
+        if (met.t < 0 && (met.wait -= dt) <= 0) {
+          const sh = shower(), R = sh && radiant(sh);
+          if (R && R.y > .05 && Math.random() < .75) {
+            // 유성우: 복사점(radiant)에서 바깥으로 뻗는 길. 복사점과 수직인 아무 방향 p로 큰 원을 따라 a1에서 a2까지
+            const p = new T.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5); p.sub(R.clone().multiplyScalar(p.dot(R))).normalize();
+            const a1 = .25 + Math.random() * .45, a2 = a1 + .18 + Math.random() * .2;
+            uni.uMA.value.copy(R).multiplyScalar(Math.cos(a1)).addScaledVector(p, Math.sin(a1)).normalize(); uni.uMB.value.copy(R).multiplyScalar(Math.cos(a2)).addScaledVector(p, Math.sin(a2)).normalize();
+            if (uni.uMB.value.y < .08) { met.wait = .5; return; }
+          } else { const az = Math.random() * 6.28, el = .5 + Math.random() * .5, dz = az + (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .25);
+            uni.uMA.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)); uni.uMB.value.set(Math.cos(dz) * Math.cos(el - .3), Math.sin(el - .3), Math.sin(dz) * Math.cos(el - .3)); }
+          met.t = 0; met.wait = sh ? 4 + Math.random() * 8 : 20 + Math.random() * 40; met.n++;
+          if (sh && met.told !== sh.id + new Date().getDate()) { met.told = sh.id + new Date().getDate(); K.toast?.(I18N.L(`🌠 오늘 밤은 ${sh.ko} 유성우가 한창이에요. ${sh.where[0]} 하늘을 보세요`, `🌠 The ${sh.en} meteor shower is at its peak tonight. Look ${sh.where[1]}`), true); } }
       }
       if (met.t >= 0) { met.t += dt / .7; uni.uMet.value.set(Math.min(1, met.t), met.t < 1 ? Math.sin(Math.min(1, met.t) * Math.PI) : 0); if (met.t >= 1) { met.t = -1; uni.uMet.value.y = 0; } }
       // 무지개: 땅이 아직 젖어 있고(비 그친 뒤) 비는 그쳤으며, 해가 낮게 떠 있을 때(해 높이 42도 아래) 몇 분 동안

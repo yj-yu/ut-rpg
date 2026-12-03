@@ -30,6 +30,7 @@
     { id: "arcade", ev: "arcade", goal: 1, i: "🚌", t: ["셔틀 꼬리잡기 한 판", "Play a round of shuttle snake"] },
     { id: "plog", ev: "plog", goal: 5, i: "♻️", t: ["쓰레기 다섯 개 분리수거", "Sort 5 pieces of litter"] },
     { id: "sugang", ev: "sugang", goal: 1, i: "📝", t: ["수강신청 한 번", "Try course registration"] },
+    { id: "fortune", ev: "fortune", goal: 1, i: "🥠", t: ["운세 속 행운의 건물 가기", "Visit today's lucky building"] },
     { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }
   ];

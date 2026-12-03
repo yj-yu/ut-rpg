@@ -1,7 +1,7 @@
 /* campus-vending.js: 건물 입구 옆 자판기(campus-street.js가 세운 K.streetVend)에서 음료를 뽑는다.
    자판기 앞 2.5m 안에서 E. 코인 1~2개로 음료 여섯 가지(빨리 걷기, 체력, XP). 가끔 한 캔이 더 굴러 나온다.
    하루 여덟 캔까지, 여섯 가지를 다 마셔 보면 업적(campus-achieve.js vend6). 자판기가 하나도 없으면 아무것도 하지 않는다.
-   저장 "<학교id>.vending" {day, n, tried:{id:개수}, total} . API: K.vending {open(), buy(id), near(), DRINKS, state} . 이벤트 K.emit("vend", {id, lucky}). */
+   저장 "<학교id>.vending" {day, n, tried:{id:개수}, total} . API: K.vending {open(), buy(id), near(), DRINKS, state} . 이벤트 K.emit("vend", {id, lucky}), 창을 열 때 K.emit("vendcard", {card, row}). */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".vending", MAX = 8;
@@ -61,6 +61,7 @@
       b.querySelector(".vd-i").textContent = d[1]; b.querySelector("b").textContent = L(d[3], d[4]); b.querySelector("small").textContent = L(d[5], d[6]); b.querySelector("em").textContent = "🪙" + d[2];
       b.disabled = wallet() < d[2] || st.n >= MAX; b.onclick = () => { buy(d[0]); open(); }; grid.append(b);
     });
+    K.emit("vendcard", { card, row: card.querySelector(".row") }); // 다른 모듈이 자판기 창에 줄을 붙인다(campus-plogging.js 분리수거)
     const c = document.createElement("button"); c.type = "button"; c.id = "c-close"; c.textContent = L("닫기", "Close"); c.onclick = () => K.closeCard(); card.querySelector(".row").append(c);
     card.hidden = false;
   }

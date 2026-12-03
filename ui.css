@@ -263,3 +263,14 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #cf-invite button+button{background:#4a5566}
 /* 휴대폰: 술래, 깃발 띠는 왼쪽 위 상태 창 아래 빈 자리에 작게(시계, 미니맵, 채팅 창을 가리지 않게) */
 @media (max-width:700px){#hud #campus-tag,#hud #campus-dash{left:8px;transform:none;font-size:12px;padding:5px 10px;max-width:calc(100vw - 150px)}#hud #campus-tag{top:128px}#hud #campus-dash{top:160px}}
+/* 쪽지 답글 */
+#campus-note .cn-re{margin:4px 0 2px;padding:4px 0 0;border-top:1px dashed rgba(0,0,0,.2);font-size:13px;max-height:110px;overflow:auto}
+#campus-note .cn-re[hidden]{display:none}
+#campus-note .cn-re>div{display:flex;align-items:center;gap:4px;line-height:1.4;word-break:break-word}
+#campus-note .cn-re span{flex:1}
+#campus-note .cn-rerep{border:0;background:none;opacity:.45;cursor:pointer;padding:0 2px;font-size:11px}
+#campus-note .cn-reform{display:flex;gap:6px;margin-top:6px}
+#campus-note .cn-reform[hidden]{display:none}
+#campus-note .cn-reform input{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:#fffbe6;color:#2a2410}
+#campus-note .cn-reform button{border:0;border-radius:8px;padding:6px 10px;background:#2a2410;color:#fff;cursor:pointer}
+#hud #campus-note,#hud #campus-note-write{pointer-events:auto}

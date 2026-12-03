@@ -48,16 +48,38 @@ window.KRPG.onBuilt(K => {
   const bLike = document.createElement("button"); bLike.type = "button";
   const bRep = document.createElement("button"); bRep.type = "button"; bRep.textContent = "🚩"; bRep.title = L("신고", "Report");
   const bDel = document.createElement("button"); bDel.type = "button"; bDel.textContent = L("🗑 떼기", "🗑 Remove");
-  acts.append(bLike, bDel, bRep); card.append(txt, meta, acts);
+  const bRe = document.createElement("button"); bRe.type = "button"; bRe.textContent = L("💬 답글", "💬 Reply");
+  const reList = document.createElement("div"); reList.className = "cn-re";
+  const reForm = document.createElement("form"); reForm.className = "cn-reform"; reForm.hidden = true;
+  const reIn = document.createElement("input"); reIn.maxLength = 40; reIn.placeholder = L("답글 한 줄 (40자)", "One-line reply (40 chars)"); reIn.setAttribute("aria-label", reIn.placeholder);
+  const reGo = document.createElement("button"); reGo.type = "submit"; reGo.textContent = L("달기", "Post");
+  reForm.append(reIn, reGo); reIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") { reForm.hidden = true; reIn.blur(); } });
+  acts.append(bLike, bRe, bDel, bRep); card.append(txt, meta, reList, acts, reForm);
   let near = null;
   const ago = at => { const m = Math.max(1, Math.round((Date.now() - at) / 60000)); return m < 60 ? L(`${m}분 전`, `${m} min ago`) : L(`${Math.round(m / 60)}시간 전`, `${Math.round(m / 60)} h ago`); };
   function showCard(n) {
+    if (near !== n) { reForm.hidden = true; reIn.value = ""; }
     near = n; card.hidden = !n; if (!n) return;
     txt.textContent = "📝 " + n.text;
     meta.textContent = `${String(n.name || L("누군가", "Someone")).slice(0, 12)}, ${ago(n.at)}`;
     bLike.textContent = `${liked.has(n.id) ? "❤️" : "🤍"} ${n.likes || 0}`; bLike.disabled = n.mine || liked.has(n.id);
     bDel.hidden = !n.mine; bRep.hidden = !!n.mine;
+    const re = Array.isArray(n.re) ? n.re : []; reList.replaceChildren(); reList.hidden = !re.length;
+    re.forEach((r, i) => {
+      const row = document.createElement("div"); const b = document.createElement("b"); b.textContent = String(r.name || "").slice(0, 12) + " ";
+      const t = document.createElement("span"); t.textContent = String(r.text || "").slice(0, 40);
+      const x = document.createElement("button"); x.type = "button"; x.className = "cn-rerep"; x.textContent = "🚩"; x.title = L("이 답글 신고", "Report this reply");
+      x.onclick = () => { send({ t: "noteReport", id: n.id, re: i }); x.disabled = true; };
+      row.append(b, t, x); reList.append(row);
+    });
+    bRe.hidden = re.length >= 5; if (re.length >= 5) reForm.hidden = true;
   }
+  bRe.onclick = () => { reForm.hidden = !reForm.hidden; if (!reForm.hidden) setTimeout(() => reIn.focus(), 30); bRe.blur(); };
+  reForm.onsubmit = e => {
+    e.preventDefault(); const text = reIn.value.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40); if (!text || !near) return;
+    if (!K.chat || !K.chat.open) { K.toast(L("서버에 아직 연결되지 않았어요", "Not connected yet")); return; }
+    send({ t: "noteReply", id: near.id, text }); reIn.value = ""; reForm.hidden = true; reIn.blur();
+  };
   bLike.onclick = () => { if (!near) return; send({ t: "noteLike", id: near.id }); liked.add(near.id); saveLiked(); showCard(near); bLike.blur(); };
   bDel.onclick = () => { if (near) send({ t: "noteDel", id: near.id }); bDel.blur(); };
   bRep.onclick = () => { if (near) send({ t: "noteReport", id: near.id }); bRep.blur(); };
@@ -98,6 +120,9 @@ window.KRPG.onBuilt(K => {
     else if (m.t === "noteGone") { notes.delete(m.id); layout(); if (near && near.id === m.id) showCard(null); }
     else if (m.t === "noteLiked") { const n = notes.get(m.id); if (n) { n.likes = m.likes; if (near === n) showCard(n); } }
     else if (m.t === "noteLikedMine") { K.toast(L(`❤️ 내 쪽지 "${String(m.text).slice(0, 16)}"에 마음 ${m.likes}개`, `❤️ Your note "${String(m.text).slice(0, 16)}" got ${m.likes} heart${m.likes > 1 ? "s" : ""}`)); K.audio?.blip(1500, .06, "sine", .04); }
+    else if (m.t === "noteReplied") { const n = notes.get(m.id); if (n) { n.re = Array.isArray(m.re) ? m.re.slice(0, 5) : []; if (near === n) showCard(n); } }
+    else if (m.t === "noteRepliedMine") { K.toast(L(`💬 ${String(m.name || "").slice(0, 12)}님이 내 쪽지 "${String(m.note || "").slice(0, 16)}"에 답글: ${String(m.text || "").slice(0, 40)}`, `💬 ${String(m.name || "").slice(0, 12)} replied to your note "${String(m.note || "").slice(0, 16)}": ${String(m.text || "").slice(0, 40)}`)); K.audio?.blip(1200, .06, "sine", .04); }
+    else if (m.t === "noteFull") K.toast(L("이 쪽지는 답글이 꽉 찼어요 (5개)", "This note already has 5 replies"));
     else if (m.t === "noteLimit") K.toast(L("쪽지는 하루에 3장까지예요. 내일 또 붙여요", "That's 3 notes for today. Come back tomorrow"));
     else if (m.t === "noteReported") K.toast(L("신고했어요. 여러 사람이 신고하면 쪽지가 사라져요", "Reported. Several reports remove a note"));
   });
@@ -129,6 +154,6 @@ window.KRPG.onBuilt(K => {
       g.fillRect(dx * k - 2.5, dz * k - 2.5, 5, 5); g.strokeRect(dx * k - 2.5, dz * k - 2.5, 5, 5);
     }
   });
-  K.notes = { get list() { return [...notes.values()]; }, get near() { return near; }, get drawn() { return pole.count; }, openWrite, write: text => { input.value = text; form.requestSubmit(); }, like: () => bLike.click(), remove: () => bDel.click() };
-  (K.helpLines = K.helpLines || []).push(L("N 또는 🙌 창의 📝: 서 있는 자리에 한 줄 쪽지를 붙인다(하루 3장, 24시간). 쪽지 기둥에 다가가면 읽고 ❤️를 줄 수 있다.", "N or 📝 in the 🙌 panel: stick a one-line note where you stand (3 a day, lasts 24 hours). Walk up to a note post to read it and give it a ❤️."));
+  K.notes = { get list() { return [...notes.values()]; }, get near() { return near; }, get drawn() { return pole.count; }, openWrite, write: text => { input.value = text; form.requestSubmit(); }, like: () => bLike.click(), remove: () => bDel.click(), reply: text => { reIn.value = text; reForm.requestSubmit(); } };
+  (K.helpLines = K.helpLines || []).push(L("N 또는 🙌 창의 📝: 서 있는 자리에 한 줄 쪽지를 붙인다(하루 3장, 24시간). 쪽지 기둥에 다가가면 읽고 ❤️나 💬 답글(40자)을 달 수 있다.", "N or 📝 in the 🙌 panel: stick a one-line note where you stand (3 a day, lasts 24 hours). Walk up to a note post to read it, give it a ❤️ or a 💬 reply (40 chars)."));
 });

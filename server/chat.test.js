@@ -126,3 +126,22 @@ test("캠퍼스 쪽지: 같은 캠퍼스에만, 하루 3장, 마음 한 번, 쓴
   assert.equal(later.find(m => m.t === "notes").list.length, 0);
   const hubber = []; hub.join(m => hubber.push(m), p({ school: "hub" }), 0, "6.6.6.6"); assert.equal(hubber.some(m => m.t === "notes"), false);
 });
+test("쪽지 답글: 40자, 쪽지마다 5개, 8초 간격, 쓴 사람에게 알림, 답글 신고 셋이면 지움", () => {
+  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), a = [], b = [];
+  const ca = hub.join(m => a.push(m), p({ name: "가", school: "pnu", pid: "aaa111" }), 0, "1.1.1.1");
+  const cb = hub.join(m => b.push(m), p({ name: "나", school: "pnu", pid: "bbb222" }), 0, "2.2.2.2");
+  hub.message(ca, { t: "note", x: 1, z: 1, text: "벤치 명당" }, 1000);
+  const id = a.find(m => m.t === "noteNew").note.id;
+  hub.message(cb, { t: "noteReply", id, text: "인정 <3" + "ㅋ".repeat(60) }, 2000);
+  const r1 = a.findLast(m => m.t === "noteReplied"); assert.equal(r1.re.length, 1); assert.equal(r1.re[0].text.length, 40); assert.equal(JSON.stringify(r1).includes("ip"), false);
+  assert.ok(a.some(m => m.t === "noteRepliedMine" && m.name === "나"));
+  hub.message(cb, { t: "noteReply", id, text: "또" }, 4000); assert.ok(b.some(m => m.t === "slow"));
+  for (let i = 0; i < 6; i++) hub.message(i % 2 ? ca : cb, { t: "noteReply", id, text: "답" + i }, 20000 + i * 9000);
+  assert.ok(b.some(m => m.t === "noteFull") || a.some(m => m.t === "noteFull"));
+  assert.equal(a.findLast(m => m.t === "noteReplied").re.length, 5);
+  const late = []; hub.join(m => late.push(m), p({ school: "pnu" }), 200000, "4.4.4.4"); assert.equal(late.find(m => m.t === "notes").list[0].re.length, 5);
+  const rs = [5, 6, 7].map(i => hub.join(() => {}, p({ school: "pnu", pid: "rep00" + i }), 0, "5.5.5." + i));
+  rs.forEach(r => hub.message(r, { t: "noteReport", id, re: 0 }, 300000));
+  assert.equal(a.findLast(m => m.t === "noteReplied").re.length, 4);
+  assert.equal(late.some(m => m.t === "noteGone"), false); // 쪽지는 그대로
+});

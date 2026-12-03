@@ -7,6 +7,7 @@
 // 캠퍼스 쪽지 {t:"note", x, z, text} → 그 캠퍼스 사람들에게 {t:"noteNew", note}. 접속하면 그 캠퍼스 쪽지 {t:"notes", list}.
 //   쪽지는 60자, 24시간 뒤 사라짐, 한 사람(여권 열쇠와 주소 열쇠 각각) 하루 3장, 캠퍼스마다 최근 60장. {t:"noteLike", id}(한 사람 한 번),
 //   {t:"noteDel", id}(쓴 사람만), {t:"noteReport", id}(서로 다른 주소 셋이면 지움) → {t:"noteGone", id}. 말 막힌 사람은 못 붙인다.
+//   답글 {t:"noteReply", id, text}(40자, 쪽지마다 5개, 하루 10개) → {t:"noteReplied", id, re}. {t:"noteReport", id, re:번호}는 답글 하나(셋이면, 쓴 사람은 바로 지움).
 // 지키는 것: 글 200자, 이름 12자, 1.5초에 한 번, 1분에 20번. 제어문자와 꺾쇠는 지운다(표시도 textContent로만).
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, n);
 const ID = /^[a-z0-9-]{2,24}$/;
@@ -37,6 +38,7 @@ export class MemoryNotes {
   remove(id) { this.list = this.list.filter(n => n.id !== id); }
   like(id) { const n = this.get(id); if (n) n.likes = (n.likes || 0) + 1; return n ? n.likes : 0; }
   countBy(k, since) { return this.list.filter(n => (n.k === k || n.ip === k) && n.at > since).length; }
+  setRe(id, re) { const n = this.get(id); if (n) n.re = re; }
 }
 const PID = /^[a-z0-9]{6,24}$/;
 // 보낸 사람 열쇠: 여권 id나 접속 주소를 이 서버만 아는 소금과 섞어 만든 짧은 글자(원래 값은 드러나지 않는다). 숨기기와 신고에 쓴다.
@@ -44,7 +46,9 @@ const SALT = Math.random().toString(36).slice(2);
 function key(s) { let h = 2166136261; for (const ch of SALT + s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
 
 // 쪽지를 밖으로 보낼 때는 보낸 사람 열쇠(k, ip)를 빼고, 받는 사람 것인지만 mine으로 알린다(지우기 단추).
-const pub = (n, c) => ({ id: n.id, at: n.at, x: n.x, z: n.z, name: n.name, color: n.color, text: n.text, likes: n.likes || 0, mine: !!c && (n.k === c.k) });
+const reOf = n => { if (Array.isArray(n.re)) return n.re; try { const a = JSON.parse(n.re || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const pubRe = re => re.map(r => ({ name: r.name, text: r.text, at: r.at }));
+const pub = (n, c) => ({ id: n.id, at: n.at, x: n.x, z: n.z, name: n.name, color: n.color, text: n.text, likes: n.likes || 0, re: pubRe(reOf(n)), mine: !!c && (n.k === c.k) });
 export class ChatHubCore {
   constructor(visits = new MemoryVisits(), notes = new MemoryNotes()) { this.notes = notes; this.noteVotes = new Map(); this.muted = new Map(); this.reports = new Map(); this.clients = new Set(); this.history = []; this.hearts = new Map(); this.seq = 0; this.visits = visits; this.perIp = new Map(); this.ipWeek = ""; this.cache = null; }
   visit(school, pid, ip, now) {
@@ -142,7 +146,21 @@ export class ChatHubCore {
     }
     const n = this.notes.get(id); if (!n || n.school !== c.school) return;
     if (p.t === "noteDel") { if (n.k !== c.k && n.ip !== c.ipKey) return; this.notes.remove(id); return this.toSchool(n.school, { t: "noteGone", id }); }
-    let v = this.noteVotes.get(id); if (!v) { v = { like: new Set(), report: new Set() }; this.noteVotes.set(id, v); }
+    let v = this.noteVotes.get(id); if (!v) { v = { like: new Set(), report: new Set(), re: new Map() }; this.noteVotes.set(id, v); }
+    if (p.t === "noteReply") { // 답글: 한 줄 40자, 쪽지마다 5개, 한 사람 8초에 한 번, 하루 10개
+      if (this.isMuted(c, now)) return c.send({ t: "muted", until: Math.max(this.muted.get(c.k) || 0, this.muted.get(c.ipKey) || 0) });
+      const text = clean(p.text, 40); if (!text) return;
+      if (now - (c.lastReply ?? -Infinity) < 8000) return c.send({ t: "slow" });
+      const day = Math.floor(now / NOTE_TTL), cnt = this.replyCount || (this.replyCount = new Map());
+      if (cnt.day !== day) { cnt.clear(); cnt.day = day; }
+      if ((cnt.get(c.k) || 0) >= 10 || (cnt.get(c.ipKey) || 0) >= 10) return c.send({ t: "noteLimit" });
+      const re = reOf(n); if (re.length >= 5) return c.send({ t: "noteFull", id });
+      c.lastReply = now; cnt.set(c.k, (cnt.get(c.k) || 0) + 1); cnt.set(c.ipKey, (cnt.get(c.ipKey) || 0) + 1);
+      re.push({ name: c.name, text, at: now, k: c.k, ip: c.ipKey }); this.notes.setRe(id, re);
+      this.toSchool(n.school, { t: "noteReplied", id, re: pubRe(re) });
+      for (const o of this.clients) if (o.k === n.k && o !== c) o.send({ t: "noteRepliedMine", id, name: c.name, text, note: n.text.slice(0, 40) });
+      return;
+    }
     if (this.noteVotes.size > 2000) for (const k of this.noteVotes.keys()) { if (!this.notes.get(k)) this.noteVotes.delete(k); }
     if (p.t === "noteLike") {
       if (n.k === c.k || v.like.has(c.k) || v.like.has(c.ipKey)) return;
@@ -153,6 +171,12 @@ export class ChatHubCore {
     }
     if (p.t === "noteReport") {
       if (now - c.lastReport < 5000) return c.send({ t: "slow" });
+      if (Number.isInteger(p.re)) { // 답글 하나 신고: 서로 다른 주소 셋이면 그 답글만 지운다
+        const re = reOf(n), r = re[p.re]; if (!r) return;
+        c.lastReport = now; const key = r.at + "|" + r.text; let s = v.re.get(key); if (!s) v.re.set(key, s = new Set()); s.add(c.ipKey); c.send({ t: "noteReported", id });
+        if (s.size >= 3 || r.k === c.k) { re.splice(p.re, 1); this.notes.setRe(id, re); this.toSchool(n.school, { t: "noteReplied", id, re: pubRe(re) }); }
+        return;
+      }
       c.lastReport = now; v.report.add(c.ipKey); c.send({ t: "noteReported", id });
       if (v.report.size >= 3) { this.notes.remove(id); this.toSchool(n.school, { t: "noteGone", id }); }
     }
@@ -173,7 +197,7 @@ export class ChatHubCore {
       return this.where(c);
     }
     if (p.t === "report") return this.report(c, p.id, now);
-    if (p.t === "note" || p.t === "noteLike" || p.t === "noteDel" || p.t === "noteReport") { try { return this.note(c, p, now); } catch (e) { return; } }
+    if (p.t === "note" || p.t === "noteLike" || p.t === "noteDel" || p.t === "noteReport" || p.t === "noteReply") { try { return this.note(c, p, now); } catch (e) { return; } }
     if (p.t === "heart") return this.heart(c, p.id, now);
     if (p.t !== "say" && p.t !== "dm") return;
     if (this.isMuted(c, now)) return c.send({ t: "muted", until: Math.max(this.muted.get(c.k) || 0, this.muted.get(c.ipKey) || 0) });

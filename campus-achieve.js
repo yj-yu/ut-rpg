@@ -50,6 +50,7 @@
     { id: "plane100", icon: "✈️", t: ["바람을 탄 종이", "Paper on the wind"], d: ["종이비행기 100m 날리기", "Fly a paper plane 100 m"], xp: 120, goal: 100, val: () => K.paperplane ? Math.floor(K.paperplane.state.best) : 0 },
     { id: "catheart", icon: "🐟", t: ["고양이 집사", "Cat butler"], d: ["같이 다니는 고양이 마음 10 채우기", "Fill a walking cat's heart to 10"], xp: 150, goal: 10, val: () => K.cattreat ? Math.max(0, ...Object.values(K.cattreat.state.hearts)) : 0 },
     { id: "arcade20", icon: "🚌", t: ["만원 셔틀", "Packed shuttle"], d: ["셔틀 꼬리잡기 한 판에 20명", "Pick up 20 students in one shuttle snake game"], xp: 120, goal: 20, val: () => K.arcade ? K.arcade.state.best : 0 },
+    { id: "plog50", icon: "♻️", t: ["캠퍼스 지킴이", "Campus keeper"], d: ["쓰레기 50개 맞게 분리수거", "Sort 50 pieces of litter correctly"], xp: 150, goal: 50, val: () => K.plogging ? K.plogging.state.ok : 0 },
     { id: "advent5", icon: "🎄", t: ["메리 캠퍼스", "Merry campus"], d: ["어드벤트 달력 다섯 칸 열기", "Open 5 advent calendar doors"], xp: 100, goal: 5, val: () => K.advent ? K.advent.state.open.length : 0, hidden: 1 },
     { id: "treasure3", icon: "💰", t: ["보물 사냥 단골", "Treasure regular"], d: ["깜짝 보물 상자 세 번 찾기", "Find 3 surprise treasure chests"], xp: 150, goal: 3, val: () => K.treasure ? K.treasure.state.found : 0 },
     { id: "night", icon: "🌙", t: ["밤 산책자", "Night owl"], d: ["밤 캠퍼스를 1km 걷기", "Walk 1 km on campus at night"], xp: 80, goal: 1000, val: () => Math.floor(n("nightwalk")), unit: "m" },
@@ -136,7 +137,7 @@
   K.on("visit", e => { if (e && e.first) count("newvisit"); });
   K.on("pet", () => count("pet")); K.on("meal", () => count("meal")); K.on("photo", () => count("photo"));
   K.on("talk", () => count("talk")); K.on("errand", e => { if (e && e.ok) count("errand"); });
-  K.on("coin", () => count("coinev")); K.on("hideseek", () => count("hideev")); K.on("rush", () => count("rushev")); K.on("chest", () => count("chest")); K.on("race", () => count("raceev")); K.on("fish", () => count("fishev")); K.on("gacha", () => count("gachaev")); K.on("quiz", () => count("quizev")); K.on("band", () => count("bandev")); K.on("snowman", () => count("snowmanev")); K.on("goal", () => count("goalev")); K.on("riddle", () => count("riddleev")); K.on("advent", () => count("adventev")); K.on("vend", () => count("vendev")); K.on("plane", () => count("planeev")); K.on("arcade", () => count("arcadeev"));
+  K.on("coin", () => count("coinev")); K.on("hideseek", () => count("hideev")); K.on("rush", () => count("rushev")); K.on("chest", () => count("chest")); K.on("race", () => count("raceev")); K.on("fish", () => count("fishev")); K.on("gacha", () => count("gachaev")); K.on("quiz", () => count("quizev")); K.on("band", () => count("bandev")); K.on("snowman", () => count("snowmanev")); K.on("goal", () => count("goalev")); K.on("riddle", () => count("riddleev")); K.on("advent", () => count("adventev")); K.on("vend", () => count("vendev")); K.on("plane", () => count("planeev")); K.on("arcade", () => count("arcadeev")); K.on("plog", () => count("plogev"));
   K.on("levelup", () => count("lvl")); K.on("encounter", () => count("encounter"));
   K.on("landmark", e => { if (e && e.first) count("landmark"); });
   K.on("mind", e => { if (e && e.stage) setMax("mindstage", e.stage); });

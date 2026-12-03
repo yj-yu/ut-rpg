@@ -74,6 +74,7 @@ class SqlNotes {
     this.sql = sql;
     sql.exec("CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, school TEXT, x REAL, z REAL, name TEXT, color TEXT, text TEXT, likes INTEGER DEFAULT 0, k TEXT, ip TEXT)");
     sql.exec("CREATE INDEX IF NOT EXISTS note_school ON note(school, id)");
+    try { sql.exec("ALTER TABLE note ADD COLUMN re TEXT"); } catch (e) { /* 이미 있음 */ }
   }
   add(n) { this.sql.exec("INSERT INTO note (at, school, x, z, name, color, text, likes, k, ip) VALUES (?,?,?,?,?,?,?,0,?,?)", n.at, n.school, n.x, n.z, n.name, n.color, n.text, n.k, n.ip); n.id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id; return n.id; }
   bySchool(school, now) {
@@ -84,6 +85,7 @@ class SqlNotes {
   remove(id) { this.sql.exec("DELETE FROM note WHERE id = ?", id); }
   like(id) { this.sql.exec("UPDATE note SET likes = likes + 1 WHERE id = ?", id); const r = this.get(id); return r ? r.likes : 0; }
   countBy(k, since) { return this.sql.exec("SELECT COUNT(*) AS n FROM note WHERE (k = ? OR ip = ?) AND at > ?", k, k, since).one().n; }
+  setRe(id, re) { this.sql.exec("UPDATE note SET re = ? WHERE id = ?", JSON.stringify(re), id); }
 }
 const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=15" };
 export class ChatHub {

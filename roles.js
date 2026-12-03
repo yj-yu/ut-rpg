@@ -96,7 +96,7 @@
     const r = role(), st = step();
     if (!r) { el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = st ? `<b>${esc(r.icon + " " + r.n)}</b> ${esc(st.t)} <span style="color:#5b6475">(${S.step + 1}/${r.steps.length})</span>`
+    el.innerHTML = st ? `<b>${esc(r.icon + " " + r.n)}</b> ${esc(st.t)} <span style="color:#a7b3bd">(${S.step + 1}/${r.steps.length})</span>`
       : `<b>${esc(r.icon + " " + r.n)}</b> ${esc(L("이야기 끝! ⇄ 로 다른 역할도 해 보세요", "Story done! Try another role with ⇄"))}`;
   }
 

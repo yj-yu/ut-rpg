@@ -100,9 +100,9 @@
 #gm-menu[open]{display:grid;background:#0d151dcc}
 #gm-menu .gm-tabs button{border:0;border-left:4px solid transparent;border-radius:0;text-align:left;padding:10px 8px}
 #gm-menu .gm-tabs button[aria-selected=true]{border-left-color:var(--amber);background:var(--paper)}
-#hud #card{color:#14213d}
-#hud #card .sub{color:#5b6475}
-#hud #card .fact{color:#14213d;background:#eef3f9}
+#hud #card{color:#f3ecd9}
+#hud #card .sub{color:#a7b3bd}
+#hud #card .fact,#hud #card .fp{color:#14213d}#hud #card .fact{background:#eef3f9}
 #hud #card button.ghost{color:#14213d;background:#e7ecf3}
 @media(max-width:760px){#hud #hint{bottom:calc(225px + env(safe-area-inset-bottom));max-width:85vw;white-space:normal;text-align:center}#hud #hx-bar{max-width:calc(100vw - 12px)}}
 
@@ -154,5 +154,5 @@
 
 /* The skippable cinematic owns the screen until it finishes; no HUD input behind it. */
 #hud #card h2{color:var(--amber)}
-#hud #card .sub{color:var(--muted)}
+#hud #card .sub{color:#a7b3bd}
 #hud #rolequest{background:var(--panel);border:1px solid var(--line);color:var(--ink)}

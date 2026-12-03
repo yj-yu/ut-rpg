@@ -8,19 +8,19 @@
   if (QS.get("sky") === "flat" || QS.get("cloudshadow") === "off") return;
   K.onBuilt(function () {
     const gm = K.ground?.material; if (!gm || K.tier === "low") return;
-    const uni = { uCST: { value: 0 }, uCSC: { value: .3 }, uCSA: { value: 0 } };
+    const uni = { uCST: { value: 0 }, uCSO: { value: new K.T.Vector2() }, uCSC: { value: .3 }, uCSA: { value: 0 } };
     const prev = gm.onBeforeCompile, prevKey = gm.customProgramCacheKey;
     gm.onBeforeCompile = function (sh, r) {
       prev.call(this, sh, r);
       Object.assign(sh.uniforms, uni);
       sh.vertexShader = "varying vec2 vCSW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vCSW = (modelMatrix * vec4(transformed, 1.0)).xz;");
-      sh.fragmentShader = "varying vec2 vCSW; uniform float uCST; uniform float uCSC; uniform float uCSA;\n" +
+      sh.fragmentShader = "varying vec2 vCSW; uniform float uCST; uniform vec2 uCSO; uniform float uCSC; uniform float uCSA;\n" +
         "float csH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n" +
         "float csN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(csH(i), csH(i + vec2(1.0, 0.0)), f.x), mix(csH(i + vec2(0.0, 1.0)), csH(i + vec2(1.0, 1.0)), f.x), f.y); }\n" +
         sh.fragmentShader.replace("#include <lights_fragment_end>", [
           "#include <lights_fragment_end>",
           // 구름 하나가 100m 남짓, 바람 따라 흐른다. 구름 양이 많을수록 그늘이 넓다
-          " vec2 cp = vCSW / 140.0 + vec2(uCST * 0.012, uCST * 0.004) * 6.0;",
+          " vec2 cp = vCSW / 140.0 + uCSO * 6.0;",
           " float cn = csN(cp) * 0.65 + csN(cp * 2.1 + 5.3) * 0.35; float th = 0.7 - uCSC * 0.45;",
           " reflectedLight.directDiffuse *= 1.0 - uCSA * smoothstep(th, th + 0.08, cn);"
         ].join("\n"));
@@ -29,7 +29,8 @@
     gm.needsUpdate = true;
     const state = K.cloudShadow = { strength: 0 };
     K.onFrame(function (dt) {
-      uni.uCST.value += dt * (.5 + 3 * (K.wind?.strength ?? .15)); // 하늘 구름과 같은 빠르기로
+      const cs = dt * (.5 + 3 * (K.wind?.strength ?? .15)); uni.uCST.value += cs; // 하늘 구름과 같은 빠르기와 방향으로
+      uni.uCSO.value.x -= cs * .0127 * (K.wind?.dx ?? .87); uni.uCSO.value.y -= cs * .0127 * (K.wind?.dz ?? .49);
       const su = K.skyDome?.material?.uniforms; if (su) uni.uCSC.value = su.uCover.value;
       // 해가 있을 때만 그늘이 보인다. 비나 눈이 오면 하늘이 다 덮여 따로 그늘이 지지 않는다
       const wx = K.weather?.kind, h = K.clock?.hour ?? 12, sunny = h > 6.5 && h < 18.3 && wx !== "rain" && wx !== "snow" && wx !== "fog";

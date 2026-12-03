@@ -76,7 +76,7 @@
         }
         geo.attributes.color.needsUpdate = geo.attributes.aPhase.needsUpdate = true;
       } else debt = 0;
-      const w = K.wind?.strength ?? .1, wx = .8, wz = .45; // 바람 모듈에 방향이 없어 한쪽(남동)으로 민다
+      const w = K.wind?.strength ?? .1, wx = K.wind?.dx ?? .87, wz = K.wind?.dz ?? .49; // 바람이 불어 가는 쪽으로 민다
       let live = 0;
       for (let i = 0; i < N; i++) {
         const p = parts[i];

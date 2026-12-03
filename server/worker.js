@@ -2,7 +2,7 @@
 // 방 하나가 Durable Object 하나다. 방 코드는 "<학교 id>-<방 이름>"(net.js가 붙인다)이라 학교끼리 섞이지 않는다.
 // 방 규칙(위치 중계, 차 점유, 주먹, 체력, 부활)은 Node 서버와 같은 room.js를 쓴다.
 import { Room } from "./room.js";
-import { ChatHubCore, weekKey } from "./chat.js";
+import { ChatHubCore, weekKey, NOTE_TTL } from "./chat.js";
 import { PhotoCore, handlePhotos } from "./photos.js";
 
 const ROOM = /^[a-z0-9_-]{1,40}$/;
@@ -68,9 +68,26 @@ class SqlVisits {
     const o = {}; for (const r of this.sql.exec("SELECT school, COUNT(*) AS n FROM visit WHERE week = ? GROUP BY school", week).toArray()) o[r.school] = r.n; return o;
   }
 }
+// 캠퍼스 쪽지(chat.js MemoryNotes와 같은 꼴). 24시간 지난 것은 읽을 때 지운다.
+class SqlNotes {
+  constructor(sql) {
+    this.sql = sql;
+    sql.exec("CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, school TEXT, x REAL, z REAL, name TEXT, color TEXT, text TEXT, likes INTEGER DEFAULT 0, k TEXT, ip TEXT)");
+    sql.exec("CREATE INDEX IF NOT EXISTS note_school ON note(school, id)");
+  }
+  add(n) { this.sql.exec("INSERT INTO note (at, school, x, z, name, color, text, likes, k, ip) VALUES (?,?,?,?,?,?,?,0,?,?)", n.at, n.school, n.x, n.z, n.name, n.color, n.text, n.k, n.ip); n.id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id; return n.id; }
+  bySchool(school, now) {
+    this.sql.exec("DELETE FROM note WHERE at < ?", now - NOTE_TTL);
+    return this.sql.exec("SELECT * FROM (SELECT * FROM note WHERE school = ? ORDER BY id DESC LIMIT 60) ORDER BY id", school).toArray();
+  }
+  get(id) { return this.sql.exec("SELECT * FROM note WHERE id = ?", id).toArray()[0] || null; }
+  remove(id) { this.sql.exec("DELETE FROM note WHERE id = ?", id); }
+  like(id) { this.sql.exec("UPDATE note SET likes = likes + 1 WHERE id = ?", id); const r = this.get(id); return r ? r.likes : 0; }
+  countBy(k, since) { return this.sql.exec("SELECT COUNT(*) AS n FROM note WHERE (k = ? OR ip = ?) AND at > ?", k, k, since).one().n; }
+}
 const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=15" };
 export class ChatHub {
-  constructor(state) { this.state = state; this.hub = new ChatHubCore(new SqlVisits(state.storage.sql)); }
+  constructor(state) { this.state = state; this.hub = new ChatHubCore(new SqlVisits(state.storage.sql), new SqlNotes(state.storage.sql)); }
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === "/presence") return Response.json(this.hub.presence(Date.now()), { headers: cors });

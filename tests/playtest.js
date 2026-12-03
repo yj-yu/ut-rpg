@@ -14,12 +14,12 @@ const { chromium } = require("playwright");
   try {
     // 휴대폰: 고르기 화면 모양
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true })).newPage();
-    await phone.goto(base); await until(phone, () => !!document.getElementById("campus-play"), null, 120000);
+    await phone.goto(base); await until(phone, () => (() => { const c = document.getElementById("c-close"); if (c && c.offsetParent) c.click(); document.querySelectorAll("dialog[open]").forEach(d => d.close()); return !!document.getElementById("campus-play"); })(), null, 120000);
     await phone.screenshot({ path: out + "/play-phone.png" }); await phone.context().close();
     // 데스크톱: 함께하기 → 광장 방
     const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    await page.goto(base); await until(page, () => !!document.getElementById("campus-play"), null, 120000);
+    await page.goto(base); await until(page, () => (() => { const c = document.getElementById("c-close"); if (c && c.offsetParent) c.click(); document.querySelectorAll("dialog[open]").forEach(d => d.close()); return !!document.getElementById("campus-play"); })(), null, 120000);
     await new Promise(r => setTimeout(r, 800));
     await page.screenshot({ path: out + "/play-desktop.png" });
     await page.fill("#campus-play input", "다온");

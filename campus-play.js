@@ -69,9 +69,12 @@ window.KRPG.onBuilt(K => {
   card.append(h, sub, grid, nameRow, foot); box.append(card);
   // 불러오기 화면(#loading)이 걷힌 뒤에 띄운다
   const loadingGone = () => { const l = $("loading"); return !l || l.hidden || getComputedStyle(l).display === "none" || !document.body.contains(l); };
+  // 처음 온 사람에게 뜨는 조작법 카드(#card dl.controls)나 다른 모달 창(예: KAIST 편지)이 열려 있으면 닫을 때까지 기다린다(창이 겹치지 않게)
+  const helpOpen = () => { const c = $("card"); return (!!c && !c.hidden && !!c.querySelector("dl.controls")) || [...document.querySelectorAll("dialog[open]")].some(d => { try { return d.matches(":modal"); } catch (e) { return true; } }); };
   let waited = 0; const show = () => {
     if (!api.asking) return;
     if (!loadingGone() && (waited += 200) < 30000) { setTimeout(show, 200); return; }
+    if (helpOpen()) { setTimeout(show, 300); return; }
     document.body.append(box); setTimeout(() => (last === "multi" ? multi : solo).focus(), 50);
   };
   show();

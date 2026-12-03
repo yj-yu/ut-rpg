@@ -259,3 +259,20 @@ test("하이파이브는 받는 사람에게만", () => {
   s.tick(800); a.send({t:"social",kind:"five",to:"nobody"}); a.send({t:"social",kind:"five",to:a.member.id});
   assert.equal(c.latest("social"),undefined);
 });
+
+test("술래잡기: 시작한 사람이 술래, 가까이서만 잡고, 바로 되잡기 못 하고, 술래가 나가면 넘긴다", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나"), c=s.enter("다");
+  a.send({t:"social",kind:"tagStart"}); assert.equal(b.latest("social"),undefined); // 자리가 없으면 못 시작
+  a.pose(0,0); b.pose(2,0); c.pose(30,0);
+  a.send({t:"social",kind:"tagStart"});
+  assert.deepEqual(b.latest("social"),{t:"social",kind:"tag",start:true,it:a.member.id,name:"가",left:90000});
+  s.tick(100); b.send({t:"social",kind:"tagHit",to:c.member.id}); assert.equal(c.latest("social").it,a.member.id); // 술래가 아니면 못 잡음
+  a.send({t:"social",kind:"tagHit",to:c.member.id}); assert.equal(c.latest("social").it,a.member.id); // 멀면 못 잡음
+  a.send({t:"social",kind:"tagHit",to:b.member.id}); assert.equal(c.latest("social").it,b.member.id);
+  s.tick(800); b.send({t:"social",kind:"tagHit",to:a.member.id}); assert.equal(c.latest("social").it,b.member.id); // 3초 안 되잡기 막힘
+  s.tick(2500); b.send({t:"social",kind:"tagHit",to:a.member.id}); assert.equal(c.latest("social").it,a.member.id);
+  const late=s.enter("라"); assert.equal(late.latest("social").it,a.member.id); // 늦게 온 사람도 지금 술래를 안다
+  a.leave(); assert.ok([b.member.id,c.member.id].includes(c.latest("social").it));
+  s.tick(90000); b.send({t:"social",kind:"tagHit",to:c.member.id}); // 끝난 뒤에는 무시
+  s.tick(1000); c.pose(2,0); c.send({t:"social",kind:"tagStart"}); assert.equal(b.latest("social").start,true);
+});

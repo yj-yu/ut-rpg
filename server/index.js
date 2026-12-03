@@ -10,7 +10,7 @@ import { MemoryStore, PhotoCore, handlePhotos } from "./photos.js";
 
 const photos = new PhotoCore(new MemoryStore(), process.env.PHOTO_ADMIN);
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = process.env.STATIC_ROOT ? path.resolve(process.env.STATIC_ROOT) + path.sep : fileURLToPath(new URL("../", import.meta.url)); // 다른 저장소(예: KAIST) 화면을 이 서버로 시험할 때 STATIC_ROOT
 const types = { ".html":"text/html; charset=utf-8", ".css":"text/css", ".js":"text/javascript",
   ".json":"application/json", ".png":"image/png", ".jpg":"image/jpeg" };
 const staticPath = /^(?:\/(?:index\.html|ui\.css|campus\.json|three\.min\.js|[a-z][a-z0-9-]*\.js)|\/content\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:json|js|png|jpg))$/i;

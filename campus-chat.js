@@ -49,6 +49,7 @@
     else if (m.t === "muted") setStatus(L("신고가 쌓여 잠시 말할 수 없어요", "You've been reported and are muted for a while"), 4000);
     else if (m.t === "reported") setStatus(L("신고했어요. 여러 사람이 신고하면 그 사람은 잠시 말을 못 해요", "Reported. If several people report, they get muted for a while"), 3000);
     else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
+    else K.emit("chatHub", m); // 그 밖의 것(캠퍼스 쪽지 등)은 다른 모듈이 받는다
   }
   const hearted = new Set(); // 이번 접속에서 내가 마음을 누른 말
   const visible = m => !(m.k && muted.has(m.k)) && (tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom()));

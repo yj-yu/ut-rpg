@@ -95,6 +95,7 @@ export class Room {
     this.world = null;
     this.claims = new Map();
   }
+  tagOn(now) { return !!this.tag && now < this.tag.until; }
   broadcast(message, except = null) {
     for (const p of this.peers.values()) if (p !== except) p.send(message);
   }
@@ -128,6 +129,7 @@ export class Room {
     this.peers.set(p.id, p);
     this.host ??= p.id;
     send({ ...this.state(), t: "welcome", id: p.id, token: p.token, hp: p.hp, world: this.world });
+    if (this.tagOn(now)) { const it = this.peers.get(this.tag.it); send({ t: "social", kind: "tag", it: this.tag.it, name: it ? it.name : "", left: this.tag.until - now }); }
     this.broadcast(this.state(), p);
     return p;
   }
@@ -144,6 +146,12 @@ export class Room {
     p.send = null; p.supersede = null;
     p.pose = null;
     p.until = now + resumeWindow;
+    if (this.tagOn(now) && this.tag.it === p.id) { // 술래가 나가면 남은 사람 가운데 한 명에게
+      const rest = [...this.peers.values()].filter(o => o.pose);
+      if (rest.length < 2) this.tag = null;
+      else { const q = rest[Math.floor(Math.random() * rest.length)]; this.tag.it = q.id; this.broadcast({ t: "social", kind: "tag", it: q.id, name: q.name, left: this.tag.until - now }); }
+      if (!this.tag) this.broadcast({ t: "social", kind: "tag", it: null, left: 0 });
+    }
     this.broadcast(this.state());
   }
   prune(now) {
@@ -252,6 +260,16 @@ export class Room {
       } else if (m.kind === "photo" && onMap(m.x, m.z) && now >= (p.nextPhoto || 0)) { // 단체 사진 3초 세기, 15초에 한 번
         p.nextPhoto = now + 15000;
         this.broadcast({ t: "social", kind: "photo", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);
+      } else if (m.kind === "tagStart" && p.pose && !p.pose.vehicle && !this.tagOn(now) && now >= (p.nextTag || 0) && this.players().length >= 2) {
+        // 술래잡기: 시작한 사람이 술래, 90초. 술래가 2.8m 안의 걸어 다니는 사람을 잡으면 술래가 바뀐다(방금 술래였던 사람은 3초 동안 못 잡는다).
+        p.nextTag = now + 30000; this.tag = { it: p.id, until: now + 90000, back: null, backUntil: 0 };
+        this.broadcast({ t: "social", kind: "tag", start: true, it: p.id, name: p.name, left: 90000 });
+      } else if (m.kind === "tagHit" && this.tagOn(now) && this.tag.it === p.id && typeof m.to === "string" && this.peers.has(m.to) && m.to !== p.id && now >= (p.nextSocial || 0)) {
+        const q = this.peers.get(m.to);
+        if (!p.pose || !q.pose || p.pose.vehicle || q.pose.vehicle || (this.tag.back === q.id && now < this.tag.backUntil)) return;
+        if (Math.hypot(p.pose.x - q.pose.x, p.pose.z - q.pose.z) > 2.8) return;
+        p.nextSocial = now + 700; Object.assign(this.tag, { it: q.id, back: p.id, backUntil: now + 3000 });
+        this.broadcast({ t: "social", kind: "tag", it: q.id, name: q.name, from: p.id, fromName: p.name, left: this.tag.until - now });
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
         p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);

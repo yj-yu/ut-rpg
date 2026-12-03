@@ -29,6 +29,8 @@ test("접속자 수와 이번 주 방문: 여권마다 한 번, 허브는 세지
   assert.equal(r.n, 4); assert.equal(r.schools.pnu, 2); assert.equal(r.schools.hub, undefined);
   assert.deepEqual(r.week.visits, { pnu: 1, kaist: 1 }); assert.equal(r.week.total, 2);
   hub.leave(a); assert.equal(hub.presence(now + 1).schools.pnu, 1);
+  const f = hub.join(() => {}, p({ school: "pnu", room: "plaza" }), now, "3.3.3.3"); hub.join(() => {}, p({ school: "pnu", room: "f-abcde" }), now, "3.3.3.4");
+  assert.deepEqual(hub.presence(now + 1).plaza, { pnu: 1 }); hub.leave(f);
   for (let i = 0; i < 40; i++) hub.join(() => {}, p({ school: "gnu", pid: "spam" + String(i).padStart(3, "0") }), now, "2.2.2.2");
   assert.equal(hub.presence(now + 2).week.visits.gnu, 30);
 });
@@ -89,4 +91,33 @@ test("마음: 한 사람이 한 번, 자기 말은 안 되고, 말한 사람이 
   assert.deepEqual(a.filter(m => m.t === "hearted").map(m => m.n), [1, 2]);
   const late = []; hub.join(m => late.push(m), p({ school: "kaist" }), 5000, "4.4.4.4");
   assert.equal(late[0].list[0].h, 2); assert.equal(JSON.stringify(late[0]).includes("hearts"), false);
+});
+test("캠퍼스 쪽지: 같은 캠퍼스에만, 하루 3장, 마음 한 번, 쓴 사람만 지우기, 신고 셋이면 지움, 24시간 뒤 사라짐", () => {
+  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), a = [], b = [], c = [];
+  const ca = hub.join(m => a.push(m), p({ name: "가", school: "pnu", pid: "aaa111" }), 0, "1.1.1.1");
+  const cb = hub.join(m => b.push(m), p({ name: "나", school: "pnu", pid: "bbb222" }), 0, "2.2.2.2");
+  const cc = hub.join(m => c.push(m), p({ name: "다", school: "uos", pid: "ccc333" }), 0, "3.3.3.3");
+  hub.message(ca, { t: "note", x: 10, z: -20, text: "  여기 벤치 <b>명당</b>  " }, 1000);
+  const nb = b.find(m => m.t === "noteNew").note;
+  assert.equal(nb.text, "여기 벤치 b명당/b"); assert.equal(nb.mine, false); assert.equal(a.find(m => m.t === "noteNew").note.mine, true);
+  assert.equal(c.some(m => m.t === "noteNew"), false); // 다른 캠퍼스는 안 받는다
+  assert.equal(JSON.stringify(nb).includes("ip"), false);
+  hub.message(ca, { t: "note", x: 1, z: 1, text: "둘" }, 5000); assert.ok(a.some(m => m.t === "slow")); // 10초 간격
+  hub.message(ca, { t: "note", x: 1, z: 1, text: "둘" }, 12000); hub.message(ca, { t: "note", x: 1, z: 1, text: "셋" }, 23000);
+  hub.message(ca, { t: "note", x: 1, z: 1, text: "넷" }, 34000); assert.ok(a.some(m => m.t === "noteLimit"));
+  const again = hub.join(() => {}, p({ school: "pnu", pid: "aaa999" }), 40000, "1.1.1.1"); // 여권을 바꿔도 주소로 막힘
+  const got = []; again.send = m => got.push(m); hub.message(again, { t: "note", x: 1, z: 1, text: "다섯" }, 50000); assert.ok(got.some(m => m.t === "noteLimit"));
+  hub.message(cb, { t: "noteLike", id: nb.id }, 60000); hub.message(cb, { t: "noteLike", id: nb.id }, 61000); hub.message(ca, { t: "noteLike", id: nb.id }, 62000);
+  assert.deepEqual(a.filter(m => m.t === "noteLiked").map(m => m.likes), [1]); assert.ok(a.some(m => m.t === "noteLikedMine"));
+  hub.message(cb, { t: "noteDel", id: nb.id }, 63000); assert.equal(b.some(m => m.t === "noteGone"), false); // 남의 것은 못 지움
+  const late = []; hub.join(m => late.push(m), p({ school: "pnu" }), 70000, "4.4.4.4");
+  assert.equal(late.find(m => m.t === "notes").list.length, 3);
+  const ids = late.find(m => m.t === "notes").list.map(n => n.id);
+  hub.message(ca, { t: "noteDel", id: ids[1] }, 71000); assert.ok(b.some(m => m.t === "noteGone" && m.id === ids[1]));
+  const rs = [5, 6, 7].map(i => hub.join(() => {}, p({ school: "pnu", pid: "rep00" + i }), 0, "5.5.5." + i));
+  rs.forEach(r => hub.message(r, { t: "noteReport", id: ids[2] }, 80000));
+  assert.ok(b.some(m => m.t === "noteGone" && m.id === ids[2]));
+  const later = []; hub.join(m => later.push(m), p({ school: "pnu" }), 1000 + 86400000, "4.4.4.5");
+  assert.equal(later.find(m => m.t === "notes").list.length, 0);
+  const hubber = []; hub.join(m => hubber.push(m), p({ school: "hub" }), 0, "6.6.6.6"); assert.equal(hubber.some(m => m.t === "notes"), false);
 });

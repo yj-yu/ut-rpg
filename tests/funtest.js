@@ -1,0 +1,32 @@
+// 놀이 모듈: 코인 줍기와 콤보, 황금 배지, 캠퍼스 달리기 완주, 업적 알림과 목록이 오류 없이 도는지
+module.exports = async ({ browser, base, out }) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errs = [];
+  page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
+  await page.goto(base + "index.html?gfx=low&server=off", { waitUntil: "commit" });
+  await page.waitForFunction(() => window.__g && window.__g.player && window.__g.coins && window.__g.race && window.__g.achieve, null, { timeout: 90000 });
+  await page.waitForTimeout(1500);
+  const step = () => new Promise(r => setTimeout(r, 160));
+  const r = await page.evaluate(async (step) => {
+    const K = window.__g, o = {}, wait = ms => new Promise(r => setTimeout(r, ms)), P = K.player.pos;
+    const its = K.coins.items; o.coins = its.filter(i => !i.gold).length; o.gold = its.filter(i => i.gold).length;
+    const xp0 = K.rpg.state.xp;
+    for (const it of its.filter(i => !i.gold).slice(0, 3)) { P.x = it.x; P.z = it.z; await wait(220); }
+    o.picked = K.coins.items.filter(i => !i.gold && !i.on).length; o.combo = K.coins.state.best; o.xp = K.rpg.state.xp - xp0;
+    const g = its.find(i => i.gold); if (g) { P.x = g.x; P.z = g.z; await wait(250); } o.goldGot = K.coins.gold();
+    const c = K.race.course(); o.course = c ? c.pts.length : 0;
+    if (c) { K.race.start(); for (const p of c.pts) { P.x = p.x; P.z = p.z; await wait(200); } }
+    o.runs = K.race.state.runs;
+    K.achieve.check(); await wait(400);
+    o.ach = Object.keys(K.achieve.state.got).length; o.streak = K.achieve.state.streak;
+    o.buttons = ["b-race", "b-achieve"].filter(id => document.getElementById(id)).length;
+    K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
+    return o;
+  });
+  console.log(JSON.stringify(r));
+  await page.screenshot({ path: `${out}/fun-achieve.png` });
+  await page.evaluate(() => { window.__g.closeCard(); window.__g.race.open(); });
+  await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-race.png` });
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 2 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (errs.length) throw Error("errors: " + errs.join(" | "));
+  await page.close();
+};

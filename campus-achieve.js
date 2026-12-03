@@ -1,0 +1,153 @@
+/* campus-achieve.js: 업적(스팀식)과 연속 출석.
+   다른 모듈이 내는 이벤트(visit, pet, meal, photo, talk, errand, coin, race, wanted, landmark, levelup, mind, encounter 등)를 세어
+   조건을 채우면 오른쪽 아래에 업적 알림을 띄우고 XP를 준다. 🏆 단추로 전체 목록과 진행도를 본다.
+   연속 출석은 실제 날짜(기기 시계) 기준: 어제도 왔으면 하루 늘고, 날마다 처음 들어올 때 보상(7일까지 커진다).
+   저장 "<학교id>.achieve" {n:{세기}, got:{id:시각}, streak, best, last}
+   API: K.achieve {state, list, count(ev, n), open()} . 이벤트 K.emit("achieve", {id}). */
+(function () {
+  "use strict";
+  const K = window.KRPG, L = (a, b) => I18N.L(a, b), SID = window.SCHOOL.id, KEY = SID + ".achieve";
+  let st = { n: {}, got: {}, streak: 0, best: 0, last: "" }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const n = k => st.n[k] || 0;
+  const seen = () => Math.max(n("newvisit"), K.rpg?.state ? Object.keys(K.rpg.state.seen || {}).length : 0); // 업적 전에 들른 건물도 센다
+  const lv = () => K.rpg?.level ? K.rpg.level() : 1;
+  // {id, icon, t:[이름], d:[설명], xp, goal, val(), hidden}
+  const A = [
+    { id: "visit10", icon: "🚪", t: ["문지방 수집가", "Doorstep collector"], d: ["건물 10곳 들르기", "Visit 10 buildings"], xp: 60, goal: 10, val: seen },
+    { id: "visit50", icon: "🗺️", t: ["걸어 다니는 지도", "Walking map"], d: ["건물 50곳 들르기", "Visit 50 buildings"], xp: 250, goal: 50, val: seen },
+    { id: "walk5k", icon: "👟", t: ["만 보 채우기", "Ten thousand steps"], d: ["걸어서 5km", "Walk 5 km"], xp: 120, goal: 5000, val: () => Math.floor(n("walk")), unit: "m" },
+    { id: "walk20k", icon: "🥾", t: ["캠퍼스 마라토너", "Campus marathoner"], d: ["걸어서 20km", "Walk 20 km"], xp: 400, goal: 20000, val: () => Math.floor(n("walk")), unit: "m" },
+    { id: "drive3k", icon: "🚗", t: ["교내 드라이버", "Campus driver"], d: ["차로 3km", "Drive 3 km"], xp: 100, goal: 3000, val: () => Math.floor(n("drive")), unit: "m" },
+    { id: "cat1", icon: "🐈", t: ["고양이의 간택", "Chosen by a cat"], d: ["고양이 쓰다듬기", "Pet a cat"], xp: 30, goal: 1, val: () => n("pet") },
+    { id: "cat20", icon: "😻", t: ["캠퍼스 집사", "Campus cat butler"], d: ["고양이 20번 쓰다듬기", "Pet cats 20 times"], xp: 150, goal: 20, val: () => n("pet") },
+    { id: "meal5", icon: "🍱", t: ["학식 단골", "Cafeteria regular"], d: ["학식 다섯 끼", "Eat 5 cafeteria meals"], xp: 80, goal: 5, val: () => n("meal") },
+    { id: "photo10", icon: "📸", t: ["캠퍼스 사진가", "Campus photographer"], d: ["사진 10장 찍기", "Take 10 photos"], xp: 80, goal: 10, val: () => n("photo") },
+    { id: "talk10", icon: "💬", t: ["말 거는 사람", "Conversation starter"], d: ["지나가는 사람 10명과 이야기", "Chat with 10 passersby"], xp: 70, goal: 10, val: () => n("talk") },
+    { id: "friend", icon: "🤝", t: ["단짝 생김", "Made a close friend"], d: ["걷는 사람과 가장 가까운 사이 되기", "Reach the closest friendship with someone"], xp: 150, goal: 3, val: () => n("mindstage") },
+    { id: "errand5", icon: "📦", t: ["믿음직한 심부름꾼", "Reliable runner"], d: ["부탁 다섯 번 들어주기", "Finish 5 favors"], xp: 120, goal: 5, val: () => n("errand") },
+    { id: "coin50", icon: "🪙", t: ["동전 줍는 손", "Coin magnet"], d: ["코인 50개", "Collect 50 coins"], xp: 100, goal: 50, val: () => K.coins ? K.coins.state.total : 0 },
+    { id: "combo5", icon: "⚡", t: ["콤보 장인", "Combo master"], d: ["코인 콤보 x5", "Hit a x5 coin combo"], xp: 80, goal: 5, val: () => K.coins ? K.coins.state.best : 0 },
+    { id: "gold1", icon: "🏅", t: ["반짝이는 걸 봤다", "Saw something shiny"], d: ["황금 배지 하나 찾기", "Find a golden badge"], xp: 50, goal: 1, val: () => K.coins ? K.coins.gold() : 0 },
+    { id: "gold5", icon: "👑", t: ["보물 사냥꾼", "Treasure hunter"], d: ["황금 배지 다섯 개 모두", "Find all 5 golden badges"], xp: 300, goal: 5, val: () => K.coins ? K.coins.gold() : 0 },
+    { id: "race1", icon: "🏁", t: ["첫 완주", "First finish"], d: ["캠퍼스 달리기 완주", "Finish a campus race"], xp: 50, goal: 1, val: () => K.race ? K.race.state.runs : 0 },
+    { id: "racegold", icon: "🥇", t: ["교내 기록 보유자", "Campus record holder"], d: ["달리기 금메달", "Win a race gold medal"], xp: 150, goal: 1, val: () => K.race ? K.race.state.medals.gold : 0 },
+    { id: "night", icon: "🌙", t: ["밤 산책자", "Night owl"], d: ["밤 캠퍼스를 1km 걷기", "Walk 1 km on campus at night"], xp: 80, goal: 1000, val: () => Math.floor(n("nightwalk")), unit: "m" },
+    { id: "rain", icon: "☔", t: ["비 오는 날의 산책", "Walking in the rain"], d: ["비나 눈 올 때 300m 걷기", "Walk 300 m in rain or snow"], xp: 80, goal: 300, val: () => Math.floor(n("rainwalk")), unit: "m" },
+    { id: "landmark3", icon: "🗿", t: ["명소 순례", "Landmark pilgrim"], d: ["랜드마크 세 곳", "Visit 3 landmarks"], xp: 90, goal: 3, val: () => n("landmark") },
+    { id: "mascot", icon: "🧸", t: ["마스코트 친구", "Mascot pal"], d: ["학교 상징 친구 모두 만나기", "Meet every mascot"], xp: 120, goal: 1, val: () => K.mascots && K.mascots.total && K.mascots.met() >= K.mascots.total ? 1 : 0 },
+    { id: "lv5", icon: "⭐", t: ["새내기 탈출", "No longer a freshman"], d: ["레벨 5", "Reach level 5"], xp: 50, goal: 5, val: lv },
+    { id: "lv15", icon: "🌟", t: ["캠퍼스 고인물", "Campus veteran"], d: ["레벨 15", "Reach level 15"], xp: 300, goal: 15, val: lv },
+    { id: "streak3", icon: "🔥", t: ["사흘 연속 출석", "Three days in a row"], d: ["사흘 연속 접속", "Play 3 days in a row"], xp: 90, goal: 3, val: () => st.best },
+    { id: "streak7", icon: "📅", t: ["개근상", "Perfect attendance"], d: ["7일 연속 접속", "Play 7 days in a row"], xp: 250, goal: 7, val: () => st.best },
+    { id: "wanted3", icon: "🚨", t: ["오늘 좀 시끄러웠다", "A bit too lively today"], d: ["수배 별 셋", "Reach 3 wanted stars"], xp: 40, goal: 3, val: () => n("wanted"), hidden: true },
+    { id: "escape", icon: "🫥", t: ["조용히 사라지기", "Quietly slipped away"], d: ["수배를 따돌리기", "Shake off a wanted level"], xp: 60, goal: 1, val: () => n("escape"), hidden: true },
+    { id: "encounter", icon: "🎲", t: ["오늘 무슨 일이", "What a day"], d: ["돌발 사건 세 번 겪기", "Run into 3 surprise events"], xp: 60, goal: 3, val: () => n("encounter"), hidden: true },
+    { id: "sunrise", icon: "🌅", t: ["밤샘의 끝", "End of an all-nighter"], d: ["새벽 5시에서 6시 사이 캠퍼스에 있기", "Be on campus between 5 and 6 a.m."], xp: 50, goal: 1, val: () => n("sunrise"), hidden: true },
+    { id: "traveler", icon: "🧭", t: ["다른 캠퍼스에서 왔어요", "Visitor from afar"], d: ["여권으로 다른 학교에서 오기", "Arrive from another campus by passport"], xp: 60, goal: 1, val: () => n("travel"), hidden: true }
+  ];
+  const done = a => !!st.got[a.id];
+  function check() {
+    let changed = false;
+    for (const a of A) {
+      if (done(a) || a.val() < a.goal) continue;
+      st.got[a.id] = Date.now(); changed = true; popup(a);
+      K.rpg?.addXP(a.xp, L("업적", "Achievement"));
+      K.emit("achieve", { id: a.id });
+    }
+    if (changed) save();
+  }
+  let pending = 0;
+  const count = (ev, k) => { st.n[ev] = (st.n[ev] || 0) + (k == null ? 1 : k); if (!pending) { pending = 1; setTimeout(() => { pending = 0; save(); check(); }, 250); } };
+  const setMax = (ev, v) => { if (v > n(ev)) count(ev, v - n(ev)); };
+
+  // 알림: 화면 오른쪽 아래에서 미끄러져 올라오는 상자
+  let tray = null;
+  function popup(a) {
+    if (!tray) return;
+    const d = document.createElement("div"); d.className = "ach-pop";
+    const i = document.createElement("span"); i.className = "ach-i"; i.textContent = a.icon;
+    const t = document.createElement("div"); const s = document.createElement("small"); s.textContent = L("업적 달성", "Achievement unlocked") + `  +${a.xp} XP`;
+    const b = document.createElement("b"); b.textContent = L(...a.t); t.append(s, b); d.append(i, t); tray.append(d);
+    setTimeout(() => d.classList.add("out"), 4200); setTimeout(() => d.remove(), 4800);
+    K.audio?.tune([[587, 0, .1], [880, 90, .1], [1175, 180, .35]]);
+  }
+  function open() {
+    const card = document.getElementById("card"); if (!card) return;
+    const got = A.filter(done).length, pts = A.filter(done).reduce((s, a) => s + a.xp, 0);
+    card.innerHTML = `<h2>🏆 ${L("업적", "Achievements")} ${got}/${A.length}</h2><div class="fact"><small>${L(`업적 점수 ${pts}  🔥 연속 출석 ${st.streak}일 (최고 ${st.best}일)`, `Score ${pts}  🔥 Streak ${st.streak} day(s) (best ${st.best})`)}</small></div><div class="ach-list"></div><div class="row"></div>`;
+    const list = card.querySelector(".ach-list");
+    for (const a of A) {
+      const ok = done(a), secret = a.hidden && !ok, r = document.createElement("div"); r.className = "ach-row" + (ok ? " ok" : "");
+      const i = document.createElement("span"); i.className = "ach-i"; i.textContent = secret ? "❔" : a.icon;
+      const t = document.createElement("div"), b = document.createElement("b"), s = document.createElement("small");
+      b.textContent = secret ? L("숨은 업적", "Hidden achievement") : L(...a.t);
+      const v = Math.min(a.val(), a.goal), prog = a.goal > 1 && !ok ? `  ${a.unit === "m" ? (v >= 1000 ? (v / 1000).toFixed(1) + "/" + a.goal / 1000 + "km" : v + "/" + a.goal + "m") : v + "/" + a.goal}` : "";
+      s.textContent = secret ? L("조건은 비밀. 캠퍼스를 이것저것 해 보자.", "Secret condition. Try all sorts of things on campus.") : L(...a.d) + prog + (ok ? "  ✓" : "");
+      t.append(b, s); r.append(i, t); list.append(r);
+    }
+    const row = card.querySelector(".row"), c = document.createElement("button"); c.type = "button"; c.id = "c-close"; c.className = "ghost"; c.textContent = L("닫기", "Close"); c.onclick = () => K.closeCard(); row.append(c);
+    card.hidden = false;
+  }
+
+  // 연속 출석(실제 날짜)
+  const ymd = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  function attend() {
+    const now = new Date(), today = ymd(now), y = new Date(now); y.setDate(y.getDate() - 1);
+    if (st.last === today) return;
+    st.streak = st.last === ymd(y) ? st.streak + 1 : 1; st.best = Math.max(st.best, st.streak); st.last = today; save();
+    const xp = 15 * Math.min(st.streak, 7);
+    setTimeout(() => {
+      K.rpg?.addXP(xp, L("출석", "Daily login"));
+      K.toast(st.streak > 1 ? L(`🔥 ${st.streak}일 연속 출석! +${xp} XP`, `🔥 ${st.streak}-day streak! +${xp} XP`) : L(`📅 오늘도 왔다! 출석 +${xp} XP (내일 또 오면 더 커진다)`, `📅 Welcome back! Login +${xp} XP (come back tomorrow for more)`), true);
+      check();
+    }, 3500);
+  }
+
+  K.on("visit", e => { if (e && e.first) count("newvisit"); });
+  K.on("pet", () => count("pet")); K.on("meal", () => count("meal")); K.on("photo", () => count("photo"));
+  K.on("talk", () => count("talk")); K.on("errand", e => { if (e && e.ok) count("errand"); });
+  K.on("coin", () => count("coinev")); K.on("race", () => count("raceev"));
+  K.on("levelup", () => count("lvl")); K.on("encounter", () => count("encounter"));
+  K.on("landmark", e => { if (e && e.first) count("landmark"); });
+  K.on("mind", e => { if (e && e.stage) setMax("mindstage", e.stage); });
+  let wantedLv = 0;
+  K.on("wanted", e => { const l = (e && e.level) || 0; setMax("wanted", l); if (wantedLv > 0 && l === 0) count("escape"); wantedLv = l; });
+  K.on("mascot", () => count("mascotev"));
+  if (/[?&]from=/.test(location.search)) setTimeout(() => count("travel"), 4000);
+
+  K.onBuilt(() => {
+    tray = document.createElement("div"); tray.id = "ach-tray"; document.body.append(tray);
+    const css = document.createElement("style");
+    css.textContent = "#ach-tray{position:fixed;right:14px;bottom:96px;z-index:40;display:flex;flex-direction:column;gap:8px;pointer-events:none}"
+      + ".ach-pop{display:flex;gap:10px;align-items:center;min-width:220px;max-width:300px;padding:9px 13px;border-radius:10px;background:linear-gradient(135deg,#1d2a3c,#24364d);color:#eef2f7;border:1px solid rgba(255,214,102,.5);box-shadow:0 6px 20px rgba(0,0,0,.35);animation:achIn .35s ease-out;transition:opacity .5s,transform .5s}"
+      + ".ach-pop.out{opacity:0;transform:translateX(30px)}.ach-pop small{display:block;color:#ffd666;font-size:11px}.ach-pop b{font-size:14px}"
+      + ".ach-i{font-size:26px;line-height:1;width:32px;text-align:center}@keyframes achIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}"
+      + ".ach-list{max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:6px 0}.ach-row{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;background:rgba(127,127,127,.12);opacity:.62}.ach-row.ok{opacity:1;background:rgba(255,214,102,.16)}.ach-row b{display:block;font-size:13px}.ach-row small{font-size:12px;opacity:.85}"
+      + "@media (max-width:700px){#ach-tray{bottom:200px;right:8px}.ach-pop{min-width:0;max-width:72vw}}";
+    document.head.append(css);
+    if (K.addButton) K.addButton("achieve", "🏆", L("업적", "Achievements"), open);
+    attend(); setTimeout(check, 2000);
+  });
+  // 걸은 거리, 운전 거리, 밤과 비 산책, 새벽
+  let lx = null, lz = null, t = 0;
+  K.onFrame((dt, end) => {
+    if (!end || (t += dt) < .5) return; t = 0;
+    const P = K.player; if (!P) return;
+    const driving = !!K.vehicles?.active;
+    if (lx !== null) {
+      const d = Math.hypot(P.pos.x - lx, P.pos.z - lz);
+      if (d > .05 && d < (driving ? 40 : 15)) {
+        if (driving) count("drive", d);
+        else {
+          count("walk", d);
+          if (K.clock?.night) count("nightwalk", d);
+          const w = K.weather?.state || K.weather; if (w && (w.kind === "rain" || w.kind === "snow")) count("rainwalk", d);
+        }
+      }
+    }
+    lx = P.pos.x; lz = P.pos.z;
+    const h = K.clock?.hour; if (h >= 5 && h < 6 && !n("sunrise")) count("sunrise");
+  });
+  K.achieve = { get state() { return st; }, list: A, count, check, open };
+})();

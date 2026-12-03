@@ -306,6 +306,34 @@
 
     /* 이동 + 충돌(건물 바닥 다각형 안으로 못 들어감, 축별로 미끄러지기) */
     let walkT = 0, gaitAmount = 0, saveT = 0, doorView = 0, doorDistance = 5, camSmooth = null;
+    // 나무 잎과 랜드마크(정문, 탑)가 카메라를 가리면 앞으로 당긴다. 나무는 6m 칸 격자로, 랜드마크는 광선으로 4프레임마다 본다
+    let occT = 0, occD = Infinity, treeGrid = null;
+    const occRay = new T.Raycaster(), occO = new T.Vector3(), occV = new T.Vector3();
+    function occlusion(fx, fy, fz, yaw, pitch, dist) {
+      const ch = Math.cos(pitch), dx = Math.sin(yaw) * ch, dz = Math.cos(yaw) * ch, dy = Math.sin(pitch);
+      let best = Infinity;
+      if (K.trees?.points?.length) {
+        if (!treeGrid) {
+          treeGrid = new Map();
+          for (const t of K.trees.points) { const k = Math.floor(t[0] / 6) + "," + Math.floor(t[1] / 6); if (!treeGrid.has(k)) treeGrid.set(k, []); treeGrid.get(k).push([t[0], K.hAt(t[0], t[1]) + 4 * t[2], t[1], 2.4 * 1.2 * t[2] + .5]); }
+        }
+        for (let d = 1.5; d < dist && d < best; d += 1) {
+          const x = fx + dx * d, y = fy + dy * d, z = fz + dz * d, gx = Math.floor(x / 6), gz = Math.floor(z / 6);
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of treeGrid.get((gx + i) + "," + (gz + j)) || []) if ((x - t[0]) ** 2 + (y - t[1]) ** 2 * .6 + (z - t[2]) ** 2 < t[3] * t[3]) best = Math.min(best, d);
+        }
+      }
+      const L = K.campusLandmarks;
+      const near = (L?.list || []).filter(m => Math.hypot(m.x - fx, m.z - fz) < dist + m.r + 10);
+      if (L?.mesh && near.length) {  // 가까운 랜드마크가 있을 때만. 가운데와 양옆(카메라 화면 폭) 세 줄
+        const objs = [L.mesh]; for (const m of near) if (m.model) objs.push(m.model);
+        const sx = Math.cos(yaw) * 1.4, sz = -Math.sin(yaw) * 1.4;
+        for (const k of [0, 1, -1]) {
+          occRay.set(occO.set(fx + sx * k * .3, fy, fz + sz * k * .3), occV.set(dx + sx * k / dist, dy, dz + sz * k / dist).normalize()); occRay.far = dist;
+          const hit = occRay.intersectObjects(objs, true)[0]; if (hit) best = Math.min(best, hit.distance);
+        }
+      }
+      return best === Infinity ? Infinity : Math.max(1.8, best - 1);
+    }
     const footBlocked = (x, z) => blocked(x, z, !!K.waterbirds?.possessed) || K.vehicles.occupiedAt(x, z);
     function walk(input, seconds) {
       const length = Math.hypot(input.x, input.z);
@@ -409,6 +437,8 @@
           if (B && focusY + sp * d < B.top + .5 && !B.b?.thin) { camDist = Math.max(2.2, d - 1.2); break; }
         }
       }
+      if (entry || driving) occD = Infinity; else if ((occT++ & 3) === 0) occD = occlusion(focusX, focusY, focusZ, cp.yaw, pitch, dist);
+      camDist = Math.min(camDist, occD);
       camSmooth = camSmooth == null ? camDist : camDist < camSmooth ? camDist : camSmooth + (camDist - camSmooth) * Math.min(1, dt * 3);
       const hd = Math.cos(pitch) * camSmooth;
       const cx = focusX + Math.sin(cp.yaw) * hd, cz = focusZ + Math.cos(cp.yaw) * hd;

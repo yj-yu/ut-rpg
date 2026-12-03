@@ -2,6 +2,7 @@
 // 들어오는 말 {t:"say", text, school, room?} → 모두에게 {t:"chat", id, at, name, color, school, room, text}.
 // 접속하면 최근 80개({t:"history", list})와 접속자 수({t:"who", n, schools:{id:n}})를 받는다.
 // 친구 쪽지 {t:"dm", to:여권 id, text} → 받는 사람이 나를 친구로 더해 뒀을 때만 {t:"dm"}, 보낸 쪽에 {t:"dmSent", ok}.
+// 마음 {t:"heart", id} → 모두에게 {t:"heart", id, n}, 말한 사람에게 {t:"hearted", id, n}. 한 사람이 한 말에 한 번, 0.7초에 한 번, 자기 말은 안 됨.
 // 신고 {t:"report", id} → 서로 다른 주소 셋이면 30분 말 막기와 {t:"hide", k}. 말마다 보낸 사람 열쇠 k(소금 섞은 해시)가 붙는다.
 // 지키는 것: 글 200자, 이름 12자, 1.5초에 한 번, 1분에 20번. 제어문자와 꺾쇠는 지운다(표시도 textContent로만).
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, n);
@@ -29,7 +30,7 @@ const SALT = Math.random().toString(36).slice(2);
 function key(s) { let h = 2166136261; for (const ch of SALT + s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
 
 export class ChatHubCore {
-  constructor(visits = new MemoryVisits()) { this.muted = new Map(); this.reports = new Map(); this.clients = new Set(); this.history = []; this.seq = 0; this.visits = visits; this.perIp = new Map(); this.ipWeek = ""; this.cache = null; }
+  constructor(visits = new MemoryVisits()) { this.muted = new Map(); this.reports = new Map(); this.clients = new Set(); this.history = []; this.hearts = new Map(); this.seq = 0; this.visits = visits; this.perIp = new Map(); this.ipWeek = ""; this.cache = null; }
   visit(school, pid, ip, now) {
     if (school === "hub" || !PID.test(pid || "")) return;
     const week = weekKey(now);
@@ -53,7 +54,7 @@ export class ChatHubCore {
     const c = {
       send, name: clean(params.get("name"), 12) || "학생", color: COLOR.test(params.get("color") || "") ? params.get("color") : "#5b8def",
       school: ID.test(params.get("school") || "") ? params.get("school") : "hub", room: clean(params.get("room"), 24).toLowerCase(), last: 0, minute: now, count: 0,
-      pid: PID.test(params.get("pid") || "") ? params.get("pid") : "", hide: params.get("hide") === "1", friends: null, lastFriends: 0, lastReport: -Infinity
+      pid: PID.test(params.get("pid") || "") ? params.get("pid") : "", hide: params.get("hide") === "1", friends: null, lastFriends: 0, lastReport: -Infinity, lastHeart: -Infinity
     };
     c.ipKey = key("ip:" + (ip || Math.random())); c.k = c.pid ? key("p:" + c.pid) : c.ipKey;
     this.clients.add(c); this.cache = null;
@@ -94,6 +95,16 @@ export class ChatHubCore {
     if (this.reports.size > 500) for (const [k, v] of this.reports) if (now - v.at > 600000) this.reports.delete(k);
     if (this.muted.size > 500) for (const [k, v] of this.muted) if (v < now) this.muted.delete(k);
   }
+  heart(c, id, now) {
+    if (now - c.lastHeart < 700) return;
+    const m = this.history.find(x => x.id === id); if (!m || !m.k || m.k === c.k) return;
+    let who = this.hearts.get(id); if (!who) { who = new Set(); this.hearts.set(id, who); }
+    if (who.has(c.k) || who.has(c.ipKey) || who.size >= 999) return;
+    c.lastHeart = now; who.add(c.k); who.add(c.ipKey); m.h = (m.h || 0) + 1;
+    this.broadcast({ t: "heart", id, n: m.h });
+    for (const o of this.clients) if (o.k === m.k) o.send({ t: "hearted", id, n: m.h, text: m.text.slice(0, 40) });
+    if (this.hearts.size > 120) { const keep = new Set(this.history.map(x => x.id)); for (const k of this.hearts.keys()) if (!keep.has(k)) this.hearts.delete(k); }
+  }
   message(c, p, now) {
     if (!p || typeof p !== "object") return;
     if (p.t === "hello") { // 이름, 방이 바뀌었을 때
@@ -110,6 +121,7 @@ export class ChatHubCore {
       return this.where(c);
     }
     if (p.t === "report") return this.report(c, p.id, now);
+    if (p.t === "heart") return this.heart(c, p.id, now);
     if (p.t !== "say" && p.t !== "dm") return;
     if (this.isMuted(c, now)) return c.send({ t: "muted", until: Math.max(this.muted.get(c.k) || 0, this.muted.get(c.ipKey) || 0) });
     const text = clean(p.text, 200); if (!text) return;

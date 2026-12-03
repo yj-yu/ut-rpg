@@ -27,6 +27,11 @@ const { chromium } = require("playwright");
     await until(b.page, () => window.__g.social.pings >= 1);
     await a.page.evaluate(() => window.__g.chat.say("여기 분수대 앞!"));
     await until(b.page, () => window.__g.social.made >= 2);
+    // 채팅 마음: b가 a의 말에 ❤️를 누르면 a에게 알림이 간다
+    await a.page.evaluate(() => { window.__hearts = 0; window.__g.on("chatHearted", () => window.__hearts++); });
+    await b.page.evaluate(() => { const m = window.__g.chat.list.filter(x => x.text === "여기 분수대 앞!").pop(); window.__g.chat.send({ t: "heart", id: m.id }); });
+    await until(a.page, () => window.__hearts >= 1);
+    await until(b.page, () => (window.__g.chat.list.find(x => x.text === "여기 분수대 앞!") || {}).h === 1);
     await b.page.evaluate(() => { const [id] = window.__g.net.peers.keys(); window.__g.social.follow(id); window.__g.social.open(); });
     await b.page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__g.closeCard?.(); document.getElementById("card").hidden = true; window.__g.social.emote(4); window.__g.social.open(); });
     await b.page.waitForTimeout(600);

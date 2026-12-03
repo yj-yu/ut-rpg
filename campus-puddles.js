@@ -1,0 +1,59 @@
+/* campus-puddles.js: 비로 땅이 젖으면(KRPG.weather.wet) 길 위에 웅덩이가 생긴다. 웅덩이는 하늘 색(안개 색)을 비춰
+   반짝이고, 마르면 다시 사라진다. 자리는 길을 따라 처음 한 번만 정하고, 내 둘레 것만 그린다(50m 넘게 움직이면 다시 고른다). 모양이 조금씩 다른 납작한 원판 InstancedMesh 하나
+   (그리기 호출 1번). 땅이 마르면 숨긴다. API: KRPG.puddles {mesh, count, spots} */
+(function () {
+  "use strict";
+  const K = window.KRPG;
+  K.onBuilt(function () {
+    const T = K.T, D = K.D; if (!D || !K.hAt) return;
+    const MAX = K.tier === "low" ? 110 : 220, rx = /^(tertiary|secondary|primary|residential|service|unclassified|living_street|footway|pedestrian|path)$/;
+    // 길을 따라 16m마다 후보를 두고 그중 4할쯤에 웅덩이 자리를 정해 둔다(늘 같은 자리). 그리는 것은 내 둘레 170m 안 것만
+    const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const all = [];
+    (D.r || []).forEach((r, ri) => {
+      if (!rx.test(r.t) || !r.p) return;
+      const half = /^(footway|pedestrian|path)$/.test(r.t) ? .8 : r.t === "service" ? 1.8 : 3;
+      for (let i = 1; i < r.p.length; i++) {
+        const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], len = Math.hypot(bx - ax, bz - az); if (len < 2) continue;
+        const nx = -(bz - az) / len, nz = (bx - ax) / len;
+        for (let s = 8, k = 0; s < len; s += 16, k++) {
+          const h = hash(ri * 31 + i, k); if (h > .42) continue;
+          const f = s / len, off = (hash(k, ri + i) * 2 - 1) * half * .7, x = ax + (bx - ax) * f + nx * off, z = az + (bz - az) * f + nz * off;
+          all.push([x, z, 1.8 + hash(x, z) * 3.2, .45 + hash(z, x) * .45, hash(x + 1, z) * Math.PI]);
+        }
+      }
+    });
+    if (!all.length) return;
+    // 가장자리가 흐린 둥근 웅덩이 그림
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31); grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(.6, "rgba(255,255,255,.85)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+    const mat = new T.MeshBasicMaterial({ map: tex, color: new T.Color(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, MAX);
+    const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+    mesh.name = "puddles"; mesh.renderOrder = 1; mesh.visible = false; mesh.frustumCulled = false; mesh.count = 0;
+    K.scene.add(mesh); const state = K.puddles = { mesh, count: 0, spots: all.length };
+    let cx = 1e9, cz = 1e9;
+    function place(px, pz) {
+      cx = px; cz = pz; let n = 0;
+      for (const [x, z, w, a, yaw] of all) {
+        if (n >= MAX) break;
+        if (Math.abs(x - px) > 170 || Math.abs(z - pz) > 170) continue;
+        Q.setFromAxisAngle(UP, yaw); P.set(x, K.hAt(x, z) + .1, z); M.compose(P, Q, S.set(w, 1, w * a)); mesh.setMatrixAt(n++, M);
+      }
+      mesh.count = state.count = n; mesh.instanceMatrix.needsUpdate = true;
+    }
+    const sky = new T.Color(), dark = new T.Color("#2a333d");
+    let acc = 0;
+    K.onFrame(function (dt) {
+      if ((acc += dt) < .25) return; acc = 0;
+      const wet = K.weather?.wet || 0;
+      mesh.visible = wet > .35 && !K.inside;
+      if (!mesh.visible) return;
+      const pp = K.player?.pos; if (pp && Math.hypot(pp.x - cx, pp.z - cz) > 50) place(pp.x, pp.z);
+      // 하늘(안개) 색을 비추되 조금 어둡게, 젖을수록 진하게
+      sky.copy(K.scene.fog ? K.scene.fog.color : dark); mat.color.copy(dark).lerp(sky, .4);
+      mat.opacity = Math.min(1, (wet - .35) / .4) * .72;
+    });
+  });
+})();

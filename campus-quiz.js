@@ -81,5 +81,6 @@
     document.head.append(css);
     (K.helpLines = K.helpLines || []).push(L("⭕ 도서관 건물 카드에서 하루 다섯 문제 캠퍼스 OX 퀴즈.", "⭕ Five campus true-or-false questions a day from the library card."));
   });
+  K.onBuilt(() => { if (K.fun) K.fun.add({ id: "quiz", icon: "⭕", t: ["캠퍼스 OX 퀴즈", "Campus true or false"], d: ["학교 상식 하루 다섯 문제", "Five campus facts a day"], fn: open, badge: () => st.date === today() && st.done >= N ? L("오늘 끝", "Done") : "" }); });
   K.quiz = { open, make, fake, get state() { return st; }, get facts() { return facts; } };
 })();

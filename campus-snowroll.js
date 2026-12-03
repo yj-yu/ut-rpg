@@ -1,4 +1,4 @@
-/* campus-snowroll.js: 눈사람 만들기. 눈이 쌓인 날(KRPG.weather.snow > .3) G(휴대폰은 ⛄ 단추)로 눈덩이를 굴리기 시작한다.
+/* campus-snowroll.js: 눈사람 만들기. 눈이 쌓인 날(KRPG.weather.snow > .3) H(휴대폰은 ⛄ 단추)로 눈덩이를 굴리기 시작한다.
    걸을수록 눈덩이가 커지고, 한 번 더 누르면 몸통을 내려놓는다. 두 번째로 굴린 머리를 몸통 옆에서 얹으면 눈사람 완성(숯 눈, 당근 코).
    크기만큼 XP(하루 다섯 개까지). 만든 눈사람은 이번 접속 동안 그 자리에 서 있고, 눈이 녹으면 같이 사라진다.
    공 하나(구 메시, 재질 공유) + 눈사람마다 메시 넷, 많아야 다섯. 저장 "<학교id>.snowroll" {day, made, total, big}
@@ -52,15 +52,15 @@
   K.onBuilt(() => {
     T = K.T; sphere = new T.SphereGeometry(1, 16, 12);
     snowMat = new T.MeshStandardMaterial({ color: "#f4f7fb", roughness: .95 }); coalMat = new T.MeshStandardMaterial({ color: "#1b1b1e", roughness: .8 }); carrotMat = new T.MeshStandardMaterial({ color: "#f07a22", roughness: .7 });
-    btn = document.createElement("button"); btn.type = "button"; btn.id = "snowroll-btn"; btn.hidden = true; btn.textContent = "⛄"; btn.title = L("눈덩이 굴리기 (G)", "Roll a snowball (G)"); btn.setAttribute("aria-label", btn.title);
+    btn = document.createElement("button"); btn.type = "button"; btn.id = "snowroll-btn"; btn.hidden = true; btn.textContent = "⛄"; btn.title = L("눈덩이 굴리기 (H)", "Roll a snowball (H)"); btn.setAttribute("aria-label", btn.title);
     btn.onclick = () => { btn.blur(); press(); }; (document.getElementById("hud") || document.body).append(btn);
     const css = document.createElement("style");
     css.textContent = "#snowroll-btn{position:fixed;right:16px;bottom:200px;z-index:8;width:54px;height:54px;border:0;border-radius:50%;background:rgba(240,246,252,.92);font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.3)}#snowroll-btn[hidden]{display:none}";
     document.head.append(css);
-    (K.helpLines = K.helpLines || []).push(L("⛄ 눈 쌓인 날 G로 눈덩이를 굴려 눈사람 만들기.", "⛄ On snowy days press G to roll snowballs and build a snowman."));
+    (K.helpLines = K.helpLines || []).push(L("⛄ 눈 쌓인 날 H로 눈덩이를 굴려 눈사람 만들기.", "⛄ On snowy days press H to roll snowballs and build a snowman."));
   });
   addEventListener("keydown", e => {
-    if (e.code !== "KeyG" || e.repeat || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
+    if (e.code !== "KeyH" || e.repeat || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
     if (!ok() && !ball && !base) return; press();
   });
   let tick = 0;

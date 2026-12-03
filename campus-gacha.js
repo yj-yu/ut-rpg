@@ -64,5 +64,6 @@
     document.head.append(css);
     (K.helpLines = K.helpLines || []).push(L("🎰 주운 코인으로 식당 건물 카드의 굿즈 뽑기를 돌릴 수 있다. 20종 모으기.", "🎰 Spend picked-up coins on merch capsules from a cafeteria card. Collect all 20."));
   });
+  K.onBuilt(() => { if (K.fun) K.fun.add({ id: "gacha", icon: "🎰", t: ["굿즈 뽑기", "Merch capsules"], d: ["코인 8개로 학교 굿즈 20종 모으기", "Spend 8 coins, collect 20 merch items"], fn: open }); });
   K.gacha = { pull, open, wallet, ITEMS, give(n) { st.spent -= n; save(); }, get state() { return st; } };
 })();

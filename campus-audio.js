@@ -63,6 +63,9 @@
     toggle() { on = !on; try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {} if (ctx) master.gain.value = on ? .5 : 0; else start(); return on; }
   };
   addEventListener("pointerdown", start, { once: true }); addEventListener("keydown", start, { once: true });
+  // 휴대폰에서 다른 앱으로 가면 소리를 멈추고(엔진 소리가 뒤에서 계속 나지 않게), 돌아오면 다시. iOS는 전화 등으로 끊긴 뒤 다음 손가락에 깨운다
+  document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else if (on) ctx.resume().catch(() => {}); });
+  addEventListener("pointerdown", () => { if (ctx && on && ctx.state !== "running" && !document.hidden) ctx.resume().catch(() => {}); });
   K.on("xp", () => blip(880, .12, "sine", .08, 1320));
   K.on("levelup", () => tune([[523, 0, .2], [659, 120, .2], [784, 240, .2], [1047, 360, .45]]));
   K.on("quest", () => tune([[659, 0, .15], [988, 140, .35]]));

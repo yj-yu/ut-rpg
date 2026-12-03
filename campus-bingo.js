@@ -25,6 +25,7 @@
     { id: "goal", ev: "goal", goal: 1, i: "⚽", t: ["운동장에서 한 골", "Score a goal"], ok: () => !!(K.soccer && K.soccer.pitches.length) },
     { id: "firework", ev: "firework", goal: 1, i: "🎆", t: ["불꽃 한 발", "Launch a firework"] },
     { id: "kite", ev: "kite", goal: 1, i: "🪁", t: ["연을 30m 위로", "Fly a kite past 30 m"] },
+    { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }
   ];
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -72,7 +73,7 @@
     const css = document.createElement("style");
     css.textContent = ".bg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px auto;max-width:360px}.bg{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;border-radius:10px;border:2px dashed rgba(127,127,127,.5);background:rgba(127,127,127,.1);text-align:center}.bg span{font-size:26px;line-height:1}.bg small{font-size:11px;line-height:1.2}.bg.on{border:2px solid #ffd447;background:rgba(255,212,71,.22)}.bg.on span{filter:drop-shadow(0 0 4px #ffd447)}";
     document.head.append(css);
-    if (K.addButton) K.addButton("bingo", "🎲", L("이번 주 빙고", "Weekly bingo"), open);
+    if (K.fun) K.fun.add({ id: "bingo", icon: "🎲", t: ["이번 주 빙고", "Weekly bingo"], d: ["작은 할 일 아홉 칸, 줄마다 XP", "Nine small tasks, XP for every line"], fn: open, badge: () => st.lines.length ? L(`${st.lines.length}줄`, `${st.lines.length} lines`) : "" }); else if (K.addButton) K.addButton("bingo", "🎲", L("이번 주 빙고", "Weekly bingo"), open);
     (K.helpLines = K.helpLines || []).push(L("🎲 이번 주 빙고: 칸마다 작은 할 일, 한 줄마다 XP.", "🎲 Weekly bingo: small tasks per square, XP for every line."));
   });
   K.bingo = { open, bump, POOL, get state() { return st; } };

@@ -81,6 +81,7 @@ module.exports = async ({ browser, base, out }) => {
   {
     const { page, errs } = await boot({ width: 390, height: 844 }, true);
     await page.click("#hx-map"); await page.waitForTimeout(600);
+    if (await page.evaluate(() => document.activeElement && document.activeElement.tagName === "INPUT")) throw Error("map search got focus on touch (keyboard would pop up)");
     const px = () => page.evaluate(() => { const c = document.getElementById("gk-map-canvas"); const d = c.getContext("2d").getImageData(c.width / 2 - 40, c.height / 2 - 40, 80, 80).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s; });
     const a = await px(); await page.click("#kaist-map .mb-mapzoom button"); await page.waitForTimeout(400);
     if (a === await px()) throw Error("map zoom button did nothing");

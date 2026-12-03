@@ -31,6 +31,14 @@
   }
   classes();
   addEventListener("resize", classes);
+  // 창(dialog)을 열면 브라우저가 첫 입력칸에 초점을 줘 휴대폰 글자판이 바로 뜬다(큰 지도 검색칸). 손가락 기기에서는 그 자동 초점만 거둔다.
+  // 창을 연 코드가 바로 다음에 직접 focus()하는 칸(사진 설명 등)은 그대로 뜬다
+  const D = window.HTMLDialogElement && HTMLDialogElement.prototype;
+  if (D && D.showModal && !D.showModal.mbWrapped) {
+    const orig = D.showModal;
+    D.showModal = function () { const r = orig.apply(this, arguments); if (touch() && typing() && this.contains(document.activeElement)) document.activeElement.blur(); return r; };
+    D.showModal.mbWrapped = true;
+  }
   // 글자판 높이를 --mb-kb로: 채팅 창 같은 아래 판을 글자판 위로 올린다
   const vv = window.visualViewport;
   if (vv) {

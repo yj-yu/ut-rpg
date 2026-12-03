@@ -49,7 +49,7 @@
   }
   K.onBuilt(() => {
     build();
-    if (K.addButton) K.addButton("fireworks", "🎆", L("불꽃놀이", "Fireworks"), () => launch());
+    if (K.fun) K.fun.add({ id: "fireworks", icon: "🎆", t: ["불꽃놀이", "Fireworks"], d: ["하루 한 발 공짜, 그다음 코인 3개", "One free a day, then 3 coins"], fn: () => launch(), badge: () => st.day !== new Date().toDateString() || !st.free ? L("공짜 1", "1 free") : "" }); else if (K.addButton) K.addButton("fireworks", "🎆", L("불꽃놀이", "Fireworks"), () => launch());
     (K.helpLines = K.helpLines || []).push(L("🎆 불꽃놀이: 하루 한 발은 공짜, 그다음은 코인 3개. 밤에 쏘면 더 예쁘다.", "🎆 Fireworks: one free shot a day, then 3 coins each. Prettier at night."));
   });
   K.onFrame(dt => {

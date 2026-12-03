@@ -79,7 +79,7 @@
   }
   K.onBuilt(() => {
     roll();
-    if (K.addButton) K.addButton("riddle", "🗺️", L("보물 지도", "Treasure map"), open);
+    if (K.fun) K.fun.add({ id: "riddle", icon: "🗺️", t: ["수수께끼 보물 지도", "Riddle treasure map"], d: ["건물을 빗댄 수수께끼 넷", "Four riddles about campus buildings"], fn: open, badge: () => st.done ? L("완료", "Done") : st.ids.length ? `${st.step}/${st.ids.length}` : "" }); else if (K.addButton) K.addButton("riddle", "🗺️", L("보물 지도", "Treasure map"), open);
     const css = document.createElement("style"); css.textContent = ".rd-q{font-size:16px;line-height:1.5;padding:12px}"; document.head.append(css);
     (K.helpLines = K.helpLines || []).push(L("🗺️ 이번 주 수수께끼 보물 지도: 건물을 빗댄 수수께끼 넷을 풀면 보물.", "🗺️ Weekly riddle map: solve four riddles about campus buildings to find the treasure."));
   });

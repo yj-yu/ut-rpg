@@ -81,7 +81,7 @@
     const css = document.createElement("style");
     css.textContent = ".ph-img{display:block;width:100%;max-width:420px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin:6px auto 8px;box-shadow:0 4px 14px rgba(0,0,0,.3)}";
     document.head.append(css);
-    if (K.addButton) K.addButton("photohunt", "🔍", L("사진 찾기", "Photo hunt"), open);
+    if (K.fun) K.fun.add({ id: "photohunt", icon: "🔍", t: ["사진 찾기", "Photo hunt"], d: ["사진 속 자리를 찾아 같은 쪽 바라보기", "Find where the photo was taken"], fn: open, badge: () => st.done && st.day === day() ? L("오늘 끝", "Done") : "" }); else if (K.addButton) K.addButton("photohunt", "🔍", L("사진 찾기", "Photo hunt"), open);
     (K.helpLines = K.helpLines || []).push(L("🔍 사진 찾기: 사진 속 자리에 가서 같은 쪽을 바라보면 성공. 하루에 한 문제.", "🔍 Photo hunt: go to the spot in the photo and face the same way. One puzzle a day."));
   });
   K.onFrame((dt, end) => { if (!end || !target || st.done || (tick += dt) < .3) return; tick = 0; check(); });

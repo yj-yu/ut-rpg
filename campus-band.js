@@ -106,5 +106,6 @@
     const b = document.createElement("button"); b.type = "button"; b.textContent = L("🎸 합주하기", "🎸 Jam session"); b.onclick = () => { K.closeCard(); open(); }; row.append(b);
   });
   K.onBuilt(() => { (K.helpLines = K.helpLines || []).push(L("🎸 동아리 건물 카드에서 30초 리듬 합주(D F J K).", "🎸 30-second rhythm jam from a club building card (D F J K).")); });
+  K.onBuilt(() => { if (K.fun) K.fun.add({ id: "band", icon: "🎸", t: ["동아리방 합주", "Club room jam"], d: ["30초 리듬 놀이, 날마다 새 곡", "30-second rhythm game, new song daily"], fn: open }); });
   K.band = { open, start, stop, judge, song, get game() { return G; }, get state() { return st; } };
 })();

@@ -35,7 +35,7 @@
   function drop(msg) { on = false; kite.visible = tail.visible = line.visible = false; K.toast(msg); }
   K.onBuilt(() => {
     build();
-    if (K.addButton) K.addButton("kite", "🪁", L("연날리기", "Fly a kite"), toggle);
+    if (K.fun) K.fun.add({ id: "kite", icon: "🪁", t: ["연날리기", "Kite flying"], d: ["바람을 안고 걸으면 높이 오른다", "Walk into the wind to climb"], fn: toggle, badge: () => on ? L("나는 중", "Flying") : "" }); else if (K.addButton) K.addButton("kite", "🪁", L("연날리기", "Fly a kite"), toggle);
     (K.helpLines = K.helpLines || []).push(L("🪁 연날리기: 바람을 안고 걸으면 높이 오른다. 건물에 너무 붙으면 걸린다.", "🪁 Kite flying: walk into the wind to climb. Get too close to a building and it snags."));
   });
   K.onFrame(dt => {

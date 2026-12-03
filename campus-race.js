@@ -124,7 +124,7 @@
     const css = document.createElement("style");
     css.textContent = "#hud #race-chip{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:8;padding:7px 14px;border-radius:999px;background:rgba(18,26,38,.9);color:#9ff5dc;font:600 15px/1.2 ui-monospace,Menlo,monospace;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}#hud #race-chip[hidden]{display:none}@media (max-width:700px){#hud #race-chip{top:54px;font-size:13px}}";
     document.head.append(css);
-    if (K.addButton) K.addButton("race", "🏁", L("캠퍼스 달리기", "Campus race"), openCard);
+    if (K.fun) K.fun.add({ id: "race", icon: "🏁", t: ["캠퍼스 달리기", "Campus race"], d: ["오늘의 고리 코스, 걷기와 차 기록", "Today's ring course, on foot or by car"], fn: openCard }); else if (K.addButton) K.addButton("race", "🏁", L("캠퍼스 달리기", "Campus race"), openCard);
     (K.helpLines = K.helpLines || []).push(L("🏁 캠퍼스 달리기: 하루마다 바뀌는 고리 코스. 걷기와 차 기록이 따로, 메달은 금 은 동.", "🏁 Campus race: a ring course that changes daily. Separate records on foot and by car, gold, silver and bronze medals."));
   });
   K.onFrame((dt, end) => {

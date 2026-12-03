@@ -11,6 +11,8 @@
     ["아메리카노", "Americano", "☕", 1.25, 70], ["치킨마요덮밥", "Chicken mayo rice bowl", "🍗", 1.16, 130],
     ["떡볶이", "Tteokbokki", "🌶️", 1.17, 110], ["순두부찌개", "Soft tofu stew", "🥘", 1.12, 200]
   ];
+  // 학교별 지역 메뉴(학교 데이터): SCHOOL.menu = [[한국어, English, 아이콘, 속도 배수, 초], ...]
+  if (Array.isArray(window.SCHOOL.menu)) MENU.push(...window.SCHOOL.menu.filter(m => Array.isArray(m) && m.length >= 5));
   let st = { day: -1, meals: 0, eaten: {} }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   let buff = 0, mul = 1;

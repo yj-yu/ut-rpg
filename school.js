@@ -136,6 +136,26 @@ window.SCHOOL = {
    "rx": "IT관|ICT관|정보관",
    "goal": 3,
    "xp": 90
+  },
+  {
+   "id": "theater",
+   "t": [
+    "국원노천극장 계단에 앉아 쉬기",
+    "Rest on the steps of the Gukwon open-air theater"
+   ],
+   "rx": "국원노천극장",
+   "goal": 1,
+   "xp": 40
+  },
+  {
+   "id": "startup",
+   "t": [
+    "창업 건물 두 곳 둘러보기",
+    "Tour the two startup buildings"
+   ],
+   "rx": "창업",
+   "goal": 2,
+   "xp": 60
   }
  ],
  "testBuilding": "대학본부"

@@ -37,7 +37,10 @@
     scene.background = SKY; scene.fog = new T.Fog(SKY, 250, MOBILE ? 900 : 1500);
     const camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 4000);
     K.renderer = renderer; K.scene = scene; K.camera = camera;
-    addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+    // 휴대폰 세로 화면은 가로 시야가 너무 좁아(55도 세로면 가로 27도) 땅만 보인다: 세로일 때 세로 시야를 넓힌다(최대 72도)
+    const fitFov = () => { const a = innerWidth / innerHeight; camera.fov = a < 1 ? Math.min(72, 55 / Math.sqrt(a)) : 55; };
+    fitFov(); camera.updateProjectionMatrix();
+    addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; fitFov(); camera.updateProjectionMatrix(); });
 
     /* 빛: 해(그림자는 플레이어 둘레만 따라다닌다), 하늘광 */
     const hemi = new T.HemisphereLight("#dbeaff", "#6b7a55", 1.1); scene.add(hemi, new T.AmbientLight("#ffffff", .45));

@@ -30,7 +30,7 @@
   };
 
   const items = []; // {x, z, gold, i(배지 번호 또는 코인 번호), on}
-  let mesh = null, combo = 0, comboT = 0, sparkle = null, sparkCool = 0, built = false;
+  let magnetUntil = 0, mesh = null, combo = 0, comboT = 0, sparkle = null, sparkCool = 0, built = false;
   function place() {
     if (!built) return;
     const inb = K.buildings.filter(B => B.b.in);
@@ -98,7 +98,7 @@
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (!P || !end || (tick += dt) < .1) return; tick = 0;
-    const R = K.vehicles?.active ? 4.2 : 2.1; let nearGold = Infinity;
+    const R = (K.vehicles?.active ? 4.2 : 2.1) * (magnetUntil > performance.now() ? 4 : 1); let nearGold = Infinity; // 보상 상자 자석이면 반경 4배
     for (const it of items) {
       if (!it.on) continue;
       const d = Math.hypot(it.x - P.x, it.z - P.z);
@@ -115,6 +115,6 @@
   });
   K.coins = {
     get state() { return st; }, get items() { return items; }, place,
-    left: () => items.filter(o => !o.gold && o.on).length, gold: () => Object.keys(st.gold).length, NG, NC
+    magnet(sec) { magnetUntil = performance.now() + sec * 1000; }, left: () => items.filter(o => !o.gold && o.on).length, gold: () => Object.keys(st.gold).length, NG, NC
   };
 })();

@@ -207,3 +207,6 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #campus-social .cf-dm-log .me{text-align:right;opacity:.85}
 #hud #campus-groupshot{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:20;padding:14px 22px;border-radius:16px;background:rgba(18,26,38,.88);color:#fff;font-size:22px;font-weight:700;pointer-events:none}
 #campus-social .cs-peer .cs-five{background:#c48a12}
+#campus-chat .cc-act{display:flex;gap:6px;margin:2px 0 6px}
+#campus-chat .cc-act button{flex:1;border:0;border-radius:8px;padding:6px;background:rgba(255,255,255,.12);color:inherit;cursor:pointer;font-size:12px}
+#campus-chat .cc-unmute{margin-left:8px;border:0;background:none;color:#9cc2ff;text-decoration:underline;cursor:pointer;font-size:12px}#campus-chat .cc-unmute[hidden]{display:none}

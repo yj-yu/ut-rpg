@@ -2,6 +2,7 @@
 // 들어오는 말 {t:"say", text, school, room?} → 모두에게 {t:"chat", id, at, name, color, school, room, text}.
 // 접속하면 최근 80개({t:"history", list})와 접속자 수({t:"who", n, schools:{id:n}})를 받는다.
 // 친구 쪽지 {t:"dm", to:여권 id, text} → 받는 사람이 나를 친구로 더해 뒀을 때만 {t:"dm"}, 보낸 쪽에 {t:"dmSent", ok}.
+// 신고 {t:"report", id} → 서로 다른 주소 셋이면 30분 말 막기와 {t:"hide", k}. 말마다 보낸 사람 열쇠 k(소금 섞은 해시)가 붙는다.
 // 지키는 것: 글 200자, 이름 12자, 1.5초에 한 번, 1분에 20번. 제어문자와 꺾쇠는 지운다(표시도 textContent로만).
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, n);
 const ID = /^[a-z0-9-]{2,24}$/;
@@ -23,9 +24,12 @@ export class MemoryVisits {
   counts(week) { const o = {}; for (const [k, v] of this.n) { const [w, s] = k.split("|"); if (w === week) o[s] = v; } return o; }
 }
 const PID = /^[a-z0-9]{6,24}$/;
+// 보낸 사람 열쇠: 여권 id나 접속 주소를 이 서버만 아는 소금과 섞어 만든 짧은 글자(원래 값은 드러나지 않는다). 숨기기와 신고에 쓴다.
+const SALT = Math.random().toString(36).slice(2);
+function key(s) { let h = 2166136261; for (const ch of SALT + s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
 
 export class ChatHubCore {
-  constructor(visits = new MemoryVisits()) { this.clients = new Set(); this.history = []; this.seq = 0; this.visits = visits; this.perIp = new Map(); this.ipWeek = ""; this.cache = null; }
+  constructor(visits = new MemoryVisits()) { this.muted = new Map(); this.reports = new Map(); this.clients = new Set(); this.history = []; this.seq = 0; this.visits = visits; this.perIp = new Map(); this.ipWeek = ""; this.cache = null; }
   visit(school, pid, ip, now) {
     if (school === "hub" || !PID.test(pid || "")) return;
     const week = weekKey(now);
@@ -49,8 +53,9 @@ export class ChatHubCore {
     const c = {
       send, name: clean(params.get("name"), 12) || "학생", color: COLOR.test(params.get("color") || "") ? params.get("color") : "#5b8def",
       school: ID.test(params.get("school") || "") ? params.get("school") : "hub", room: clean(params.get("room"), 24).toLowerCase(), last: 0, minute: now, count: 0,
-      pid: PID.test(params.get("pid") || "") ? params.get("pid") : "", hide: params.get("hide") === "1", friends: null, lastFriends: 0
+      pid: PID.test(params.get("pid") || "") ? params.get("pid") : "", hide: params.get("hide") === "1", friends: null, lastFriends: 0, lastReport: -Infinity
     };
+    c.ipKey = key("ip:" + (ip || Math.random())); c.k = c.pid ? key("p:" + c.pid) : c.ipKey;
     this.clients.add(c); this.cache = null;
     this.visit(c.school, params.get("pid"), ip, now);
     send({ t: "history", list: this.history });
@@ -72,6 +77,23 @@ export class ChatHubCore {
     this.broadcast({ t: "who", n: this.clients.size, schools });
   }
   broadcast(m) { for (const c of this.clients) c.send(m); }
+  isMuted(c, now) { return (this.muted.get(c.k) || 0) > now || (this.muted.get(c.ipKey) || 0) > now; }
+  // 신고: 서로 다른 세 사람(접속 주소 기준)이 10분 안에 같은 사람의 말을 신고하면 30분 동안 말을 못 하고, 그 사람 말은 기록에서 지운다.
+  report(c, id, now) {
+    if (now - c.lastReport < 5000) return c.send({ t: "slow" });
+    c.lastReport = now;
+    const m = this.history.find(x => x.id === id); if (!m || !m.k || m.k === c.k) return;
+    const from = [...this.clients].find(o => o.k === m.k);
+    let r = this.reports.get(m.k); if (!r || now - r.at > 600000) { r = { at: now, who: new Set() }; this.reports.set(m.k, r); }
+    r.who.add(c.ipKey); c.send({ t: "reported", id });
+    if (r.who.size >= 3) {
+      const until = now + 1800000; this.muted.set(m.k, until); if (from) this.muted.set(from.ipKey, until);
+      this.reports.delete(m.k); this.history = this.history.filter(x => x.k !== m.k);
+      this.broadcast({ t: "hide", k: m.k });
+    }
+    if (this.reports.size > 500) for (const [k, v] of this.reports) if (now - v.at > 600000) this.reports.delete(k);
+    if (this.muted.size > 500) for (const [k, v] of this.muted) if (v < now) this.muted.delete(k);
+  }
   message(c, p, now) {
     if (!p || typeof p !== "object") return;
     if (p.t === "hello") { // 이름, 방이 바뀌었을 때
@@ -87,7 +109,9 @@ export class ChatHubCore {
       c.lastFriends = now; c.friends = new Set(p.pids.filter(x => typeof x === "string" && PID.test(x)).slice(0, 40));
       return this.where(c);
     }
+    if (p.t === "report") return this.report(c, p.id, now);
     if (p.t !== "say" && p.t !== "dm") return;
+    if (this.isMuted(c, now)) return c.send({ t: "muted", until: Math.max(this.muted.get(c.k) || 0, this.muted.get(c.ipKey) || 0) });
     const text = clean(p.text, 200); if (!text) return;
     if (now - c.last < 1500) return c.send({ t: "slow" });
     if (now - c.minute > 60000) { c.minute = now; c.count = 0; }
@@ -96,11 +120,11 @@ export class ChatHubCore {
     if (p.t === "dm") { // 친구 쪽지: 받는 사람이 보낸 사람을 친구로 더해 둔 경우에만, 지금 접속한 곳으로만(저장하지 않는다)
       if (!c.pid || !PID.test(p.to || "") || p.to === c.pid) return;
       let n = 0;
-      const m = { t: "dm", at: now, from: c.pid, name: c.name, color: c.color, school: c.school, text };
+      const m = { t: "dm", at: now, k: c.k, from: c.pid, name: c.name, color: c.color, school: c.school, text };
       for (const o of this.clients) if (o.pid === p.to && o.friends && o.friends.has(c.pid)) { o.send(m); n++; }
       return c.send({ t: "dmSent", to: p.to, ok: n > 0, text });
     }
-    const m = { t: "chat", id: ++this.seq, at: now, name: c.name, color: c.color, school: c.school, room: c.room, text };
+    const m = { t: "chat", id: ++this.seq, at: now, name: c.name, color: c.color, school: c.school, room: c.room, text, k: c.k };
     this.history.push(m); if (this.history.length > 80) this.history.shift();
     this.broadcast(m);
   }

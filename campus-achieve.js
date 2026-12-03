@@ -35,6 +35,7 @@
     { id: "hide1", icon: "🐾", t: ["숨바꼭질 시작", "Hide and seek"], d: ["숨은 고양이 찾기", "Find a hidden cat"], xp: 40, goal: 1, val: () => K.hideseek ? K.hideseek.state.n : 0 },
     { id: "hide6", icon: "🐈‍⬛", t: ["고양이 탐정", "Cat detective"], d: ["숨은 고양이 여섯 종류 찾기", "Find 6 different hidden cats"], xp: 200, goal: 6, val: () => K.hideseek ? Object.keys(K.hideseek.state.found).length : 0 },
     { id: "rush5", icon: "🛵", t: ["야식 배달 에이스", "Late-night delivery ace"], d: ["배달 러시 한 판에 다섯 건", "Make 5 deliveries in one rush"], xp: 120, goal: 5, val: () => K.rush ? K.rush.state.best : 0 },
+    { id: "chest5", icon: "🎁", t: ["상자 수집가", "Chest opener"], d: ["보상 상자 다섯 개 열기", "Open 5 reward chests"], xp: 100, goal: 5, val: () => n("chest") },
     { id: "night", icon: "🌙", t: ["밤 산책자", "Night owl"], d: ["밤 캠퍼스를 1km 걷기", "Walk 1 km on campus at night"], xp: 80, goal: 1000, val: () => Math.floor(n("nightwalk")), unit: "m" },
     { id: "rain", icon: "☔", t: ["비 오는 날의 산책", "Walking in the rain"], d: ["비나 눈 올 때 300m 걷기", "Walk 300 m in rain or snow"], xp: 80, goal: 300, val: () => Math.floor(n("rainwalk")), unit: "m" },
     { id: "landmark3", icon: "🗿", t: ["명소 순례", "Landmark pilgrim"], d: ["랜드마크 세 곳", "Visit 3 landmarks"], xp: 90, goal: 3, val: () => n("landmark") },
@@ -119,7 +120,7 @@
   K.on("visit", e => { if (e && e.first) count("newvisit"); });
   K.on("pet", () => count("pet")); K.on("meal", () => count("meal")); K.on("photo", () => count("photo"));
   K.on("talk", () => count("talk")); K.on("errand", e => { if (e && e.ok) count("errand"); });
-  K.on("coin", () => count("coinev")); K.on("hideseek", () => count("hideev")); K.on("rush", () => count("rushev")); K.on("race", () => count("raceev"));
+  K.on("coin", () => count("coinev")); K.on("hideseek", () => count("hideev")); K.on("rush", () => count("rushev")); K.on("chest", () => count("chest")); K.on("race", () => count("raceev"));
   K.on("levelup", () => count("lvl")); K.on("encounter", () => count("encounter"));
   K.on("landmark", e => { if (e && e.first) count("landmark"); });
   K.on("mind", e => { if (e && e.stage) setMax("mindstage", e.stage); });

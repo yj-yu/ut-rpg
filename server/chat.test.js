@@ -60,3 +60,18 @@ test("친구 쪽지: 받는 사람이 나를 친구로 둔 경우에만 간다",
   assert.equal(ga.findLast(m => m.t === "dmSent").ok, true);
   assert.equal(gb.filter(m => m.t === "chat").length, 0); // 전체 채팅 기록에는 안 남는다
 });
+test("신고 셋이면 30분 말 막기, 기록에서 지우기, 주소를 바꿔도 여권으로 막힘", () => {
+  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), seen = [];
+  const bad = hub.join(() => {}, p({ school: "pnu", pid: "bad001" }), 0, "9.9.9.9");
+  const rs = [1, 2, 3, 4].map(i => hub.join(m => seen.push(m), p({ school: "uos", pid: "rep00" + i }), 0, "1.1.1." + i));
+  hub.message(bad, { t: "say", text: "광고" }, 2000);
+  const id = hub.history[0].id; assert.ok(hub.history[0].k);
+  hub.message(rs[0], { t: "report", id }, 3000); hub.message(rs[0], { t: "report", id }, 9000); // 같은 사람 두 번은 하나
+  hub.message(rs[1], { t: "report", id }, 3000);
+  assert.equal(hub.history.length, 1);
+  hub.message(rs[2], { t: "report", id }, 3000);
+  assert.equal(hub.history.length, 0); assert.ok(seen.some(m => m.t === "hide"));
+  const got = []; const again = hub.join(m => got.push(m), p({ school: "pnu", pid: "bad001" }), 4000, "8.8.8.8");
+  hub.message(again, { t: "say", text: "또" }, 6000); assert.ok(got.some(m => m.t === "muted"));
+  hub.message(again, { t: "say", text: "이제" }, 3000 + 1800001); assert.equal(hub.history.length, 1);
+});

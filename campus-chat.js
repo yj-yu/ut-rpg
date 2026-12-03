@@ -9,7 +9,10 @@
   const PREF = "univ.online", auto = () => { try { return localStorage.getItem(PREF) !== "off"; } catch (e) { return true; } };
   const query = new URLSearchParams(location.search);
   let ws = null, retry = 0, retryTimer = 0, tab = "all", who = { n: 0, schools: {} }, unread = 0, list = [], names = {};
-  let panel, box, input, tabs = {}, badge, status;
+  let panel, box, input, tabs = {}, badge, status, menuFor = 0;
+  // 숨긴 사람(보낸 사람 열쇠 k): 모든 캠퍼스가 같이 쓰는 localStorage "univ.chat.muted", 200명까지
+  let muted = new Set(); try { muted = new Set(JSON.parse(localStorage.getItem("univ.chat.muted") || "[]")); } catch (e) {}
+  const saveMuted = () => { try { localStorage.setItem("univ.chat.muted", JSON.stringify([...muted].slice(-200))); } catch (e) {} };
   const passport = () => (K.travel ? K.travel.passport() : {}) || {};
   const myName = () => ($("mp-name") && $("mp-name").value.trim()) || passport().name || L("학생", "Student");
   const myRoom = () => (K.net && K.net.online && K.net.status().room) || "";
@@ -40,9 +43,12 @@
     else if (m.t === "where") K.emit("friendsWhere", Array.isArray(m.list) ? m.list : []);
     else if (m.t === "dm") K.emit("friendDm", m);
     else if (m.t === "dmSent") K.emit("friendDmSent", m);
+    else if (m.t === "hide" && m.k) { list = list.filter(x => x.k !== m.k); render(); }
+    else if (m.t === "muted") setStatus(L("신고가 쌓여 잠시 말할 수 없어요", "You've been reported and are muted for a while"), 4000);
+    else if (m.t === "reported") setStatus(L("신고했어요. 여러 사람이 신고하면 그 사람은 잠시 말을 못 해요", "Reported. If several people report, they get muted for a while"), 3000);
     else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
   }
-  const visible = m => tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom());
+  const visible = m => !(m.k && muted.has(m.k)) && (tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom()));
   function setStatus(t, ms) { if (!status) return; status.textContent = t; status.hidden = !t; if (ms) setTimeout(() => { if (status.textContent === t) status.hidden = true; }, ms); }
   function showBadge() { if (badge) { badge.textContent = unread > 9 ? "9+" : String(unread); badge.hidden = !unread; } }
   function renderTabs() {
@@ -63,6 +69,15 @@
       const nm = document.createElement("b"); nm.textContent = m.name; nm.style.color = /^#[0-9a-f]{6}$/i.test(m.color || "") ? m.color : "";
       const tx = document.createElement("span"); tx.textContent = " " + m.text;
       row.append(tag, nm, tx); box.append(row);
+      if (m.k) { nm.style.cursor = "pointer"; nm.title = L("숨기기, 신고", "Hide or report"); nm.onclick = () => { menuFor = menuFor === m.id ? 0 : m.id; render(); }; }
+      if (menuFor === m.id) {
+        const act = document.createElement("div"); act.className = "cc-act";
+        const hide = document.createElement("button"); hide.type = "button"; hide.textContent = L("🔇 이 사람 숨기기", "🔇 Hide this person");
+        hide.onclick = () => { muted.add(m.k); saveMuted(); menuFor = 0; render(); };
+        const rep = document.createElement("button"); rep.type = "button"; rep.textContent = L("🚩 신고", "🚩 Report");
+        rep.onclick = () => { send({ t: "report", id: m.id }); muted.add(m.k); saveMuted(); menuFor = 0; render(); };
+        act.append(hide, rep); box.append(act);
+      }
     }
     if (atEnd || !panel.hidden) box.scrollTop = box.scrollHeight;
   }
@@ -80,7 +95,7 @@
     const st = K.net.status(); if (st.state === "connecting" || st.state === "online") return;
     K.net.join({ room: "plaza", name: myName(), endpoint: endpoint().href });
   }
-  K.chat = { toggle, connect, send, get open() { return !!ws && ws.readyState === 1; }, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
+  K.chat = { toggle, connect, send, unmuteAll: () => { muted.clear(); saveMuted(); render(); }, get open() { return !!ws && ws.readyState === 1; }, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
 
   K.onBuilt(() => {
     panel = document.createElement("section"); panel.id = "campus-chat"; panel.hidden = true;
@@ -98,6 +113,10 @@
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = auto();
     cb.onchange = () => { try { localStorage.setItem(PREF, cb.checked ? "auto" : "off"); } catch (e) {} if (cb.checked) autoJoin(); };
     opt.append(cb, document.createTextNode(" " + L("들어오면 광장 방에 자동 접속", "Auto-join the plaza room")));
+    const un = document.createElement("button"); un.type = "button"; un.className = "cc-unmute";
+    const showUn = () => { un.hidden = !muted.size; un.textContent = L(`숨긴 사람 ${muted.size}명 다시 보기`, `Unhide ${muted.size} people`); };
+    un.onclick = () => { muted.clear(); saveMuted(); showUn(); render(); }; showUn(); setInterval(showUn, 3000);
+    opt.append(un);
     panel.append(head, box, status, form, opt);
     ($("hud") || document.body).append(panel);
     const b = K.addButton ? K.addButton("chat", "💬", L("채팅 (T)", "Chat (T)"), () => toggle()) : null;

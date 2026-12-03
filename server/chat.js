@@ -47,15 +47,24 @@ export class ChatHubCore {
   join(send, params, now, ip) {
     const c = {
       send, name: clean(params.get("name"), 12) || "학생", color: COLOR.test(params.get("color") || "") ? params.get("color") : "#5b8def",
-      school: ID.test(params.get("school") || "") ? params.get("school") : "hub", room: clean(params.get("room"), 24).toLowerCase(), last: 0, minute: now, count: 0
+      school: ID.test(params.get("school") || "") ? params.get("school") : "hub", room: clean(params.get("room"), 24).toLowerCase(), last: 0, minute: now, count: 0,
+      pid: PID.test(params.get("pid") || "") ? params.get("pid") : "", hide: params.get("hide") === "1", friends: null, lastFriends: 0
     };
     this.clients.add(c); this.cache = null;
     this.visit(c.school, params.get("pid"), ip, now);
     send({ t: "history", list: this.history });
-    this.who();
+    this.who(); this.moved(c);
     return c;
   }
-  leave(c) { if (this.clients.delete(c)) { this.cache = null; this.who(); } }
+  leave(c) { if (this.clients.delete(c)) { this.cache = null; this.who(); this.moved(c); } }
+  // 친구: 여권 id(친구 코드)를 아는 사람만 그 사람이 지금 어느 캠퍼스, 어느 방에 있는지 본다. 숨기기(hide)를 켜면 안 보인다.
+  where(c) {
+    if (!c.friends) return;
+    const seen = new Map();
+    for (const o of this.clients) if (o !== c && o.pid && !o.hide && c.friends.has(o.pid)) seen.set(o.pid, [o.pid, o.name, o.school, o.room]);
+    c.send({ t: "where", list: [...seen.values()] });
+  }
+  moved(who) { if (!who.pid) return; for (const c of this.clients) if (c !== who && c.friends && c.friends.has(who.pid)) this.where(c); }
   who() {
     const schools = {};
     for (const c of this.clients) schools[c.school] = (schools[c.school] || 0) + 1;
@@ -68,7 +77,14 @@ export class ChatHubCore {
       if (typeof p.name === "string" && clean(p.name, 12)) c.name = clean(p.name, 12);
       if (typeof p.room === "string") c.room = clean(p.room, 24).toLowerCase();
       if (COLOR.test(p.color || "")) c.color = p.color;
+      if (typeof p.hide === "boolean") c.hide = p.hide;
+      this.moved(c);
       return;
+    }
+    if (p.t === "friends") { // 친구 코드 목록(40개까지), 2초에 한 번
+      if (!Array.isArray(p.pids) || now - c.lastFriends < 2000) return;
+      c.lastFriends = now; c.friends = new Set(p.pids.filter(x => typeof x === "string" && PID.test(x)).slice(0, 40));
+      return this.where(c);
     }
     if (p.t !== "say") return;
     const text = clean(p.text, 200); if (!text) return;

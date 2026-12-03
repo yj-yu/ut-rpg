@@ -227,12 +227,17 @@ test("the HTTP game and WebSocket share a port; separate rooms cannot see each o
 test("감정표현과 모이자 표시는 같은 방에만, 속도 제한", () => {
   const s=scene(), a=s.enter("가"), b=s.enter("나");
   a.send({t:"social",kind:"emote",e:2});
-  assert.equal(b.latest("social"), undefined); // 아직 자리(pose)가 없으면 무시
-  a.pose(10,10); a.send({t:"social",kind:"emote",e:2});
   assert.deepEqual(b.latest("social"), {t:"social",kind:"emote",id:a.member.id,e:2});
   assert.equal(a.latest("social"), undefined);
   b.messages.length=0; a.send({t:"social",kind:"emote",e:3}); assert.equal(b.latest("social"), undefined);
-  s.tick(800); a.send({t:"social",kind:"emote",e:99}); assert.equal(b.latest("social"), undefined);
-  a.send({t:"social",kind:"ping",x:12.345,z:-5}); assert.deepEqual(b.latest("social"), {t:"social",kind:"ping",id:a.member.id,name:"가",x:12.3,z:-5});
-  b.messages.length=0; s.tick(800); a.send({t:"social",kind:"ping",x:1,z:1}); assert.equal(b.latest("social"), undefined);
+  a.send({t:"social",kind:"ping",x:12.345,z:-5}); // 모이자는 감정표현 제한과 따로
+  s.tick(800); a.send({t:"social",kind:"emote",e:99}); assert.equal(b.latest("social").kind, "ping"); assert.deepEqual(b.latest("social"), {t:"social",kind:"ping",id:a.member.id,name:"가",x:12.3,z:-5});
+  b.messages.length=0; a.send({t:"social",kind:"ping",x:1,z:1}); assert.equal(b.latest("social"), undefined);
+});
+
+test("꾸미기 소품 id는 걸러서 state에 실린다", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나");
+  a.pose(1,1); a.send({t:"look",look:["cap","<b>","glasses","scarf","extra"]});
+  const me=b.latest("state").players.find(p=>p.id===a.member.id);
+  assert.deepEqual(me.look,["cap","glasses","scarf"]);
 });

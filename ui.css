@@ -184,3 +184,15 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #campus-social .cs-note{margin:0;opacity:.8;line-height:1.4}
 #hud #campus-follow{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(18,26,38,.88);color:#eef2f7;font-size:14px;font-weight:600;pointer-events:auto}
 #campus-follow button{border:0;border-radius:999px;width:30px;height:30px;background:rgba(255,255,255,.14);color:inherit;cursor:pointer}
+/* campus-friends.js: 🙌 창 아래 친구 목록 */
+#campus-social .cf-box{display:flex;flex-direction:column;gap:6px;border-top:1px solid rgba(255,255,255,.12);padding-top:8px;max-height:34vh;overflow:auto}
+#campus-social .cf-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#campus-social .cf-code{font:12px ui-monospace,monospace;opacity:.75;user-select:all}
+#campus-social .cf-row span{opacity:.7}
+#campus-social .cf-row.on span{opacity:1}
+#campus-social .cf-row .cf-del{background:rgba(255,255,255,.12);padding:6px 10px}
+#campus-social .cf-add{display:flex;gap:6px}
+#campus-social .cf-add input,#campus-social .cf-link{flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit}
+#campus-social .cf-add button,#campus-social .cf-tools button{border:0;border-radius:10px;padding:8px 12px;background:#2f6fd6;color:#fff;font-weight:600;cursor:pointer;min-height:38px}
+#campus-social .cf-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#campus-social .cf-tools label{font-size:12px;opacity:.85}

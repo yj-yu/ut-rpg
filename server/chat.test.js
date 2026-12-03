@@ -32,3 +32,19 @@ test("접속자 수와 이번 주 방문: 여권마다 한 번, 허브는 세지
   for (let i = 0; i < 40; i++) hub.join(() => {}, p({ school: "gnu", pid: "spam" + String(i).padStart(3, "0") }), now, "2.2.2.2");
   assert.equal(hub.presence(now + 2).week.visits.gnu, 30);
 });
+test("친구: 코드를 아는 사람만 위치를 보고, 숨기기와 이동이 반영된다", () => {
+  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), got = [];
+  const me = hub.join(m => got.push(m), p({ school: "pnu", pid: "me0001" }), 0);
+  hub.message(me, { t: "friends", pids: ["fr0001", "fr0002", "bad id"] }, 3000);
+  assert.deepEqual(got.findLast(m => m.t === "where").list, []);
+  const f = hub.join(() => {}, p({ school: "kaist", pid: "fr0001", name: "친구", room: "plaza" }), 3100);
+  assert.deepEqual(got.findLast(m => m.t === "where").list, [["fr0001", "친구", "kaist", "plaza"]]);
+  hub.message(f, { t: "hello", room: "lab", hide: false }, 3200);
+  assert.equal(got.findLast(m => m.t === "where").list[0][3], "lab");
+  hub.message(f, { t: "hello", hide: true }, 3300);
+  assert.deepEqual(got.findLast(m => m.t === "where").list, []);
+  const stranger = []; const s = hub.join(m => stranger.push(m), p({ school: "uos", pid: "st0001" }), 3400);
+  hub.message(s, { t: "friends", pids: ["me0001"] }, 6000); hub.message(s, { t: "friends", pids: ["me0001", "fr0002"] }, 6500);
+  assert.equal(stranger.filter(m => m.t === "where").length, 1);
+  hub.leave(f);
+});

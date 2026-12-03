@@ -106,8 +106,25 @@ window.KRPG.onBuilt(K => {
   });
   K.on("netStatus", s => { if (!s || s.state !== "online") { stopFollow(); for (const id of [...pings.keys()]) if (id !== "me") { removeBeam(pings.get(id).m); pings.delete(id); } } if (panel && !panel.hidden) renderList(); });
 
+  // 꾸미기 소품(campus-style.js)을 방 사람들에게도: 내 것은 "look"으로 보내고, 남의 것은 peer.pose.look을 보고 붙인다
+  const sendLook = () => { const n = net(); if (n && n.look && K.style && K.style.worn) n.look(K.style.worn()); };
+  K.on("style", sendLook);
+  K.on("netStatus", s => { if (s && s.state === "online") setTimeout(sendLook, 300); });
+  let lookTimer = 0;
+  function dressPeers() {
+    if (!K.net || !K.style || !K.style.make) return;
+    for (const peer of K.net.peers.values()) {
+      const want = (peer.pose && Array.isArray(peer.pose.look) ? peer.pose.look : []).filter(id => K.style.items.some(i => i.id === id)).join(",");
+      if (peer.lookKey === want) continue;
+      const torso = peer.mesh && peer.mesh.userData && peer.mesh.userData.torso; if (!torso) continue;
+      for (const g of peer.lookParts || []) torso.remove(g);
+      peer.lookParts = want ? want.split(",").map(id => { const g = K.style.make(id); torso.add(g); return g; }) : [];
+      peer.lookKey = want;
+    }
+  }
   K.onFrame(dt => {
     const cam = K.camera;
+    if ((lookTimer -= dt) <= 0) { lookTimer = .5; dressPeers(); }
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i]; b.age += dt; const a = anchor(b.who);
       if (!a || b.age > b.life) { drop(i); continue; }

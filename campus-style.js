@@ -100,5 +100,5 @@
   K.on("achieve", () => setTimeout(notice, 300)); K.on("levelup", () => setTimeout(notice, 300)); K.on("race", () => setTimeout(notice, 300));
   // 다른 모듈이 캐릭터 모양을 바꾸면(setLook) 다시 붙인다
   let chk = 0; K.onFrame(dt => { if ((chk += dt) < 1) return; chk = 0; if (Object.keys(worn).some(s => worn[s].parent !== K.player?.mesh?.userData?.torso) || ["hat", "face", "neck"].some(s => st[s] && !worn[s])) apply(); });
-  K.style = { items: ITEMS, wear, open, apply, get state() { return st; } };
+  K.style = { items: ITEMS, wear, open, apply, make, worn: () => ["hat", "face", "neck"].map(k => st[k]).filter(id => id && item(id) && item(id).need()), get state() { return st; } };
 })();

@@ -99,7 +99,7 @@ export class Room {
     for (const p of this.peers.values()) if (p !== except) p.send(message);
   }
   players() {
-    return [...this.peers.values()].filter(p => p.pose).map(p => ({ ...p.pose, id: p.id, name: p.name, hp: p.hp }));
+    return [...this.peers.values()].filter(p => p.pose).map(p => ({ ...p.pose, id: p.id, name: p.name, hp: p.hp, look: p.look || [] }));
   }
   state() {
     return { t: "state", players: this.players(), host: this.host, claims: Object.fromEntries(this.claims) };
@@ -236,13 +236,18 @@ export class Room {
       if (pose.vehicleId) p.lastCar = { ...pose };
       break;
     }
+    case "look": // 꾸미기 소품 id(모자, 얼굴, 목 최대 3개). 0.5초에 한 번
+      if (!Array.isArray(m.look) || now < (p.nextLook || 0)) return;
+      p.nextLook = now + 500;
+      p.look = m.look.filter(v => typeof v === "string" && /^[a-z0-9]{2,16}$/.test(v)).slice(0, 3);
+      this.broadcast(this.state());
+      break;
     case "social": {
-      // 감정표현(emote, 0~15번)과 모이자 표시(ping, 자리). 같은 방 사람들에게만, 0.7초에 한 번, 모이자는 8초에 한 번.
-      if (!p.pose || now < (p.nextSocial || 0)) return;
-      if (m.kind === "emote" && Number.isInteger(m.e) && m.e >= 0 && m.e < 16) {
+      // 감정표현(emote, 0~15번)과 모이자 표시(ping, 자리). 같은 방 사람들에게만, 0.7초에 한 번, 모이자는 8초에 한 번(막 들어와 자리가 아직 없어도 된다).
+      if (m.kind === "emote" && Number.isInteger(m.e) && m.e >= 0 && m.e < 16 && now >= (p.nextSocial || 0)) {
         p.nextSocial = now + 700; this.broadcast({ t: "social", kind: "emote", id: p.id, e: m.e }, p);
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
-        p.nextSocial = now + 700; p.nextPing = now + 8000;
+        p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);
       }
       break;

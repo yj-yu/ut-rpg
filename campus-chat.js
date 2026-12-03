@@ -24,10 +24,10 @@
     clearTimeout(retryTimer);
     const u = endpoint(); if (!u) return setStatus(L("서버 주소가 없어 채팅을 쓸 수 없어요", "No server address, chat is off"));
     u.searchParams.set("chat", "1"); u.searchParams.set("name", myName()); u.searchParams.set("school", S.id);
-    u.searchParams.set("room", myRoom()); const c = passport().color; if (c) u.searchParams.set("color", c); if (passport().id) u.searchParams.set("pid", passport().id);
+    u.searchParams.set("room", myRoom()); const c = passport().color; if (c) u.searchParams.set("color", c); if (passport().id) u.searchParams.set("pid", passport().id); try { if (localStorage.getItem("univ.friends.hide") === "1") u.searchParams.set("hide", "1"); } catch (e) {}
     try { ws = new WebSocket(u); } catch (e) { return later(); }
     setStatus(L("채팅 연결 중...", "Connecting chat..."));
-    ws.onopen = () => { retry = 0; setStatus(""); };
+    ws.onopen = () => { retry = 0; setStatus(""); K.emit("chatOpen"); };
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } receive(m); };
     ws.onclose = () => { ws = null; later(); };
   }
@@ -37,6 +37,7 @@
     if (m.t === "history") { list = m.list || []; render(); }
     else if (m.t === "chat") { K.emit("chatMsg", m); list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
     else if (m.t === "who") { who = m; renderTabs(); }
+    else if (m.t === "where") K.emit("friendsWhere", Array.isArray(m.list) ? m.list : []);
     else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
   }
   const visible = m => tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom());
@@ -77,7 +78,7 @@
     const st = K.net.status(); if (st.state === "connecting" || st.state === "online") return;
     K.net.join({ room: "plaza", name: myName(), endpoint: endpoint().href });
   }
-  K.chat = { toggle, connect, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
+  K.chat = { toggle, connect, send, get open() { return !!ws && ws.readyState === 1; }, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
 
   K.onBuilt(() => {
     panel = document.createElement("section"); panel.id = "campus-chat"; panel.hidden = true;

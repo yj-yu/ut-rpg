@@ -1,0 +1,69 @@
+/* Gwanak-style simulated campus clock. Independent of device/server wall time.
+   At x1 one game minute takes 10 real seconds, matching Gwanak solo mode. */
+(function(){
+"use strict";
+const K=window.KRPG,L=(a,b)=>I18N.L(a,b),KEY=window.SCHOOL.id+".worldclock.v1";
+const DAY=1440,START=8*60+20,START_DATE=[2026,2,2],SPEEDS=[0,.5,1,2,4,8];
+let minute=START,speed=1,lastSpeed=1,dirty=0,elapsed=0;
+try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&Number.isFinite(v.minute)&&v.minute>=0&&v.minute<1e8)minute=v.minute;if(v&&SPEEDS.includes(v.speed))speed=v.speed;if(v&&SPEEDS.includes(v.lastSpeed)&&v.lastSpeed>0)lastSpeed=v.lastSpeed;}catch(_){}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hour=()=>((minute%DAY)+DAY)%DAY/60;
+const night=()=>hour()>=20.5||hour()<5.5;
+function setSpeed(v){if(!Number.isFinite(v))return speed;const next=SPEEDS.reduce((best,x)=>Math.abs(x-v)<Math.abs(best-v)?x:best,1);if(next>0)lastSpeed=next;speed=next;save();return speed;}
+function stepSpeed(dir){const i=SPEEDS.indexOf(speed);return setSpeed(SPEEDS[clamp(i+dir,0,SPEEDS.length-1)]);}
+function dateLabel(){const d=new Date(START_DATE[0],START_DATE[1],START_DATE[2]+Math.floor(minute/DAY));return L((d.getMonth()+1)+"월 "+d.getDate()+"일 "+["일","월","화","수","목","금","토"][d.getDay()],["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getDate()+" ("+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]+")");}
+function timeLabel(){const m=Math.floor(minute%DAY),h=Math.floor(m/60),mm=m%60;return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0");}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({minute,speed,lastSpeed}));}catch(_){}dirty=0;}
+K.clock={
+ get minutes(){return minute;},get hour(){return hour();},get day(){return Math.floor(minute/DAY);},
+ get speed(){return speed;},get night(){return night();},get date(){return dateLabel();},get label(){return timeLabel();},
+ setSpeed,stepSpeed,pause(){setSpeed(0);},resume(){setSpeed(lastSpeed);},
+ advance(n){if(Number.isFinite(n)&&n>=0)minute+=n;},
+ setTime(h,m=0){if(Number.isFinite(h)&&Number.isFinite(m))minute=Math.floor(minute/DAY)*DAY+clamp(h,0,23)*60+clamp(m,0,59);},
+ save
+};
+K.liveEnvironment={clock:()=>minute*60000,hour,get night(){return night();},get synced(){return false;},get weather(){return null;}};
+K.onBuilt(()=>{
+ const T=K.T,scene=K.scene,day=new T.Color("#b9d8ef"),dusk=new T.Color("#df9c78"),nightSky=new T.Color("#14213b"),sky=new T.Color();
+ const sunDay=new T.Color("#fff1d8"),sunDusk=new T.Color("#f5a66b"),sunNight=new T.Color("#7789aa");
+ const ambient=scene.children.find(o=>o.isAmbientLight);
+ let lastNight=null,lastLabel="";
+ const panel=document.createElement("div");panel.id="gk-time";panel.className="gk-panel";
+ const stamp=document.createElement("div");stamp.className="gk-time-stamp";
+ const date=document.createElement("span"),clock=document.createElement("strong");date.className="gk-date";clock.className="gk-clock";stamp.append(date,clock);
+ const controls=document.createElement("div");controls.className="gk-time-controls";
+ const pause=document.createElement("button"),down=document.createElement("button"),rate=document.createElement("button"),up=document.createElement("button");
+ for(const b of [pause,down,rate,up]){b.type="button";controls.appendChild(b);}
+ pause.setAttribute("aria-label",L("일시정지 또는 재생","Pause or resume"));down.textContent="−";up.textContent="+";
+ pause.onclick=()=>{setSpeed(speed===0?lastSpeed:0);renderControls();};
+ down.onclick=()=>{stepSpeed(-1);renderControls();};up.onclick=()=>{stepSpeed(1);renderControls();};
+ rate.onclick=()=>{setSpeed(1);renderControls();};
+ panel.append(stamp,controls);document.getElementById("hud").append(panel);
+ function renderControls(){pause.textContent=speed===0?"▶":"Ⅱ";rate.textContent="×"+speed;}
+ renderControls();
+ panel.style.cssText="position:absolute;right:12px;top:calc(200px + env(safe-area-inset-top));background:#172b40ee;color:white;border-radius:9px;padding:6px;pointer-events:auto;font:12px system-ui;z-index:2";
+ const style=document.createElement("style");style.textContent="#gk-time{width:180px}#gk-time .gk-time-stamp{display:flex;justify-content:space-between;align-items:center;gap:4px}#gk-time .gk-clock{font-size:17px}#gk-time .gk-time-controls{display:flex;gap:4px;margin-top:4px}#gk-time button{flex:1;min-width:30px;min-height:30px;border:0;border-radius:5px;background:#e9eef4;color:#14213d;cursor:pointer}#hud:has(#gk-time) #menu{top:calc(280px + env(safe-area-inset-top))}@media(max-width:760px){#gk-time{width:120px;top:calc(140px + env(safe-area-inset-top))!important}#gk-time .gk-time-stamp{flex-wrap:wrap}#gk-time button{min-width:22px;padding:2px}#hud:has(#gk-time) #menu{top:calc(235px + env(safe-area-inset-top))}}";document.head.append(style);
+ date.textContent=dateLabel();clock.textContent=timeLabel();
+ K.onFrame((dt,now,wallDt)=>{
+   const seconds=Math.min(1,Math.max(0,Number.isFinite(wallDt)?wallDt:dt));
+   if(speed>0){minute+=seconds*speed/10;dirty+=seconds;}
+   elapsed+=dt;
+   if(dirty>=20)save();
+   if(elapsed<.25)return;elapsed=0;
+   const h=hour(),dawn=clamp((h-5.5)/1.6,0,1),duskFactor=clamp((20.5-h)/1.7,0,1),light=Math.min(dawn,duskFactor);
+   const warm=Math.max(0,1-Math.abs(h-7.1)/1.5,1-Math.abs(h-18.7)/1.8);
+   sky.copy(nightSky).lerp(day,light).lerp(dusk,clamp(warm,0,1)*.72);
+   scene.background.copy(sky);if(scene.fog?.color)scene.fog.color.copy(sky);
+   K.sun.intensity=.055+2.15*light;
+   K.sun.color.copy(sunNight).lerp(sunDay,light).lerp(sunDusk,clamp(warm,0,1)*.65);
+   const streetFill=(1-light)*.5; // 밤에도 길이 보이게 고르게 조금 밝힌다
+   K.hemi.intensity=.24+.86*light+.52*streetFill;if(ambient)ambient.intensity=.12+.33*light+.23*streetFill;
+   K.renderer.toneMappingExposure=.86+.2*light;
+   if(lastNight!==night()){lastNight=night();K.emit("worldtime",{minute,hour:h,night:lastNight,day:Math.floor(minute/DAY)});}
+   const label=dateLabel()+"  "+timeLabel();if(label!==lastLabel){date.textContent=dateLabel();clock.textContent=timeLabel();lastLabel=label;}
+   renderControls();
+ });
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
+ addEventListener("pagehide",save);
+});
+})();

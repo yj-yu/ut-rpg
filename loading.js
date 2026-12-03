@@ -1,0 +1,103 @@
+/* loading.js: 학교마다 다른 로딩 화면. 학교 색(SCHOOL.colors), 이름, 상징물(SCHOOL.mascot, mascot.js가 3D로 돌려 줌),
+   학교 상식(content/facts.json)과 조작 꿀팁을 보여 준다. 바깥 자원 없음. API: window.KaistLoading {progress, fail, finish} */
+(function(){
+"use strict";
+const box=document.getElementById("loading"), msg=document.getElementById("loadmsg"), fill=document.getElementById("loadbar");
+if(!box||!msg||!fill)return;
+const L=(ko,en)=>window.I18N?I18N.L(ko,en):ko;
+const S=window.SCHOOL||{}, M=S.mascot||null, C=S.colors||{};
+const pair=a=>Array.isArray(a)?L(a[0],a[1]||a[0]):String(a||"");
+function hex(c,f){const m=/^#([0-9a-f]{6})$/i.exec(c||"");if(!m)return c;const n=parseInt(m[1],16);const ch=v=>Math.round(f<0?v*(1+f):v+(255-v)*f);return"#"+((1<<24)+(ch(n>>16)<<16)+(ch(n>>8&255)<<8)+ch(n&255)).toString(16).slice(1);}
+const main=C.main||"#1f4e9c", acc=C.accent||"#7cc4ff";
+const gags=[
+["수강신청 서버에 마음속으로 응원 보내는 중...","Sending moral support to the course registration server..."],
+["학식 메뉴판 해독 중... 오늘은 돈가스일까요?","Decoding the cafeteria menu... cutlet day, maybe?"],
+["건물 번호 외우는 중... 지도는 거짓말하지 않습니다. 아마도.","Memorizing building numbers... the map never lies. Probably."],
+["시간표 최적화 중... 공강은 어디로 갔을까요?","Optimizing the timetable... where did the free period go?"],
+["도서관 자리 맡는 중... 가방이 먼저 도착했습니다.","Saving a library seat... the backpack got there first."],
+["셔틀 시간표 확인 중... 방금 떠났습니다.","Checking the shuttle timetable... it just left."],
+["축제 무대 조명 켜는 중...","Switching on the festival stage lights..."],
+["과제 마감 시계 맞추는 중... 23시 59분.","Syncing the assignment deadline clock... 23:59."]
+];
+if(M&&M.name){const n=M.name;gags.push([n[0]+" 깨우는 중... 오늘 산책 코스를 고르고 있어요.","Waking up "+(n[1]||n[0])+"... picking today's walking route."],[n[0]+" 털 고르는 중... 사진 찍힐 준비 완료.","Grooming "+(n[1]||n[0])+"... ready for photos."]);}
+const tips=[
+["WASD 또는 방향키로 움직이고 Shift로 달릴 수 있어요.","Move with WASD or arrow keys; hold Shift to run."],
+["건물 근처에서 E를 누르면 건물 정보를 볼 수 있어요.","Press E near a building to see its information."],
+["새 건물을 발견하면 경험치를 얻어요.","Discover buildings to earn XP."],
+["마우스 드래그로 시점을 돌리고 휠로 확대할 수 있어요.","Drag to orbit the camera and scroll to zoom."],
+["멀티 메뉴에서 친구와 같은 방 코드를 넣으면 함께 놀 수 있어요.","Enter the same room code under Online to play with friends."],
+["휴대폰에서는 화면의 조이스틱으로 움직여요.","Use the on-screen joystick on mobile."]
+];
+if(M&&M.name)tips.push(["캠퍼스 곳곳의 "+M.name[0]+"에게 다가가면 인사해요. 모두 만나면 보너스 경험치!","Walk up to the "+(M.name[1]||M.name[0])+" around campus to say hi. Meet them all for bonus XP!"]);
+let facts=[];
+fetch("content/facts.json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.facts)facts=j.facts.map(f=>window.I18N&&I18N.data?I18N.data(f).t:(I18N.lang==="en"&&f.en?f.en:f.t)).filter(Boolean);}).catch(()=>{});
+const css=document.createElement("style");
+css.textContent=`
+#loading.kaist-splash{gap:12px;background:radial-gradient(ellipse at 50% 108%,${hex(main,.18)},${hex(main,-.35)} 52%,${hex(main,-.72)} 92%);overflow:hidden;text-align:center;padding:20px;box-sizing:border-box}
+#loading .ks-bg{position:absolute;inset:0;pointer-events:none;opacity:.85}
+#loading .ks-bg svg{position:absolute;bottom:0;left:0;width:100%;height:30%}
+#loading .ks-star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:ks-twinkle 3s infinite alternate}
+@keyframes ks-twinkle{to{opacity:.2}}
+#loading>*:not(.ks-bg){position:relative;z-index:1}
+#loading .lt{font-size:clamp(28px,6vw,46px);letter-spacing:.06em;text-shadow:0 2px 18px #0006}
+.ks-sub{font-size:clamp(13px,2.6vw,16px);color:${hex(acc,.55)};letter-spacing:.04em;margin-top:-6px}
+.ks-badge{position:relative;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 50% 38%,${hex(main,.92)},${hex(main,.62)});box-shadow:0 0 0 5px ${acc},0 0 0 10px ${hex(main,-.2)},0 10px 40px #0007;overflow:hidden}
+.ks-badge canvas{width:100%;height:100%;display:block}
+.ks-badge .ks-emoji{position:absolute;inset:0;display:grid;place-items:center;font-size:64px}
+.ks-mname{font-size:13px;color:#e9f1ff;background:${hex(main,-.5)}cc;border:1px solid ${acc}66;border-radius:99px;padding:4px 12px;margin-top:-4px}
+.ks-mname b{color:${acc}}
+.ks-gag{font-size:clamp(16px,3.3vw,22px);line-height:1.45;max-width:560px;min-height:2.9em;word-break:keep-all;margin:2px 0}
+#loading.kaist-splash .bar{width:min(480px,85vw);height:12px;border-radius:99px;background:#ffffff24}
+#loading.kaist-splash .bar i{background:linear-gradient(90deg,${hex(acc,-.1)},${hex(acc,.45)});border-radius:99px}
+.ks-row{display:flex;justify-content:space-between;width:min(480px,85vw);font-size:13px;color:${hex(main,.75)}}
+#loading.kaist-splash #loadmsg{display:none}
+#loading.kaist-splash.ks-error #loadmsg{display:block;color:#ffb8b8;max-width:85vw;overflow-wrap:anywhere}
+.ks-tip{position:absolute!important;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(600px,88vw);box-sizing:border-box;padding:12px 16px;background:${hex(main,-.65)}cc;border:1px solid #ffffff1c;border-radius:12px;text-align:left;font-size:14px;line-height:1.5;color:#e2ecf8;word-break:keep-all}
+.ks-tip b{color:${acc};margin-right:8px}
+#loading.ks-out{opacity:0;transition:opacity .35s}
+@media(max-height:620px){.ks-badge{width:96px;height:96px}.ks-tip{display:none}#loading.kaist-splash{gap:6px}}
+@media(prefers-reduced-motion:reduce){.ks-star{animation:none}#loading.ks-out,#loading .bar i{transition:none}}
+`;
+document.head.appendChild(css);box.classList.add("kaist-splash");
+const bg=document.createElement("div");bg.className="ks-bg";bg.setAttribute("aria-hidden","true");
+for(let i=0;i<40;i++){const star=document.createElement("i");star.className="ks-star";star.style.cssText="left:"+Math.random()*100+"%;top:"+Math.random()*60+"%;animation-delay:"+Math.random()*3+"s";bg.appendChild(star);}
+bg.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 1000 240" preserveAspectRatio="none"><path fill="'+hex(main,-.45)+'" d="M0 125H95V90H170V140H250V65H320V125H405V90H490V155H560V45H610V155H690V85H780V140H865V105H940V135H1000V240H0Z"/><path fill="'+hex(main,-.68)+'" d="M0 180Q250 120 500 184T1000 175V240H0Z"/><path fill="'+acc+'" opacity=".25" d="M190 210Q500 145 810 210Q500 250 190 210Z"/></svg>');
+box.prepend(bg);
+const title=box.querySelector(".lt");
+const sub=document.createElement("div");sub.className="ks-sub";sub.textContent=[pair(S.full),pair(S.campus)].filter(Boolean).join("  ");
+if(title)title.after(sub);
+const badge=document.createElement("div");badge.className="ks-badge";badge.setAttribute("aria-hidden","true");
+const cv=document.createElement("canvas");badge.appendChild(cv);
+box.insertBefore(badge,title);
+let mname=null;
+if(M&&M.name){mname=document.createElement("div");mname.className="ks-mname";const b=document.createElement("b");b.textContent=L("상징물","Mascot");mname.append(b,document.createTextNode(" "+pair(M.name)));sub.after(mname);}
+const gag=document.createElement("p");gag.className="ks-gag";box.insertBefore(gag,msg);
+const row=document.createElement("div");row.className="ks-row";const stage=document.createElement("span"),pct=document.createElement("span");row.append(stage,pct);box.appendChild(row);
+const tip=document.createElement("div");tip.className="ks-tip";box.appendChild(tip);
+const track=fill.parentElement;track.setAttribute("role","progressbar");track.setAttribute("aria-label",L("로딩 진행률","Loading progress"));track.setAttribute("aria-valuemin","0");track.setAttribute("aria-valuemax","100");
+let gi=Math.floor(Math.random()*gags.length),ti=Math.floor(Math.random()*tips.length),n=0,shown=0,ended=false,closed=false,stopPreview=null;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function startPreview(){if(ended||stopPreview||!window.SchoolMascot||!M)return emoji();try{stopPreview=SchoolMascot.preview(cv);}catch(e){console.warn(e);}if(!stopPreview)emoji();}
+function emoji(){if(badge.querySelector(".ks-emoji"))return;const e=document.createElement("div");e.className="ks-emoji";e.textContent=(M&&M.emoji)||"🎓";badge.appendChild(e);}
+if(document.readyState==="loading")addEventListener("DOMContentLoaded",startPreview,{once:true});else setTimeout(startPreview,0);
+function nextGag(){gag.textContent=L(...gags[gi]);gi=(gi+1)%gags.length;}
+function nextTip(){const b=document.createElement("b");let t;
+ if(n++%2&&(facts.length||(M&&M.about))){const pool=facts.slice();if(M&&M.about)pool.push(pair(M.about));b.textContent=L("알고 있나요?","Did you know?");t=pool[Math.floor(Math.random()*pool.length)];}
+ else{b.textContent=L("꿀팁","TIP");t=L(...tips[ti]);ti=(ti+1)%tips.length;}
+ tip.replaceChildren(b,document.createTextNode(t));}
+function render(v,label){shown=Math.max(shown,Math.min(100,Math.round(v)));fill.style.width=shown+"%";pct.textContent=shown+"%";track.setAttribute("aria-valuenow",String(shown));if(label)stage.textContent=label;}
+nextGag();nextTip();render(0,L("캠퍼스 지도 받는 중","Fetching campus map"));
+const a=setInterval(nextGag,2600),b=setInterval(nextTip,6500);
+function stop(){clearInterval(a);clearInterval(b);}
+function stopAll(){stop();if(stopPreview){try{stopPreview();}catch(e){}stopPreview=null;}}
+const welcome=pair(S.short)||L("캠퍼스","campus");
+window.KaistLoading={
+ progress(v,label){if(!ended)render(Math.min(99,v),label);},
+ fail(){ended=true;stop();box.classList.add("ks-error");gag.textContent=L("캠퍼스를 불러오지 못했어요.","Could not load the campus.");stage.textContent=L("불러오기 실패","Loading failed");},
+ finish(cb){if(ended)return;ended=true;stop();render(99,L("거의 다 됐어요","Almost there"));gag.textContent=L("99%... 정문 앞에서 학생증 찾는 중!","99%... digging for your student ID at the gate!");
+ let timer;
+ function close(e){if(closed)return;closed=true;clearTimeout(timer);removeEventListener("keydown",close,true);box.removeEventListener("pointerdown",close);if(e){e.preventDefault();e.stopPropagation();}render(100,L("입장!","Enter!"));gag.textContent=L(welcome+"에 온 걸 환영해요!","Welcome to "+welcome+"!");box.classList.add("ks-out");setTimeout(()=>{stopAll();cb();},reduce?0:350);}
+ addEventListener("keydown",close,true);box.addEventListener("pointerdown",close);timer=setTimeout(close,reduce?0:900);
+ }
+};
+})();

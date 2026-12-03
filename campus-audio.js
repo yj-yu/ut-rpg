@@ -1,0 +1,76 @@
+/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 밤 풀벌레, 차 엔진, 주먹, 알림음, 레벨업.
+   첫 클릭이나 키 입력 뒤에 켜진다(브라우저 정책). 🔊 버튼으로 끄고 켜며, 설정은 SCHOOL.id + ".audio"에 저장. */
+(function () {
+  "use strict";
+  const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".audio";
+  let on = true; try { on = localStorage.getItem(KEY) !== "0"; } catch (e) {}
+  let ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, nextChirp = 0;
+  function start() {
+    if (ctx || !on || navigator.webdriver) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination);
+    // 엔진: 톱니파 + 저역 필터, 속도에 따라 음높이
+    engine = ctx.createOscillator(); engine.type = "sawtooth"; engine.frequency.value = 40;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 380;
+    engineGain = ctx.createGain(); engineGain.gain.value = 0; engine.connect(lp).connect(engineGain).connect(master); engine.start();
+    // 배경: 걸러 낸 잡음(바람, 먼 차 소리)
+    const n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = n.getChannelData(0);
+    for (let i = 0, last = 0; i < d.length; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3; }
+    amb = ctx.createBufferSource(); amb.buffer = n; amb.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = "lowpass"; bp.frequency.value = 600;
+    ambGain = ctx.createGain(); ambGain.gain.value = .08; amb.connect(bp).connect(ambGain).connect(master); amb.start();
+  }
+  function blip(freq, dur, type, vol, slide) {
+    if (!ctx || !on) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(vol || .15, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + .02);
+  }
+  const tune = notes => notes.forEach(([f, at, dur]) => setTimeout(() => blip(f, dur, "triangle", .12), at));
+  // 화면 단추 하나를 옛 #menu와 (있으면) 아래 행동 줄 #hx-bar에 같이 단다. 다른 생활 기능 모듈도 쓴다.
+  K.addButton = (id, icon, label, fn) => {
+    const m = document.getElementById("menu"), b = document.createElement("button");
+    b.type = "button"; b.id = "b-" + id; b.textContent = icon; b.title = label; b.setAttribute("aria-label", label);
+    b.onclick = () => { b.blur(); fn(); }; m && m.prepend(b);
+    const place = () => {
+      const bar = document.getElementById("hx-bar"); if (!bar || document.getElementById("hx-" + id)) return;
+      const d = document.createElement("button"); d.type = "button"; d.id = "hx-" + id; d.title = label;
+      const i = document.createElement("span"); i.className = "i"; i.setAttribute("aria-hidden", "true"); i.textContent = icon;
+      const t = document.createElement("span"); t.textContent = label.replace(/\s*\(.*\)$/, ""); d.append(i, t);
+      d.onclick = () => { d.blur(); fn(); }; bar.insertBefore(d, document.getElementById("hx-more"));
+    };
+    place(); setTimeout(place, 0);
+    return b;
+  };
+  K.audio = {
+    blip, tune,
+    get on() { return on; },
+    toggle() { on = !on; try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) {} if (ctx) master.gain.value = on ? .5 : 0; else start(); return on; }
+  };
+  addEventListener("pointerdown", start, { once: true }); addEventListener("keydown", start, { once: true });
+  K.on("xp", () => blip(880, .12, "sine", .08, 1320));
+  K.on("levelup", () => tune([[523, 0, .2], [659, 120, .2], [784, 240, .2], [1047, 360, .45]]));
+  K.on("quest", () => tune([[659, 0, .15], [988, 140, .35]]));
+  K.on("targetHealth", () => blip(120, .14, "square", .12, 60));
+  K.on("vehicleExplosion", () => blip(80, .9, "sawtooth", .3, 30));
+  K.onBuilt(() => {
+    const b = K.addButton("audio", on ? "🔊" : "🔇", L("소리", "Sound"), () => {
+      K.audio.toggle(); const ic = on ? "🔊" : "🔇"; b.textContent = ic;
+      const d = document.querySelector("#hx-audio .i"); if (d) d.textContent = ic;
+      K.toast(on ? L("소리 켬", "Sound on") : L("소리 끔", "Sound off"));
+    });
+  });
+  K.onFrame((dt, end, wallDt) => {
+    if (!ctx || !on || !end) return;
+    const v = K.vehicles?.active, sp = v ? Math.abs(v.speed || 0) : 0, t = ctx.currentTime;
+    engine.frequency.setTargetAtTime(v ? 38 + sp * 4.2 : 40, t, .12);
+    engineGain.gain.setTargetAtTime(v ? .05 + Math.min(.08, sp * .003) : 0, t, .2);
+    const night = !!K.clock?.night;
+    ambGain.gain.setTargetAtTime(v ? .03 : .07, t, .5);
+    if (t > nextChirp) {
+      if (night) { for (let i = 0; i < 3; i++) setTimeout(() => blip(4200 + Math.random() * 300, .05, "sine", .025), i * 70); nextChirp = t + .8 + Math.random() * 1.2; }
+      else { const f = 2200 + Math.random() * 1400; blip(f, .09, "sine", .03, f * 1.3); setTimeout(() => blip(f * 1.1, .07, "sine", .025, f * .9), 120); nextChirp = t + 2 + Math.random() * 5; }
+    }
+  });
+})();

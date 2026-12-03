@@ -1,0 +1,103 @@
+{
+ "note": "공개 자료로 확인한 사실만. 실존 인물 이름 금지. 출처는 docs/CONTENT.md. 각 항목에 en.",
+ "facts": [
+  {
+   "t": "국립한국교통대학교는 충북 충주에 본캠퍼스가 있고 의왕과 증평에도 캠퍼스가 있다.",
+   "en": "Its main campus is in Chungju, North Chungcheong, with more campuses in Uiwang and Jeungpyeong."
+  },
+  {
+   "t": "철도와 교통을 특성화한 국립대다.",
+   "en": "A national university specializing in railways and transportation."
+  },
+  {
+   "t": "2012년 3월 충주대학교와 한국철도대학이 합쳐 지금의 한국교통대학교가 됐다.",
+   "en": "In March 2012 Chungju National University and Korea National Railroad College merged into today's KNUT."
+  },
+  {
+   "t": "충주캠퍼스는 충주시 대소원면 대학로 50에 있다. 정문 앞으로 요도천이 흐른다.",
+   "en": "The Chungju campus is at 50 Daehak-ro, Daesowon-myeon, Chungju. The Yodocheon stream runs past the main gate."
+  },
+  {
+   "t": "건물 번호는 E와 W로 나뉜다. 캠퍼스 한가운데 길을 기준으로 동쪽 건물은 E, 서쪽 건물은 W로 시작한다.",
+   "en": "Building numbers start with E or W, depending on which side of the central road they stand."
+  },
+  {
+   "t": "정문 밖 대학로에는 카페, 도시락집, 편의점이 줄지어 있어 점심시간이면 학생들로 붐빈다.",
+   "en": "Outside the main gate, Daehak-ro is lined with cafes, lunchbox shops and convenience stores, busy with students at lunchtime."
+  }
+ ],
+ "kind": {
+  "lecture": [
+   {
+    "t": "강의실 문 앞에서 오늘 출석을 부르는 날인지 잠깐 계산한다.",
+    "en": "At the classroom door you quickly work out whether today is a roll-call day."
+   },
+   {
+    "t": "복도 게시판에 공모전 포스터가 겹겹이 붙어 있다.",
+    "en": "Contest posters are layered thick on the hallway board."
+   },
+   {
+    "t": "빈 강의실 하나. 조별 과제 회의가 막 끝난 듯 의자가 동그랗게 모여 있다.",
+    "en": "An empty classroom. The chairs are still in a circle from a group project meeting."
+   }
+  ],
+  "lab": [
+   {
+    "t": "실험실 불은 늦게까지 켜져 있다. 누군가의 졸업 작품이 여기서 자라고 있다.",
+    "en": "The lab lights stay on late. Someone's capstone project is growing in here."
+   },
+   {
+    "t": "안전 수칙 표지판이 반짝인다. 보안경부터 쓰자.",
+    "en": "The safety sign gleams. Goggles first."
+   }
+  ],
+  "dorm": [
+   {
+    "t": "생활관 앞 택배 보관함이 오늘도 가득하다.",
+    "en": "The parcel lockers outside the dorm are full again."
+   },
+   {
+    "t": "창문 몇 개에서 시험 기간의 불빛이 새어 나온다.",
+    "en": "A few windows glow with exam-week desk lamps."
+   }
+  ],
+  "food": [
+   {
+    "t": "식당 메뉴판 앞에서 잠깐 오늘의 가장 큰 고민을 한다.",
+    "en": "In front of the menu board you face the biggest decision of the day."
+   },
+   {
+    "t": "점심시간 줄이 길다. 조리실 분들 손이 바쁘게 움직인다.",
+    "en": "The lunch line is long. The kitchen crew are moving fast."
+   }
+  ],
+  "library": [
+   {
+    "t": "조용한 열람실. 시험 기간이면 빈자리를 찾는 것도 퀘스트다.",
+    "en": "A quiet reading room. In exam season, finding a free seat is a quest of its own."
+   }
+  ],
+  "club": [
+   {
+    "t": "동아리 홍보 현수막이 바람에 펄럭인다.",
+    "en": "Club banners flap in the wind."
+   },
+   {
+    "t": "공연 리허설 소리가 문틈으로 새어 나온다.",
+    "en": "Rehearsal music leaks out through the door."
+   }
+  ],
+  "admin": [
+   {
+    "t": "학교 살림을 꾸리는 곳. 서류 한 장 뒤에 많은 사람의 손이 있다.",
+    "en": "This is where the school is run. Many hands are behind a single form."
+   }
+  ],
+  "other": [
+   {
+    "t": "캠퍼스의 작은 구석. 지나다니는 사람만 아는 지름길이 있을지도.",
+    "en": "A quiet corner of campus. Maybe there is a shortcut only regulars know."
+   }
+  ]
+ }
+}

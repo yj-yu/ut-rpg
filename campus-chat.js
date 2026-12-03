@@ -1,0 +1,114 @@
+/* campus-chat.js: 쉽게 온라인 + 모든 캠퍼스 전체 채팅.
+   1) 자동 접속: 시작하고 몇 초 뒤 이 학교 광장 방(plaza)에 여권 이름으로 들어간다. 이미 방에 있거나, 끄기를 골랐거나, 자동 테스트면 안 한다.
+   2) 전체 채팅: 같은 서버의 /ws?chat=1 에 붙어 모든 캠퍼스의 말을 한곳에서 본다. 탭으로 전체, 우리 학교, 우리 방만 골라 보기.
+      T 키나 💬 단추로 열고, 글은 200자, 1.5초에 한 번. 화면에는 textContent로만 찍는다.
+   설정은 localStorage "univ.online"(auto|off)에 둬서 모든 캠퍼스가 같이 쓴다. */
+(function () {
+  "use strict";
+  const K = window.KRPG, L = (a, b) => I18N.L(a, b), S = window.SCHOOL, $ = id => document.getElementById(id);
+  const PREF = "univ.online", auto = () => { try { return localStorage.getItem(PREF) !== "off"; } catch (e) { return true; } };
+  const query = new URLSearchParams(location.search);
+  let ws = null, retry = 0, retryTimer = 0, tab = "all", who = { n: 0, schools: {} }, unread = 0, list = [], names = {};
+  let panel, box, input, tabs = {}, badge, status;
+  const passport = () => (K.travel ? K.travel.passport() : {}) || {};
+  const myName = () => ($("mp-name") && $("mp-name").value.trim()) || passport().name || L("학생", "Student");
+  const myRoom = () => (K.net && K.net.online && K.net.status().room) || "";
+  const sname = id => id === S.id ? L(S.short[0], S.short[1]) : names[id] || id;
+
+  function endpoint() {
+    const base = query.get("server") || window.UNIV_SERVER || ($("mp-server") && $("mp-server").value) || "";
+    if (!base) return null;
+    try { const u = new URL(base, location.href); if (u.protocol === "https:") u.protocol = "wss:"; if (u.protocol === "http:") u.protocol = "ws:"; if (u.pathname === "/") u.pathname = "/ws"; return u; } catch (e) { return null; }
+  }
+  function connect() {
+    clearTimeout(retryTimer);
+    const u = endpoint(); if (!u) return setStatus(L("서버 주소가 없어 채팅을 쓸 수 없어요", "No server address, chat is off"));
+    u.searchParams.set("chat", "1"); u.searchParams.set("name", myName()); u.searchParams.set("school", S.id);
+    u.searchParams.set("room", myRoom()); const c = passport().color; if (c) u.searchParams.set("color", c);
+    try { ws = new WebSocket(u); } catch (e) { return later(); }
+    setStatus(L("채팅 연결 중...", "Connecting chat..."));
+    ws.onopen = () => { retry = 0; setStatus(""); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } receive(m); };
+    ws.onclose = () => { ws = null; later(); };
+  }
+  function later() { retry = Math.min(retry + 1, 6); setStatus(L("채팅 다시 연결하는 중...", "Reconnecting chat...")); retryTimer = setTimeout(connect, 1000 * 2 ** retry); }
+  const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  function receive(m) {
+    if (m.t === "history") { list = m.list || []; render(); }
+    else if (m.t === "chat") { list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
+    else if (m.t === "who") { who = m; renderTabs(); }
+    else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
+  }
+  const visible = m => tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom());
+  function setStatus(t, ms) { if (!status) return; status.textContent = t; status.hidden = !t; if (ms) setTimeout(() => { if (status.textContent === t) status.hidden = true; }, ms); }
+  function showBadge() { if (badge) { badge.textContent = unread > 9 ? "9+" : String(unread); badge.hidden = !unread; } }
+  function renderTabs() {
+    const n = who.n || 0, mine = (who.schools || {})[S.id] || 0;
+    tabs.all.textContent = L(`전체 ${n}`, `All ${n}`);
+    tabs.school.textContent = L(`${S.short[0]} ${mine}`, `${S.short[1]} ${mine}`);
+    tabs.room.textContent = myRoom() ? L(`방 ${myRoom()}`, `Room ${myRoom()}`) : L("방", "Room");
+    for (const k in tabs) tabs[k].classList.toggle("on", k === tab);
+  }
+  function render() {
+    if (!box) return;
+    const shown = list.filter(visible).slice(-60), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    box.replaceChildren();
+    if (!shown.length) { const p = document.createElement("div"); p.className = "cc-empty"; p.textContent = tab === "room" && !myRoom() ? L("멀티 방에 들어가면 방 사람들 말만 따로 볼 수 있어요.", "Join a room to see just your room's messages.") : L("아직 조용해요. 먼저 인사해 보세요!", "Quiet so far. Say hi!"); box.append(p); }
+    for (const m of shown) {
+      const row = document.createElement("div"); row.className = "cc-m" + (m.school === S.id ? " mine" : "");
+      const tag = document.createElement("span"); tag.className = "cc-s"; tag.textContent = sname(m.school) + (m.room && m.school === S.id ? " #" + m.room : "");
+      const nm = document.createElement("b"); nm.textContent = m.name; nm.style.color = /^#[0-9a-f]{6}$/i.test(m.color || "") ? m.color : "";
+      const tx = document.createElement("span"); tx.textContent = " " + m.text;
+      row.append(tag, nm, tx); box.append(row);
+    }
+    if (atEnd || !panel.hidden) box.scrollTop = box.scrollHeight;
+  }
+  function toggle(open) {
+    panel.hidden = open === undefined ? !panel.hidden : !open;
+    if (!panel.hidden) { unread = 0; showBadge(); render(); setTimeout(() => input.focus(), 30); if (!ws) connect(); }
+  }
+  function say() {
+    const t = input.value.trim(); if (!t) return;
+    if (!ws || ws.readyState !== 1) { setStatus(L("채팅이 아직 연결되지 않았어요", "Chat isn't connected yet"), 2000); return; }
+    send({ t: "say", text: t.slice(0, 200) }); input.value = "";
+  }
+  function autoJoin() {
+    if (!auto() || navigator.webdriver || !K.net || K.net.online || query.get("autojoin") || !endpoint()) return;
+    const st = K.net.status(); if (st.state === "connecting" || st.state === "online") return;
+    K.net.join({ room: "plaza", name: myName(), endpoint: endpoint().href });
+  }
+  K.chat = { toggle, connect, say: t => { input.value = t; say(); }, get list() { return list; }, get who() { return who; }, receive, setTab: t => { tab = t; renderTabs(); render(); } };
+
+  K.onBuilt(() => {
+    panel = document.createElement("section"); panel.id = "campus-chat"; panel.hidden = true;
+    const head = document.createElement("div"); head.className = "cc-head";
+    for (const k of ["all", "school", "room"]) { const b = document.createElement("button"); b.type = "button"; b.onclick = () => { tab = k; renderTabs(); render(); }; tabs[k] = b; head.append(b); }
+    const x = document.createElement("button"); x.type = "button"; x.className = "cc-x"; x.textContent = "✕"; x.title = L("닫기", "Close"); x.onclick = () => toggle(false); head.append(x);
+    box = document.createElement("div"); box.className = "cc-list";
+    status = document.createElement("div"); status.className = "cc-status"; status.hidden = true;
+    const form = document.createElement("form"); form.className = "cc-form";
+    input = document.createElement("input"); input.maxLength = 200; input.placeholder = L("모든 캠퍼스에 말하기 (Enter)", "Talk to every campus (Enter)"); input.setAttribute("aria-label", L("채팅 입력", "Chat message"));
+    input.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") { input.blur(); toggle(false); } });
+    const go = document.createElement("button"); go.type = "submit"; go.textContent = L("보내기", "Send");
+    form.append(input, go); form.onsubmit = e => { e.preventDefault(); say(); };
+    const opt = document.createElement("label"); opt.className = "cc-opt";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = auto();
+    cb.onchange = () => { try { localStorage.setItem(PREF, cb.checked ? "auto" : "off"); } catch (e) {} if (cb.checked) autoJoin(); };
+    opt.append(cb, document.createTextNode(" " + L("들어오면 광장 방에 자동 접속", "Auto-join the plaza room")));
+    panel.append(head, box, status, form, opt);
+    ($("hud") || document.body).append(panel);
+    const b = K.addButton ? K.addButton("chat", "💬", L("채팅 (T)", "Chat (T)"), () => toggle()) : null;
+    badge = document.createElement("span"); badge.className = "cc-badge"; badge.hidden = true;
+    const dock = $("hx-chat"); (dock || b)?.append(badge);
+    renderTabs();
+    if (/github\.io$/.test(location.hostname)) fetch("https://yj-yu.github.io/univ-rpg/games.json").then(r => r.ok ? r.json() : null).then(j => { for (const g of (j && j.games) || []) names[g.id] = I18N.lang === "en" ? (g.en && g.en.short) || g.id : (g.ko && g.ko.short) || g.id; render(); }).catch(() => {});
+    if (!navigator.webdriver || query.get("chat")) connect();
+    setTimeout(autoJoin, 2500);
+    (K.helpLines = K.helpLines || []).push(L("T 또는 💬: 모든 캠퍼스 전체 채팅. 들어오면 이 학교 광장 방에 자동으로 접속한다(채팅창에서 끌 수 있다).", "T or 💬 opens chat with every campus. You auto-join this school's plaza room (turn it off in the chat panel)."));
+  });
+  addEventListener("keydown", e => {
+    if (e.code !== "KeyT" || e.repeat || e.target.matches?.("input, textarea, select, [contenteditable=true]") || document.querySelector("dialog[open]")) return;
+    e.preventDefault(); toggle(true);
+  });
+  K.on("netStatus", s => { renderTabs(); if (s && s.state === "online") { send({ t: "hello", name: myName(), room: myRoom() }); } else send({ t: "hello", room: "" }); });
+})();

@@ -1,0 +1,238 @@
+{
+ "note": "국립한국교통대학교 충주캠퍼스 명소와 역할. 좌표는 tools/site.json origin 기준 미터(x 동쪽, z 남쪽). 실존 인물 이름 금지.",
+ "spots": [
+  {
+   "id": "gate",
+   "n": "정문",
+   "r": 24,
+   "d": "대학로에서 캠퍼스로 들어서는 문. 바로 앞으로 요도천이 흐른다.",
+   "en": {
+    "n": "Main Gate",
+    "d": "The gate from Daehak-ro into campus. The Yodocheon stream runs right past it."
+   },
+   "c": [
+    -31,
+    432
+   ]
+  },
+  {
+   "id": "pond",
+   "n": "요도천 둑길",
+   "r": 30,
+   "d": "정문 서쪽 물길을 따라 난 둑길. 해 질 녘 산책하는 사람이 많다.",
+   "en": {
+    "n": "Yodocheon Bank",
+    "d": "The path along the stream west of the gate. Plenty of people walk here at sunset."
+   },
+   "c": [
+    -150,
+    452
+   ]
+  },
+  {
+   "id": "field",
+   "n": "대운동장",
+   "r": 40,
+   "d": "체육대회 날이면 학과 깃발이 줄지어 서는 운동장. 바로 옆이 중앙도서관이다.",
+   "en": {
+    "n": "Main Field",
+    "d": "On sports day, department flags line up here. The Central Library is right next door."
+   },
+   "c": [
+    -292,
+    313
+   ],
+   "area": "대운동장 (W19)"
+  },
+  {
+   "id": "park",
+   "n": "국원노천극장",
+   "r": 30,
+   "d": "계단식 객석이 둥글게 둘러싼 야외 무대. 축제 때는 이 계단이 꽉 찬다.",
+   "en": {
+    "n": "Gukwon Open-Air Theater",
+    "d": "An outdoor stage ringed by stepped seats. At the festival, every step is full."
+   },
+   "c": [
+    -81,
+    306
+   ],
+   "near": "국원노천극장"
+  }
+ ],
+ "roles": [
+  {
+   "id": "fresh",
+   "icon": "🎒",
+   "n": "새내기",
+   "d": "입학 첫 주. 교통대 캠퍼스를 익힌다.",
+   "color": "#1a5fb4",
+   "xp": 150,
+   "en": {
+    "n": "Freshman",
+    "d": "Your first week. Learn the KNUT campus."
+   },
+   "steps": [
+    {
+     "spot": "gate",
+     "t": "정문에서 출발하기",
+     "say": "입학 첫 주. 오늘은 지도 앱 없이 걸어 보기로 한다.",
+     "en": {
+      "t": "Start at the Main Gate",
+      "say": "First week of school. Today you try walking without a map app."
+     }
+    },
+    {
+     "b": "대학본부",
+     "t": "대학본부에서 학생증 받기(E)",
+     "say": "창구 앞 줄이 길다. 직원분이 하나하나 웃으며 사진을 확인해 준다.",
+     "en": {
+      "t": "Pick up your student ID at University Headquarters (E)",
+      "say": "The line is long. The staff check each photo with a smile."
+     }
+    },
+    {
+     "spot": "pond",
+     "t": "요도천 둑길에서 잠깐 쉬기",
+     "say": "물가 벤치에 앉아 받은 동아리 전단을 한 장씩 넘겨 본다.",
+     "en": {
+      "t": "Take a break on the Yodocheon bank",
+      "say": "On a bench by the water you flip through the club flyers you collected."
+     }
+    },
+    {
+     "spot": "park",
+     "t": "노천극장 계단에서 동기 만나기",
+     "say": "처음 보는 얼굴인데 같은 수업을 듣는다. 계단에 나란히 앉아 이름을 주고받는다.",
+     "en": {
+      "t": "Meet classmates on the theater steps",
+      "say": "New faces, same classes. You sit side by side on the steps and trade names."
+     }
+    }
+   ]
+  },
+  {
+   "id": "grad",
+   "icon": "🔬",
+   "n": "대학원생",
+   "d": "논문 마감 주간. 연구실과 도서관 사이를 오간다.",
+   "color": "#5b3f8c",
+   "xp": 160,
+   "en": {
+    "n": "Grad Student",
+    "d": "Thesis deadline week. Back and forth between lab and library."
+   },
+   "steps": [
+    {
+     "spot": "gate",
+     "t": "정문에서 출근하기",
+     "say": "밤새 돌린 실험이 끝났다는 알림이 왔다. 발걸음이 빨라진다.",
+     "en": {
+      "t": "Commute in through the main gate",
+      "say": "A notification says the overnight run finished. You walk faster."
+     }
+    },
+    {
+     "b": "대학본부",
+     "t": "대학본부에서 연구비 서류 내기(E)",
+     "say": "서류 한 장에 도장 세 개. 담당 선생님이 빠진 칸을 짚어 준다.",
+     "en": {
+      "t": "Hand in grant paperwork at University Headquarters (E)",
+      "say": "Three stamps on one form. The officer points out the blank you missed."
+     }
+    },
+    {
+     "spot": "park",
+     "t": "노천극장 계단에서 머리 식히기",
+     "say": "빈 무대를 바라보니 막혔던 문제의 실마리가 하나 떠오른다.",
+     "en": {
+      "t": "Clear your head on the theater steps",
+      "say": "Staring at the empty stage, a lead on the stuck problem comes to you."
+     }
+    }
+   ]
+  },
+  {
+   "id": "staff",
+   "icon": "🗂️",
+   "n": "교직원",
+   "d": "행사 날. 보이지 않는 곳에서 학교가 굴러가게 만든다.",
+   "color": "#2f6f4f",
+   "xp": 150,
+   "en": {
+    "n": "University Staff",
+    "d": "Event day. You keep the school running from behind the scenes."
+   },
+   "steps": [
+    {
+     "b": "대학본부",
+     "t": "대학본부에서 행사 준비 회의(E)",
+     "say": "좌석 배치, 안내판, 비 올 때 동선까지. 회의록이 세 장째다.",
+     "en": {
+      "t": "Event prep meeting at University Headquarters (E)",
+      "say": "Seating, signs, even a rain plan. The minutes are on page three."
+     }
+    },
+    {
+     "spot": "gate",
+     "t": "정문 안내판 확인",
+     "say": "방문객이 헤매지 않게 화살표 방향을 하나 고쳐 단다.",
+     "en": {
+      "t": "Check the signs at the Main Gate",
+      "say": "You fix one arrow so visitors won't get lost."
+     }
+    },
+    {
+     "spot": "field",
+     "t": "대운동장 무대 점검",
+     "say": "마이크 테스트, 하나 둘. 행사는 별일 없이 끝났다. 별일 없게 만드는 게 가장 큰 일이었다.",
+     "en": {
+      "t": "Check the stage at the main field",
+      "say": "Mic check, one, two. The event ended without a hitch. Making it hitch-free was the real job."
+     }
+    }
+   ]
+  },
+  {
+   "id": "walker",
+   "icon": "👟",
+   "n": "저녁 산책객",
+   "d": "동네 주민. 저녁마다 캠퍼스를 한 바퀴 돈다.",
+   "color": "#c0562b",
+   "xp": 140,
+   "en": {
+    "n": "Evening Walker",
+    "d": "A neighbor who loops the campus every evening."
+   },
+   "steps": [
+    {
+     "spot": "gate",
+     "t": "정문으로 들어서기",
+     "say": "퇴근길에 운동화를 갈아 신고 캠퍼스로 들어선다.",
+     "en": {
+      "t": "Enter through the main gate",
+      "say": "On the way home from work you switch to sneakers and walk in."
+     }
+    },
+    {
+     "spot": "pond",
+     "t": "요도천 둑길 한 바퀴",
+     "say": "물에 비친 가로등 불빛이 흔들린다.",
+     "en": {
+      "t": "A lap along the Yodocheon bank",
+      "say": "Streetlights shimmer on the water."
+     }
+    },
+    {
+     "spot": "field",
+     "t": "대운동장에서 마무리 걷기",
+     "say": "트랙 위로 해가 진다. 오늘도 만 보를 넘겼다.",
+     "en": {
+      "t": "Finish with a walk at the main field",
+      "say": "The sun sets over the track. Another ten thousand steps."
+     }
+    }
+   ]
+  }
+ ]
+}

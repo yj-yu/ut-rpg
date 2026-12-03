@@ -4,7 +4,7 @@
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".audio";
   let on = true; try { on = localStorage.getItem(KEY) !== "0"; } catch (e) {}
-  let ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, nextChirp = 0;
+  let ctx = null, master = null, engine = null, engineGain = null, amb = null, ambGain = null, rain = null, rainGain = null, nextChirp = 0;
   function start() {
     if (ctx || !on || navigator.webdriver) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -19,6 +19,12 @@
     amb = ctx.createBufferSource(); amb.buffer = n; amb.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = "lowpass"; bp.frequency.value = 600;
     ambGain = ctx.createGain(); ambGain.gain.value = .08; amb.connect(bp).connect(ambGain).connect(master); amb.start();
+    // 빗소리: 흰 잡음을 높은 음역만 남겨 '쏴아' 하게. 실제 날씨(campus-weather.js)가 비일 때만 커진다
+    const w = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), wd = w.getChannelData(0);
+    for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
+    rain = ctx.createBufferSource(); rain.buffer = w; rain.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = 2600; hp.Q.value = .5;
+    rainGain = ctx.createGain(); rainGain.gain.value = 0; rain.connect(hp).connect(rainGain).connect(master); rain.start();
   }
   function blip(freq, dur, type, vol, slide) {
     if (!ctx || !on) return;
@@ -66,8 +72,10 @@
     const v = K.vehicles?.active, sp = v ? Math.abs(v.speed || 0) : 0, t = ctx.currentTime;
     engine.frequency.setTargetAtTime(v ? 38 + sp * 4.2 : 40, t, .12);
     engineGain.gain.setTargetAtTime(v ? .05 + Math.min(.08, sp * .003) : 0, t, .2);
-    const night = !!K.clock?.night;
+    const night = !!K.clock?.night, wk = K.weather?.kind, wet = wk === "rain" || wk === "snow";
     ambGain.gain.setTargetAtTime(v ? .03 : .07, t, .5);
+    rainGain.gain.setTargetAtTime(wk === "rain" ? (K.inside ? .015 : v ? .03 : .05) : 0, t, .8);
+    if (wet) nextChirp = Math.max(nextChirp, t + 1); // 비나 눈이 오면 새와 풀벌레는 쉰다
     if (t > nextChirp) {
       if (night) { for (let i = 0; i < 3; i++) setTimeout(() => blip(4200 + Math.random() * 300, .05, "sine", .025), i * 70); nextChirp = t + .8 + Math.random() * 1.2; }
       else { const f = 2200 + Math.random() * 1400; blip(f, .09, "sine", .03, f * 1.3); setTimeout(() => blip(f * 1.1, .07, "sine", .025, f * .9), 120); nextChirp = t + 2 + Math.random() * 5; }

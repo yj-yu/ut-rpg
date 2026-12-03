@@ -373,7 +373,7 @@
         put(box(.8, .62, .8), "#8e8b85", W, [px, .31, .6]); put(rock(), "#55803f", W, [px, .78, .6], null, [.42, .3, .42]);
       }
       const nm = B.b.n && (window.I18N && I18N.lang === "en" && B.b.en ? B.b.en : B.b.n);
-      if (nm && plates++ < (LOW ? 24 : 60) && hgt > 4.6) label(nm, W, [0, Math.min(hgt - .6, 4.05), .03], Math.min(cw + 1.2, 7), .62, { bg: "#30353c", fg: "#ffffff", back: false, pri: 4 });
+      if (nm && plates++ < (LOW ? 20 : 40) && hgt > 4.6) label(nm, W, [0, Math.min(hgt - .6, 4.05), .03], Math.min(cw + 1.2, 7), .62, { bg: "#30353c", fg: "#ffffff", back: false, pri: 4 });
       entrances.push({ x: x + nx * 2.5, z: z + nz * 2.5, B, yaw });
       stats.entrances++;
     }
@@ -587,6 +587,47 @@
       }
     }
     stats.fenceM = Math.round(fenceM);
+
+    /* ---------- 13. 랜드마크 둘레 포장 광장 ---------- */
+    for (const lm of (K.campusLandmarks && K.campusLandmarks.list) || []) {
+      if (!lm.o || lm.o.kind === "gate" || lm.o.kind === "ship" || !near(lm.x, lm.z)) continue;
+      const rr = Math.min(14, Math.max(5, lm.r || 8)), ring = [];
+      for (let k = 0; k < 20; k++) { const a1 = k / 20 * 2 * PI; ring.push([lm.x + Math.cos(a1) * rr, lm.z + Math.sin(a1) * rr]); }
+      if (ring.some(q => bAt(q[0], q[1]))) continue;
+      fillPoly(ring, side, FY + .004, new T.Color("#e8dccb"));
+      stats.plazas = (stats.plazas || 0) + 1;
+    }
+
+    /* ---------- 14. 길안내 표지판: 캠퍼스 보행로 갈림목에 가까운 건물 셋(방향 화살표 + 이름) ---------- */
+    {
+      const deg = new Map(), at = new Map();
+      for (const r of D.r || []) if (/^(footway|pedestrian|path|living_street|service|residential|unclassified)$/.test(r.t) && r.p) for (const q of r.p) { const k = pk(q); deg.set(k, (deg.get(k) || 0) + 1); at.set(k, q); }
+      const named = (K.buildings || []).filter(B => B.b.in && B.b.n && B.b.n.length < 14);
+      const nodes = [...deg].filter(([k, n]) => n >= 3).map(([k]) => at.get(k)).filter(q => inCampus(q[0], q[1]) && near(q[0], q[1], LOW || MOB ? 300 : 650))
+        .sort((a, b) => Math.hypot(a[0] - SX, a[1] - SZ) - Math.hypot(b[0] - SX, b[1] - SZ));
+      const placed = [], maxSign = LOW ? 4 : 14;
+      for (const q of nodes) {
+        if (placed.length >= maxSign) break;
+        if (placed.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 90)) continue;
+        // 갈림목 옆 빈자리(길 밖)
+        let spot = null; for (let k = 0; k < 12 && !spot; k++) { const a1 = k / 12 * 2 * PI, x = q[0] + Math.cos(a1) * 4, z = q[1] + Math.sin(a1) * 4; if (free(x, z, 1) && !(K.roadAt && K.roadAt(x, z))) spot = [x, z]; }
+        if (!spot) continue;
+        const cand = named.map(B => ({ B, d: Math.hypot(B.c[0] - spot[0], B.c[1] - spot[1]), a: Math.atan2(B.c[0] - spot[0], B.c[1] - spot[1]) })).filter(o => o.d > 50 && o.d < 450).sort((a, b) => a.d - b.d);
+        const pick = []; for (const o of cand) { if (pick.length >= 3) break; if (pick.some(p => Math.abs(Math.atan2(Math.sin(p.a - o.a), Math.cos(p.a - o.a))) < .6)) continue; if (pick.some(p => p.B.b.n === o.B.b.n)) continue; pick.push(o); }
+        if (pick.length < 2) continue;
+        const y = gY(spot[0], spot[1]);
+        put(cyl(.06, .07, 3.1, 8), "#4b5560", [spot[0], y, spot[1], 0], [0, 1.55, 0]);
+        put(cyl(.11, .11, .14, 8), "#4b5560", [spot[0], y, spot[1], 0], [0, 3.12, 0]);
+        pick.forEach((o, i) => {
+          const W = [spot[0], y, spot[1], o.a - PI / 2], h = 2.75 - i * .42, nm = (window.I18N && I18N.lang === "en" && o.B.b.en) || o.B.b.n;
+          // 판(길쭉한 상자, 끝을 화살표처럼 뾰족하게) - 앞뒤 글자
+          put(box(1.55, .32, .05), "#24496e", W, [.85, h, 0]);
+          put(box(.24, .24, .05), "#24496e", W, [1.62, h, 0], [0, 0, PI / 4]);
+          label(nm, W, [.82, h, .03], 1.4, .26, { bg: "#24496e", fg: "#ffffff", back: true, pri: 3.5 });
+        });
+        placed.push(spot); stats.signs = (stats.signs || 0) + 1; (K.streetSigns = K.streetSigns || []).push(spot);
+      }
+    }
 
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;

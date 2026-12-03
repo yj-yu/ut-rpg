@@ -2,7 +2,7 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), haze(0..1 미세먼지, 황사), pm10, dust, label()} */
+   API: KRPG.weather {code, temp, kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), soon(두 시간 안 비, 눈 소식 {kind, inH, prob}), haze(0..1 미세먼지, 황사), pm10, dust, label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
@@ -19,12 +19,13 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, o = K.D?.origin;
     if (!o) return;
+    let soonKey = "";
     async function refresh() {
       try {
-        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m", timezone: "Asia/Seoul" });
+        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m", hourly: "precipitation_probability,weather_code", forecast_hours: "3", timezone: "Asia/Seoul" });
         const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(10000) });
         if (!r.ok) return;
-        const c = (await r.json()).current || {};
+        const js = await r.json(), c = js.current || {};
         if (!Number.isFinite(c.weather_code)) return;
         W.code = c.weather_code; W.temp = Number.isFinite(c.temperature_2m) ? c.temperature_2m : null; W.at = Date.now();
         W.cloud = Math.max(0, Math.min(1, (c.cloud_cover || 0) / 100));
@@ -32,6 +33,12 @@
         W.windKmh = Number.isFinite(c.wind_speed_10m) ? c.wind_speed_10m : null; W.windDir = Number.isFinite(c.wind_direction_10m) ? c.wind_direction_10m : null;
         W.kind = SNOW.includes(W.code) ? "snow" : RAIN.includes(W.code) ? "rain" : [45, 48].includes(W.code) ? "fog" : W.cloud > .65 ? "cloudy" : W.cloud > .25 ? "partly" : "clear";
         W.light = 1 - W.cloud * .45 - (W.kind === "rain" || W.kind === "snow" ? .15 : 0);
+        // 곧 올 비나 눈: 앞으로 두 시간 안에 강수 확률 60% 넘고 비, 눈 날씨 코드면 W.soon {kind, inH, prob}. 지금 이미 오면 없다
+        W.soon = null; const hp = js.hourly?.precipitation_probability, hc = js.hourly?.weather_code;
+        if (hp && hc && W.kind !== "rain" && W.kind !== "snow") for (let i = 1; i < Math.min(3, hp.length); i++) {
+          const k = SNOW.includes(hc[i]) ? "snow" : RAIN.includes(hc[i]) ? "rain" : ""; if (k && hp[i] >= 60) { W.soon = { kind: k, inH: i, prob: hp[i] }; break; } }
+        if (W.soon) { const key = W.soon.kind + new Date().getHours(); if (soonKey !== key) { soonKey = key; const s = W.soon;
+          K.toast?.(s.kind === "snow" ? L(`❄️ ${s.inH}시간 안에 눈 소식(${s.prob}%)`, `❄️ Snow likely within ${s.inH}h (${s.prob}%)`) : L(`☂️ ${s.inH}시간 안에 비 소식(${s.prob}%), 우산 챙겨요`, `☂️ Rain likely within ${s.inH}h (${s.prob}%), grab an umbrella`)); } }
         K.emit("weather", W);
         badge();
       } catch (e) { /* 날씨를 못 받으면 맑은 하늘 그대로 */ }
@@ -47,7 +54,8 @@
         p.appendChild(tag);
       }
       const parts = [W.label(), W.windKmh >= 9 ? L(`바람 ${Math.round(W.windKmh / 3.6)}m/s`, `wind ${Math.round(W.windKmh / 3.6)} m/s`) : "",
-        W.pm10 > 150 || W.dust > 150 ? (W.yellow ? L("황사 매우 짙음", "heavy yellow dust") : L("미세먼지 매우 나쁨", "very poor air")) : W.pm10 > 80 || W.dust > 80 ? (W.yellow ? L("황사", "yellow dust") : L("미세먼지 나쁨", "poor air")) : ""].filter(Boolean);
+        W.pm10 > 150 || W.dust > 150 ? (W.yellow ? L("황사 매우 짙음", "heavy yellow dust") : L("미세먼지 매우 나쁨", "very poor air")) : W.pm10 > 80 || W.dust > 80 ? (W.yellow ? L("황사", "yellow dust") : L("미세먼지 나쁨", "poor air")) : "",
+        W.soon ? (W.soon.kind === "snow" ? L(`${W.soon.inH}시간 안에 눈 ${W.soon.prob}%`, `snow within ${W.soon.inH}h ${W.soon.prob}%`) : L(`${W.soon.inH}시간 안에 비 ${W.soon.prob}%`, `rain within ${W.soon.inH}h ${W.soon.prob}%`)) : ""].filter(Boolean);
       tag.textContent = parts.length ? L("지금 바깥: ", "Outside now: ") + parts.join(", ") : "";
     }
     refresh(); setInterval(refresh, 20 * 60 * 1000);

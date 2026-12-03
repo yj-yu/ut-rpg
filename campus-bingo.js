@@ -25,6 +25,8 @@
     { id: "goal", ev: "goal", goal: 1, i: "⚽", t: ["운동장에서 한 골", "Score a goal"], ok: () => !!(K.soccer && K.soccer.pitches.length) },
     { id: "firework", ev: "firework", goal: 1, i: "🎆", t: ["불꽃 한 발", "Launch a firework"] },
     { id: "kite", ev: "kite", goal: 1, i: "🪁", t: ["연을 30m 위로", "Fly a kite past 30 m"] },
+    { id: "plane", ev: "plane", goal: 3, i: "✈️", t: ["종이비행기 세 번", "Throw 3 paper planes"] },
+    { id: "vend", ev: "vend", goal: 2, i: "🥤", t: ["자판기 음료 두 캔", "Buy 2 vending drinks"], ok: () => !!(K.streetVend && K.streetVend.length) },
     { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }
   ];

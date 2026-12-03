@@ -50,7 +50,9 @@
       const c = sun.shadow.camera; c.left = c.bottom = -90; c.right = c.top = 90; c.near = 10; c.far = 700; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.6;
     }
     scene.add(sun, sun.target); K.sun = sun; K.hemi = hemi;
-    K.followShadow = (x, z) => { sun.position.set(x - 180, 260, z + 120); sun.target.position.set(x, 0, z); };
+    // 해 방향(단위 벡터, x 동쪽 z 남쪽 y 위). campus-clock.js 가 시각에 따라 바꾼다. 그림자 상자는 플레이어를 따라간다
+    K.sunDir = new T.Vector3(-180, 260, 120).normalize();
+    K.followShadow = (x, z) => { sun.position.set(x + K.sunDir.x * 330, K.sunDir.y * 330, z + K.sunDir.z * 330); sun.target.position.set(x, 0, z); };
 
     /* 바닥: 고도 음영 + OSM 면(숲, 잔디, 물, 주차장) + 길. 캔버스 한 장을 지형에 입힌다 */
     const TEXM = MOBILE ? 2048 : 4096, ASP = (Z1 - Z0) / (X1 - X0);

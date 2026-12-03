@@ -59,3 +59,10 @@ body.mb-land #mb-sheet{bottom:calc(56px + env(safe-area-inset-bottom,0px));width
 body.mb-land #mb-sheet .mb-grid{grid-template-columns:repeat(6,1fr)}
 body.mb-land #mb-sheet button{min-height:54px}
 body.mb-land #attr{right:auto;left:calc(136px + env(safe-area-inset-left,0px));bottom:2px;opacity:.7}
+
+/* 떠다니는 막대 자리: 왼쪽 아래(다른 판은 이 위에 있어 먼저 눌린다) */
+#mb-stickzone{display:none}
+body.mb-touch #hud #mb-stickzone{display:block;position:absolute;z-index:0;left:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:46vw;height:42vh;pointer-events:auto;touch-action:none}
+body.mb-land #hud #mb-stickzone{bottom:0;width:34vw;height:58vh}
+body.mb-touch #hud #stick.mb-float{transition:none}
+body.mb-touch #hud #stick{transition:left .15s,top .15s}

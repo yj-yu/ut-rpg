@@ -121,5 +121,25 @@
     new MutationObserver(() => { if (!card.hidden) card.scrollTop = 0; }).observe(card, { attributes: true, attributeFilter: ["hidden"] });
   });
 
+  /* 떠다니는 막대: 왼쪽 아래 넓은 자리 어디를 눌러도 막대가 그 손가락 밑으로 와서 바로 걷는다(손을 떼면 제자리).
+     player.js의 막대 처리를 그대로 쓰려고, 막대를 옮긴 뒤 같은 pointerId로 pointerdown을 막대에 넘긴다(막대가 포인터를 잡는다). */
+  K.onBuilt(() => {
+    const stick = $("stick"), hud = $("hud"); if (!stick || !hud || !touch()) return;
+    const zone = document.createElement("div"); zone.id = "mb-stickzone"; zone.setAttribute("aria-hidden", "true");
+    hud.prepend(zone);
+    const home = () => { stick.style.left = stick.style.top = stick.style.bottom = ""; stick.classList.remove("mb-float"); };
+    zone.addEventListener("pointerdown", e => {
+      if (stick.hidden || e.pointerType === "mouse" || !$("card")?.hidden || (sheet && !sheet.hidden)) return;
+      const w = stick.offsetWidth || 120;
+      stick.style.left = Math.max(4, e.clientX - w / 2) + "px"; stick.style.top = Math.max(4, e.clientY - w / 2) + "px"; stick.style.bottom = "auto";
+      stick.classList.add("mb-float");
+      try { stick.dispatchEvent(new PointerEvent("pointerdown", { pointerId: e.pointerId, pointerType: e.pointerType, clientX: e.clientX, clientY: e.clientY, isPrimary: e.isPrimary, bubbles: true })); } catch (_) {}
+    });
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) stick.addEventListener(ev, () => { if (stick.classList.contains("mb-float")) setTimeout(home, 0); });
+    // 짧은 손끝 떨림(지원하는 기기만): 행동 단추
+    const buzz = () => { try { navigator.vibrate?.(12); } catch (_) {} };
+    $("b-act")?.addEventListener("pointerdown", buzz); $("b-punch")?.addEventListener("pointerdown", buzz);
+  });
+
   K.mobileUI = { open: () => openSheet(true), close: () => openSheet(false), touch, fullscreen: toggleFull };
 })();

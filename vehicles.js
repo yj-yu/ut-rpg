@@ -1612,7 +1612,8 @@
         const route=v.route, isBus=v.type==="shuttle";
         const stop = isBus && route.stops[v.nextStop];
         const remaining=stop ? (stop.s-v.s+route.length)%route.length : Infinity;
-        const cruise=isBus ? 8 : route===forecourt ? 5 : route===research || route===clinic ? 7 : 9;
+        // 길이 젖으면(campus-weather.js 의 wet) 조금 천천히 몬다
+        const cruise=(isBus ? 8 : route===forecourt ? 5 : route===research || route===clinic ? 7 : 9)*(1-.15*(K.weather?.wet||0));
         const target=Math.min(cruise,Math.sqrt(2*2.8*remaining));
         const speed=towards(v.speed,target,dt*(target<v.speed ? 3.2 : v.spec.accel));
         const gap=v.spec.length*.5+1.8+speed*.8;

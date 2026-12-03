@@ -165,19 +165,30 @@
     {
       const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); let sd = 3;
       const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      x.fillStyle = "#000"; x.fillRect(0, 0, 256, 256);
+      x.clearRect(0, 0, 256, 256); // 바탕은 투명한 검정(알파 0): 창 가장자리 거르기에서 알파가 높아지지 않게
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const [wx, ww] of [[9, 22], [33, 22]]) {
         if (rnd() > .3) continue;
-        x.fillStyle = ["#ffd9a0", "#fff1d0", "#cfe4ff", "#ffe2b0"][Math.floor(rnd() * 4)];
-        x.fillRect(i * 64 + wx, 256 - (j + 1) * 64 + 17, ww, 27);
+        // 알파에는 그 창이 밤늦게까지 켜져 있을 순위를 넣는다(낮을수록 일찍 끈다)
+        const col = ["255,217,160", "255,241,208", "207,228,255", "255,226,176"][Math.floor(rnd() * 4)];
+        x.fillStyle = `rgba(${col},${(.25 + rnd() * .75).toFixed(2)})`;
+        x.clearRect(i * 64 + wx, 256 - (j + 1) * 64 + 17, ww, 27); x.fillRect(i * 64 + wx, 256 - (j + 1) * 64 + 17, ww, 27); // 검은 바탕과 섞이지 않게 비우고 칠한다
       }
-      const em = new T.CanvasTexture(c); em.wrapS = em.wrapT = T.RepeatWrapping; em.repeat.set(.25, .25); em.colorSpace = T.SRGBColorSpace;
+      const em = new T.CanvasTexture(c); em.wrapS = em.wrapT = T.RepeatWrapping; em.repeat.set(.25, .25); em.colorSpace = T.SRGBColorSpace; em.premultiplyAlpha = false;
       walls.material.emissive = new T.Color("#ffffff"); walls.material.emissiveMap = em; walls.material.emissiveIntensity = 0;
+      // 밤 10시부터 새벽 1시까지 불 켜진 창이 차츰 줄어 절반 남짓만 남는다(셰이더에서 알파 순위로 끈다)
+      const lateCut = { value: 0 };
+      walls.material.onBeforeCompile = sh => {
+        sh.uniforms.uLateCut = lateCut;
+        sh.fragmentShader = "uniform float uLateCut;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>",
+          "#ifdef USE_EMISSIVEMAP\n vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );\n totalEmissiveRadiance *= emissiveColor.rgb * step(uLateCut, emissiveColor.a);\n#endif");
+      };
+      walls.material.customProgramCacheKey = () => "late-windows";
       let et = 0;
       K.onFrame(dt => {
         if ((et += dt) < .5) return; et = 0;
         const h = K.clock ? K.clock.hour : 12, glow = Math.max(0, Math.min(1, (h - 18.2) / 1.6, 1), Math.min(1, (6.3 - h) / 1));
         const v = Math.max(0, glow) * .6; if (Math.abs(v - walls.material.emissiveIntensity) > .01) walls.material.emissiveIntensity = v;
+        const late = h >= 12 ? Math.max(0, h - 22) / 3 : Math.min(1, (h + 2) / 3); lateCut.value = Math.min(1, late) * .55;
       });
     }
 

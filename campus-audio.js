@@ -1,4 +1,4 @@
-/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 밤 풀벌레, 차 엔진, 주먹, 알림음, 레벨업.
+/* campus-audio.js: 파일 없이 Web Audio로 만드는 소리. 낮 새소리, 밤 풀벌레, 차 엔진, 발소리, 주먹, 알림음, 레벨업.
    첫 클릭이나 키 입력 뒤에 켜진다(브라우저 정책). 🔊 버튼으로 끄고 켜며, 설정은 SCHOOL.id + ".audio"에 저장. */
 (function () {
   "use strict";
@@ -67,8 +67,23 @@
       K.toast(on ? L("소리 켬", "Sound on") : L("소리 끔", "Sound off"));
     });
   });
+  // 발소리: 걸을 때 짧은 잡음 한 토막. 뛰면 빨라지고, 땅이 젖었으면 높고 길게(찰박), 눈이 쌓였으면 낮고 부드럽게(뽀드득)
+  let stepBuf = null, stepAcc = 0;
+  function footstep(wet, snow) {
+    if (!stepBuf) { stepBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .12), ctx.sampleRate); const d = stepBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+    const t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = stepBuf; src.playbackRate.value = (snow ? .6 : wet ? 1.3 : .85) * (.92 + Math.random() * .16);
+    f.type = "bandpass"; f.frequency.value = snow ? 900 : wet ? 2400 : 1300; f.Q.value = wet ? 1.2 : .8;
+    g.gain.value = (wet ? .07 : .045) * (.8 + Math.random() * .4);
+    src.connect(f).connect(g).connect(master); src.start(t);
+  }
   K.onFrame((dt, end, wallDt) => {
     if (!ctx || !on || !end) return;
+    {
+      const P = K.player, sp = P && !K.vehicles?.active ? P.speed || 0 : 0;
+      if (sp > .6) { stepAcc += (wallDt || dt) * Math.min(3.2, 1.1 + sp * .32); if (stepAcc >= 1) { stepAcc -= 1; footstep((K.weather?.wet || 0) > .3, (K.weather?.snow || 0) > .4); } }
+      else stepAcc = .7;
+    }
     const v = K.vehicles?.active, sp = v ? Math.abs(v.speed || 0) : 0, t = ctx.currentTime;
     engine.frequency.setTargetAtTime(v ? 38 + sp * 4.2 : 40, t, .12);
     engineGain.gain.setTargetAtTime(v ? .05 + Math.min(.08, sp * .003) : 0, t, .2);

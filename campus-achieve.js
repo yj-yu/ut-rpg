@@ -34,6 +34,7 @@
     { id: "racegold", icon: "🥇", t: ["교내 기록 보유자", "Campus record holder"], d: ["달리기 금메달", "Win a race gold medal"], xp: 150, goal: 1, val: () => K.race ? K.race.state.medals.gold : 0 },
     { id: "hide1", icon: "🐾", t: ["숨바꼭질 시작", "Hide and seek"], d: ["숨은 고양이 찾기", "Find a hidden cat"], xp: 40, goal: 1, val: () => K.hideseek ? K.hideseek.state.n : 0 },
     { id: "hide6", icon: "🐈‍⬛", t: ["고양이 탐정", "Cat detective"], d: ["숨은 고양이 여섯 종류 찾기", "Find 6 different hidden cats"], xp: 200, goal: 6, val: () => K.hideseek ? Object.keys(K.hideseek.state.found).length : 0 },
+    { id: "rush5", icon: "🛵", t: ["야식 배달 에이스", "Late-night delivery ace"], d: ["배달 러시 한 판에 다섯 건", "Make 5 deliveries in one rush"], xp: 120, goal: 5, val: () => K.rush ? K.rush.state.best : 0 },
     { id: "night", icon: "🌙", t: ["밤 산책자", "Night owl"], d: ["밤 캠퍼스를 1km 걷기", "Walk 1 km on campus at night"], xp: 80, goal: 1000, val: () => Math.floor(n("nightwalk")), unit: "m" },
     { id: "rain", icon: "☔", t: ["비 오는 날의 산책", "Walking in the rain"], d: ["비나 눈 올 때 300m 걷기", "Walk 300 m in rain or snow"], xp: 80, goal: 300, val: () => Math.floor(n("rainwalk")), unit: "m" },
     { id: "landmark3", icon: "🗿", t: ["명소 순례", "Landmark pilgrim"], d: ["랜드마크 세 곳", "Visit 3 landmarks"], xp: 90, goal: 3, val: () => n("landmark") },
@@ -74,10 +75,19 @@
     setTimeout(() => d.classList.add("out"), 4200); setTimeout(() => d.remove(), 4800);
     K.audio?.tune([[587, 0, .1], [880, 90, .1], [1175, 180, .35]]);
   }
+  // 모은 것 한 줄: 황금 배지, 숨은 고양이, 메달, 배달 최고 기록
+  function collections() {
+    const parts = [];
+    if (K.coins) parts.push(`🏅 ${K.coins.gold()}/${K.coins.NG}`);
+    if (K.hideseek) parts.push(`🐾 ${Object.keys(K.hideseek.state.found).length}/${K.hideseek.CATS.length}`);
+    if (K.race) { const m = K.race.state.medals; parts.push(`🥇${m.gold} 🥈${m.silver} 🥉${m.bronze}`); }
+    if (K.rush) parts.push(L(`🛵 최고 ${K.rush.state.best}건`, `🛵 best ${K.rush.state.best}`));
+    return L("모은 것", "Collection") + "  " + parts.join("   ");
+  }
   function open() {
     const card = document.getElementById("card"); if (!card) return;
     const got = A.filter(done).length, pts = A.filter(done).reduce((s, a) => s + a.xp, 0);
-    card.innerHTML = `<h2>🏆 ${L("업적", "Achievements")} ${got}/${A.length}</h2><div class="fact"><small>${L(`업적 점수 ${pts}  🔥 연속 출석 ${st.streak}일 (최고 ${st.best}일)`, `Score ${pts}  🔥 Streak ${st.streak} day(s) (best ${st.best})`)}</small></div><div class="ach-list"></div><div class="row"></div>`;
+    card.innerHTML = `<h2>🏆 ${L("업적", "Achievements")} ${got}/${A.length}</h2><div class="fact"><small>${L(`업적 점수 ${pts}  🔥 연속 출석 ${st.streak}일 (최고 ${st.best}일)`, `Score ${pts}  🔥 Streak ${st.streak} day(s) (best ${st.best})`)}</small></div><div class="fact"><small>${collections()}</small></div><div class="ach-list"></div><div class="row"></div>`;
     const list = card.querySelector(".ach-list");
     for (const a of A) {
       const ok = done(a), secret = a.hidden && !ok, r = document.createElement("div"); r.className = "ach-row" + (ok ? " ok" : "");
@@ -109,7 +119,7 @@
   K.on("visit", e => { if (e && e.first) count("newvisit"); });
   K.on("pet", () => count("pet")); K.on("meal", () => count("meal")); K.on("photo", () => count("photo"));
   K.on("talk", () => count("talk")); K.on("errand", e => { if (e && e.ok) count("errand"); });
-  K.on("coin", () => count("coinev")); K.on("hideseek", () => count("hideev")); K.on("race", () => count("raceev"));
+  K.on("coin", () => count("coinev")); K.on("hideseek", () => count("hideev")); K.on("rush", () => count("rushev")); K.on("race", () => count("raceev"));
   K.on("levelup", () => count("lvl")); K.on("encounter", () => count("encounter"));
   K.on("landmark", e => { if (e && e.first) count("landmark"); });
   K.on("mind", e => { if (e && e.stage) setMax("mindstage", e.stage); });

@@ -40,6 +40,24 @@ module.exports = async ({ browser, base, out }) => {
     await page.click("#mb-sheet .mb-grid button");
     await page.waitForTimeout(300);
     if (await page.evaluate(() => !document.getElementById("mb-sheet").hidden)) throw Error(name + ": sheet stayed open");
+    // 떠다니는 막대: 왼쪽 아래 빈 곳을 눌러 위로 끌면 걷는다
+    for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__g.closeCard()); await page.waitForTimeout(400); }
+    const zone = await rect(page, "#mb-stickzone");
+    if (!zone) throw Error(name + ": no stick zone");
+    const cdp = await page.context().newCDPSession(page);
+    const p0 = await page.evaluate(() => window.__g.player.pos.toArray());
+    const sx = zone.x + zone.w * .85, sy = zone.y + zone.h * .6;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sx, y: sy }] });
+    for (let i = 1; i <= 6; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: sx, y: sy - i * 10 }] }); await page.waitForTimeout(60); }
+    await page.waitForTimeout(900);
+    const moved = await page.evaluate(() => { const s = document.getElementById("stick").getBoundingClientRect(); return { float: document.getElementById("stick").classList.contains("mb-float"), x: s.x + s.width / 2, y: s.y + s.height / 2 }; });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(300);
+    const p1 = await page.evaluate(() => window.__g.player.pos.toArray());
+    const walked = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    console.log(name, "float stick:", JSON.stringify(moved), "walked", walked.toFixed(1));
+    if (!moved.float || Math.abs(moved.x - sx) > 4 || walked < .5) throw Error(name + ": floating stick did not walk");
+    if (await page.evaluate(() => document.getElementById("stick").classList.contains("mb-float"))) throw Error(name + ": stick did not go home");
     if (errs.length) throw Error(name + " errors: " + errs.join(" | "));
     await page.close();
   }

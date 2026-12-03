@@ -2,7 +2,7 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), label()} */
+   API: KRPG.weather {code, temp, kind, light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
@@ -58,6 +58,20 @@
     const gm = K.ground?.material, far = scene.children.find(o => o.isMesh && o.material?.isMeshBasicMaterial && o.geometry?.parameters?.width === 9000);
     const g0 = gm ? { c: gm.color.clone(), r: gm.roughness } : null, f0 = far ? far.material.color.clone() : null;
     W.wet = 0; let wetShown = -1;
+    // 눈 쌓임: 눈이 오면 5분쯤에 걸쳐 땅과 지붕이 하얘지고, 그치면 15분쯤에 걸쳐 녹는다. W.snow(0..1)
+    // 땅, 지붕 재질의 색 계산 뒤에 흰색을 섞는 몇 줄만 더한다(그리기 호출 그대로)
+    W.snow = 0; const snowU = { value: 0 };
+    const snowify = (m, roads) => {
+      if (!m || m.userData.snowCover) return; m.userData.snowCover = true;
+      const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+      m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uSnow = snowU; sh.fragmentShader = "uniform float uSnow;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+        "#include <color_fragment>\n" + (roads
+          // 땅: 풀밭(초록)은 하얗게 덮고, 사람과 차가 다니는 회색 길은 조금만 덮여 길이 보이게 둔다
+          ? " float gr = smoothstep(0.0, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93), uSnow * (0.3 + 0.7 * gr));"
+          : " diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uSnow);")); };
+      m.customProgramCacheKey = function () { return prevKey.call(this) + (roads ? "|snow-ground" : "|snow-roof"); }; m.needsUpdate = true;
+    };
+    let snowReady = false;
     K.onFrame(function (dt) {
       const P = K.player; if (!P) return;
       const wet = W.kind === "rain" || W.kind === "snow";
@@ -67,6 +81,9 @@
         wetShown = W.wet; gm.color.copy(g0.c).multiplyScalar(1 - .3 * W.wet); gm.roughness = g0.r - .4 * W.wet;
         if (far) far.material.color.copy(f0).multiplyScalar(1 - .25 * W.wet);
       }
+      W.snow = Math.max(0, Math.min(1, W.snow + (W.kind === "snow" ? dt / 300 : -dt / 900)));
+      if (W.snow > 0 && !snowReady) { snowReady = true; snowify(gm, true); snowify(K.buildingMeshes?.roofs?.material, false); }
+      snowU.value = W.snow * .8;
       if (drops.visible) {
         const snow = W.kind === "snow", v = (snow ? 1.5 : 14) * dt;
         drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = snow ? .13 : .05; mat.color.set(snow ? 0xffffff : 0xbad9ff);

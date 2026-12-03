@@ -654,7 +654,8 @@
             person.next = 1 - person.next; person.laps = (person.laps || 0) + 1;
             person.wait = .6 + ((person.laps * 7 + Math.round(person.pace * 100)) % 5) * .55;
           }
-          else if (walkTo(person, x, z, person.pace, dt)) step = .44;
+          // 비나 눈이 오면 조금 서둘러 걷는다
+          else if (walkTo(person, x, z, person.pace * (/^(rain|snow)$/.test(K.weather?.kind) ? 1.18 : 1), dt)) step = .44;
           else person.next = 1 - person.next;
         }
       }

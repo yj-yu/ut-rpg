@@ -18,7 +18,9 @@ module.exports = async ({ browser, base, out }) => {
     o.runs = K.race.state.runs;
     K.achieve.check(); await wait(400);
     o.ach = Object.keys(K.achieve.state.got).length; o.streak = K.achieve.state.streak;
-    o.buttons = ["b-race", "b-achieve"].filter(id => document.getElementById(id)).length;
+    const hc = K.hideseek.cat; if (hc) { P.x = hc.x + .8; P.z = hc.z; await wait(400); } o.hide = K.hideseek.state.n;
+    K.style.wear("cap"); K.style.wear("crown"); await wait(100); o.worn = K.player.mesh.userData.torso.children.filter(c => /^style-/.test(c.name)).length;
+    o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
     return o;
   });
@@ -26,7 +28,9 @@ module.exports = async ({ browser, base, out }) => {
   await page.screenshot({ path: `${out}/fun-achieve.png` });
   await page.evaluate(() => { window.__g.closeCard(); window.__g.race.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-race.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 2 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  await page.evaluate(() => { const K = window.__g; K.closeCard(); K.style.open(); });
+  await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-style.png` });
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

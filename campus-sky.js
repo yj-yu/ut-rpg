@@ -1,20 +1,20 @@
 /* campus-sky.js: 한 가지 색이던 하늘을 위로 갈수록 짙어지는 하늘 돔으로. 지평선은 안개 색(campus-clock.js가 시간 따라 바꾼다, 톤매핑 없이 예전 배경처럼)과
    같아서 먼 땅과 이어진다. 해 둘레는 따뜻하게 번지고, 밤에는 희미한 별과 달이 보인다. 구름은 천천히 흐르고 실제 날씨가 흐리면 많아진다. 구 하나(그리기 호출 1번), 계산은 셰이더에서.
-   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on). API: KRPG.skyDome, KRPG.meteors {n}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름)}, KRPG.moon {phase, illum, dir, alt, light} */
+   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). API: KRPG.skyDome, KRPG.meteors {n}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름)}, KRPG.moon {phase, illum, dir, alt, light} */
 (function () {
   "use strict";
   const K = window.KRPG;
   if (new URLSearchParams(location.search).get("sky") === "flat") return;
-  const HALO = new URLSearchParams(location.search).get("halo") === "on", RAYS = new URLSearchParams(location.search).get("rays") === "on";
+  const HALO = new URLSearchParams(location.search).get("halo") === "on", RAYS = new URLSearchParams(location.search).get("rays") === "on", GLOW = new URLSearchParams(location.search).get("glow") === "on";
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uOct: { value: K.tier === "low" ? 3 : 4 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform vec4 uStars[36]; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform int uOct; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -52,6 +52,8 @@
         "  vec2 uv = d.xz / (y + 0.12) * 1.6 + uCOff;",
         "  float th = 0.66 - uCover * 0.36; float cl = smoothstep(th, th + 0.2, fbm(uv)) * smoothstep(0.0, 0.25, y);",
         "  vec3 cc = uCloudCol * (0.82 + 0.18 * n2(uv * 3.4 + 3.0)) + vec3(1.0, 0.8, 0.6) * pow(s, 6.0) * 0.35 * uSun;",
+        // 노을: 해가 막 지거나 뜰 무렵(해 높이 -6~+8도) 구름 밑이 해 쪽부터 다홍, 분홍으로 물든다. 해가 진 뒤 잠깐 가장 짙다
+        "  if (uGlow > 0.0) { float sw = 0.35 + 0.65 * pow(max(dot(normalize(d.xz + 1e-4), normalize(uSunDir.xz + 1e-4)), 0.0), 1.5); cc = mix(cc, vec3(0.98, 0.42, 0.3) * (0.55 + 0.45 * sw) + vec3(0.25, 0.05, 0.15) * (1.0 - sw), uGlow * sw * 0.75); }",
         // 밤엔 도시 불빛이 지평선과 구름 밑을 주황빛으로 옅게 물들인다(흐린 밤일수록 구름이 더 밝다)
         "  float city = uNight * (1.0 - smoothstep(0.0, 0.35, y)); c += vec3(0.16, 0.09, 0.04) * city; cc += vec3(0.15, 0.09, 0.045) * uNight * (0.4 + 0.6 * uCover) * (1.0 - smoothstep(0.0, 0.7, y));",
         "  c = mix(c + vec3(st * 0.85), mix(cc, uHorizon, 1.0 - smoothstep(0.0, 0.3, y)), cl * 0.92);",
@@ -137,6 +139,12 @@
       // 빛내림: 해가 낮을 때(해 높이 17도 아래) 구름이 듬성한(.25~.75) 마른 날. ?rays=on 이면 늘
       { const sy = uni.uSunDir.value.y, cv = uni.uCover.value, want = (RAYS || (!wet && W.kind !== "fog" && cv > .25 && cv < .75 && sy > -.02 && sy < .3)) && uni.uSun.value > .1 ? 1 : 0;
         uni.uRays.value += (want - uni.uRays.value) * Math.min(1, dt * .3); K.rays = uni.uRays.value; }
+      // 노을 세기: 해의 참 높이(해 길은 그림자 때문에 7도 아래로 안 내려가니 따로 셈). 해 높이 +1도쯤 가장 짙고, -6도와 +8도에서 사라진다. 흐린 날은 구름이 해를 가려 옅다
+      { const st2 = K.clock?.sun, hr2 = K.clock?.hour ?? 12; let g = 0;
+        if (st2) { const H = (hr2 - st2.noon) * Math.PI / 12, alt = Math.asin(Math.sin(st2.lat) * Math.sin(st2.dec) + Math.cos(st2.lat) * Math.cos(st2.dec) * Math.cos(H)) * 57.3;
+          g = alt > 1 ? Math.max(0, 1 - (alt - 1) / 7) : Math.max(0, 1 - (1 - alt) / 7); K.sunAlt = alt; }
+        g *= wet ? .15 : 1 - Math.max(0, uni.uCover.value - .7) * 2.5; if (GLOW) g = 1;
+        uni.uGlow.value += (Math.max(0, g) - uni.uGlow.value) * Math.min(1, dt * .5); K.glow = uni.uGlow.value; }
       const sunUp = uni.uSunDir.value.y, bowWant = W.kind !== "rain" && W.kind !== "snow" && (W.wet || 0) > .25 && sunUp > .03 && sunUp < .6 && uni.uSun.value > .3 ? Math.min(1, ((W.wet || 0) - .25) * 3) : 0;
       uni.uBow.value += (bowWant - uni.uBow.value) * Math.min(1, dt * .5); K.rainbow = uni.uBow.value;
       const S = K.sun; if (S) { uni.uSunDir.value.copy(S.position).sub(S.target ? S.target.position : new T.Vector3()).normalize(); uni.uSun.value = Math.min(1, S.intensity / 1.2) * (uni.uSunDir.value.y > -.05 ? 1 : 0); }

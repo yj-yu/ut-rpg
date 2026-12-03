@@ -24,7 +24,7 @@ K.clock={
 };
 K.liveEnvironment={clock:()=>minute*60000,hour,get night(){return night();},get synced(){return false;},get weather(){return null;}};
 K.onBuilt(()=>{
- const T=K.T,scene=K.scene,day=new T.Color("#b9d8ef"),dusk=new T.Color("#df9c78"),nightSky=new T.Color("#14213b"),sky=new T.Color();
+ const T=K.T,scene=K.scene,day=new T.Color("#b9d8ef"),dusk=new T.Color("#df9c78"),nightSky=new T.Color("#14213b"),sky=new T.Color(),cloudSky=new T.Color("#8f9cab");
  const sunDay=new T.Color("#fff1d8"),sunDusk=new T.Color("#f5a66b"),sunNight=new T.Color("#7789aa");
  const ambient=scene.children.find(o=>o.isAmbientLight);
  let lastNight=null,lastLabel="";
@@ -53,8 +53,9 @@ K.onBuilt(()=>{
    const h=hour(),dawn=clamp((h-5.5)/1.6,0,1),duskFactor=clamp((20.5-h)/1.7,0,1),light=Math.min(dawn,duskFactor);
    const warm=Math.max(0,1-Math.abs(h-7.1)/1.5,1-Math.abs(h-18.7)/1.8);
    sky.copy(nightSky).lerp(day,light).lerp(dusk,clamp(warm,0,1)*.72);
+   const wx=K.weather||{},cl=wx.cloud||0;if(cl)sky.lerp(cloudSky,cl*.6*light); // 실제 날씨(campus-weather.js)가 흐리면 회색 하늘
    scene.background.copy(sky);if(scene.fog?.color)scene.fog.color.copy(sky);
-   K.sun.intensity=.055+2.15*light;
+   K.sun.intensity=(.055+2.15*light)*(wx.light??1);
    K.sun.color.copy(sunNight).lerp(sunDay,light).lerp(sunDusk,clamp(warm,0,1)*.65);
    const streetFill=(1-light)*.5; // 밤에도 길이 보이게 고르게 조금 밝힌다
    K.hemi.intensity=.24+.86*light+.52*streetFill;if(ambient)ambient.intensity=.12+.33*light+.23*streetFill;

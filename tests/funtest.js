@@ -59,6 +59,7 @@ module.exports = async ({ browser, base, out }) => {
     for (let i = 0; i < 4 && K.riddle.target; i++) { const B = K.riddle.target, q = B.p[0]; P.x = q[0] + (q[0] - B.c[0]) * .1; P.z = q[1] + (q[1] - B.c[1]) * .1; await wait(900); }
     o.riddle = K.riddle.state.done;
     // 어드벤트 달력: 12월이면(아니면 건너뜀) 트리 옆에서 오늘 칸 열기
+    o.vend = -1; if (K.streetVend && K.streetVend.length) { const v = K.streetVend[0]; P.x = v.x + v.nx * .8; P.z = v.z + v.nz * .8; await wait(200); K.gacha.give(5); o.vendNear = K.vending.near() != null ? 1 : 0; o.vend = K.vending.buy('coffee') ? 1 : 0; o.vendSpeed = K.speedMul; K.vending.open(); o.vendGrid = document.querySelectorAll('#card .vd').length; K.closeCard(); }
     o.advent = -1; if (K.advent.active) { const T = K.advent.tree; P.x = T.position.x + 3; P.z = T.position.z; await wait(300); o.advent = K.advent.openDoor(K.advent.today) ? 1 : 0; }
     K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     o.buttons = ["b-funmenu", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length; K.fun.open(); o.funItems = document.querySelectorAll("#card .pl-it").length; K.closeCard();
@@ -100,7 +101,7 @@ module.exports = async ({ browser, base, out }) => {
   if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || r.funItems < 10 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.goal === 0 || r.fw !== 1 || !r.kiteOn || r.kite < 4 || r.riddle !== 1 || r.advent === 0 || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || r.funItems < 10 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.goal === 0 || r.fw !== 1 || !r.kiteOn || r.kite < 4 || r.riddle !== 1 || r.advent === 0 || r.vend === 0 || (r.vend === 1 && (r.vendNear !== 1 || r.vendSpeed < 1.19 || r.vendGrid !== 6)) || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

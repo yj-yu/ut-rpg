@@ -40,7 +40,7 @@
         " vec2 rq = (vMapUv - 0.5) * 2.0; float ring = 0.0;",
         " for (int k = 0; k < 3; k++) { float fk = float(k); vec2 c = vec2(fract(vPS * 7.0 + fk * 0.37), fract(vPS * 13.0 + fk * 0.61)) - 0.5;",
         "  float t = fract(uPT * (0.8 + fk * 0.13) + vPS + fk * 0.33); float r = length(rq - c * 0.9);",
-        "  ring += smoothstep(0.07, 0.0, abs(r - t * 0.7)) * (1.0 - t); }",
+        "  ring += (1.0 - smoothstep(0.0, 0.07, abs(r - t * 0.7))) * (1.0 - t); }",
         " diffuseColor.rgb += ring * 0.45 * uRain;",
         "#endif"].join("\n"));
     };

@@ -725,6 +725,69 @@
       stats.aprons = aprons; stats.downpipes = pipes; stats.hydrants = hyd;
     }
 
+    // 도로명 로마자(국어의 로마자 표기법 기본 규칙만: 받침 이어 읽기, ㄹ 동화, 로/길/대로 붙임표). big: 큰길이면 끝 "대로"를 daero로
+    function roma(s, big) {
+      const I = ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h"];
+      const V = ["a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu", "eu", "ui", "i"];
+      const F = ["", "k", "k", "k", "n", "n", "n", "t", "l", "k", "m", "l", "l", "l", "p", "l", "m", "p", "p", "t", "t", "ng", "t", "t", "k", "t", "p", "t"];
+      const FL = ["", "g", "kk", "ks", "n", "nj", "nh", "d", "r", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "b", "ps", "s", "ss", "ng", "j", "ch", "k", "t", "p", "h"];
+      const word = w => {
+        const sy = [...w].map(c => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? [Math.floor(k / 588), Math.floor(k % 588 / 28), k % 28] : c; });
+        let out = "";
+        sy.forEach((x, i) => {
+          if (typeof x === "string") { out += x; return; }
+          const prev = sy[i - 1], nx = sy[i + 1];
+          let ini = I[x[0]];
+          if (Array.isArray(prev) && prev[2]) { if (x[0] === 11) ini = ""; else if (x[0] === 5) ini = prev[2] === 8 || prev[2] === 4 ? "l" : "n"; }
+          if (i === 0 && x[0] === 5) ini = "r";
+          let fin = "";
+          if (x[2]) { if (Array.isArray(nx) && nx[0] === 11 && x[2] !== 21) fin = FL[x[2]]; else if (Array.isArray(nx) && nx[0] === 5 && (x[2] === 8 || x[2] === 4)) fin = "l"; else fin = F[x[2]]; }
+          out += ini + V[x[1]] + fin;
+        });
+        return out;
+      };
+      const m = s.match(big ? /^(.+?)(대로|로|길)(\d*)(.*)$/ : /^(.+?)(로|길)(\d*)(.*)$/);
+      const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+      if (!m) return cap(word(s));
+      const base = m[1], suf = m[2], num = m[3], rest = m[4];
+      let r = cap(word(base)) + "-" + (suf === "대로" ? "daero" : suf === "로" ? "ro" : "gil");
+      if (num) r += " " + num + (/^번길/.test(rest) ? "beon-gil" : /^길/.test(rest) ? "-gil" : word(rest));
+      else if (rest) r += " " + word(rest);
+      return r;
+    }
+
+    /* ---------- 16. 도로명판: 이름 있는 차도의 갈림목 모퉁이에 파란 판(한글 + 로마자) ---------- */
+    {
+      const pk = q => Math.round(q[0] * 2) + "," + Math.round(q[1] * 2), ends = new Map();
+      for (const r of D.r || []) if (r.p && !r.tu && roadWidth(r.t)) for (const q of r.p) { const k = pk(q); const l = ends.get(k) || []; l.push(r); ends.set(k, l); }
+      const cand = [];
+      for (const [k, l] of ends) {
+        if (l.length < 2) continue; const nm = l.find(r => r.n && DRIVE.test(r.t)); if (!nm) continue;
+        const q = nm.p.find(q => pk(q) === k); if (!near(q[0], q[1], LOW || MOB ? 320 : 700)) continue;
+        cand.push({ q, r: nm });
+      }
+      cand.sort((a, b) => Math.hypot(a.q[0] - SX, a.q[1] - SZ) - Math.hypot(b.q[0] - SX, b.q[1] - SZ));
+      const put_ = [], maxN = LOW ? 5 : 18;
+      for (const { q, r } of cand) {
+        if (put_.length >= maxN) break;
+        if (put_.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 70 && p[2] === r.n)) continue;
+        if (put_.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 25)) continue;
+        const i = r.p.indexOf(q), o = r.p[i + 1] || r.p[i - 1]; if (!o) continue;
+        let ux = o[0] - q[0], uz = o[1] - q[1]; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;
+        const off = roadWidth(r.t) / 2 + 1.2; let spot = null;
+        for (const [a, sd] of [[6, 1], [6, -1], [10, 1], [10, -1]]) { const x = q[0] + ux * a - uz * sd * off, z = q[1] + uz * a + ux * sd * off; if (free(x, z, .6) && !onOther(x, z, null, .3)) { spot = [x, z]; break; } }
+        if (!spot) continue;
+        const y = gY(spot[0], spot[1]) + YS, W = [spot[0], y, spot[1], Math.atan2(ux, uz) + PI / 2];
+        put(cyl(.05, .06, 3.2, 8), "#6e767d", W, [0, 1.6, 0]);
+        put(box(1.5, .62, .05), "#1f4fa0", W, [0, 2.85, 0]);
+        put(box(1.56, .68, .03), "#e8e8e8", W, [0, 2.85, 0]);
+        label(r.n, W, [0, 2.95, .035], 1.4, .34, { bg: "#1f4fa0", fg: "#ffffff", back: true, pri: 3.8 });
+        label(roma(r.n, /^(trunk|primary|motorway)/.test(r.t)), W, [0, 2.69, .035], 1.4, .2, { bg: "#1f4fa0", fg: "#ffffff", back: true, pri: 3.9 });
+        put_.push([q[0], q[1], r.n]); (K.roadNameSigns = K.roadNameSigns || []).push(spot);
+      }
+      stats.roadSigns = put_.length;
+    }
+
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;
     if (labels.length) {

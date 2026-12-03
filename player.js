@@ -182,7 +182,7 @@
       if (s && s.x > X0 && s.x < X1 && s.z > Z0 && s.z < Z1) {
         const [x, z] = findLanding(s.x, s.z) || spawn;
         P.pos.set(x, hAt(x, z), z);
-        P.yaw = P.cam.yaw = Number.isFinite(s.yaw) ? s.yaw : 0;
+        P.yaw = Number.isFinite(s.yaw) ? s.yaw : START_YAW; P.cam.yaw = P.yaw + Math.PI;
       }
     } catch (e) {}
 

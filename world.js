@@ -127,12 +127,21 @@
       if (!b.in) col.lerp(new T.Color("#c9c4bb"), .5);
       const cr = col.r, cg = col.g, cb = col.b, ws = b.in ? 1 : 0.35; // 캠퍼스 밖 건물은 창문을 흐리게(u 좌표를 줄여 같은 재질 공유)
       let run = 0;
+      // 창문 간격을 건물마다 조금씩(2.5, 3, 3.6m) 다르게 해서 같은 무늬가 줄지어 보이지 않게 한다
+      const bay = b.in ? [3, 2.5, 3.6][Math.floor(r * 31) % 3] : 3;
+      // 캠퍼스 안 6m 넘는 건물은 지붕 가장자리에 낮은 난간(파라펫)을 같은 벽 메시에 덧붙인다(그리기 호출 그대로)
+      const para = b.in && (b.h || 8) >= 6 ? .7 : 0, pr = cr * .8, pg = cg * .8, pb = cb * .8;
       for (let i = 0; i < p.length; i++) {
         const a = p[i], c = p[(i + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz); if (L < .05) continue;
         const nx = dz / L, nz = -dx / L; // CCW(위에서 볼 때 x 동, z 남) 기준 바깥 법선
-        const u0 = run / 3, u1 = (run + L) / 3, v0 = 0, v1 = (top - y0) / 3.8 * ws; run += L;
+        const u0 = run / bay, u1 = (run + L) / bay, v0 = 0, v1 = (top - y0) / 3.8 * ws; run += L;
         const quad = [[a[0], y0, a[1], u0, v0], [c[0], top, c[1], u1, v1], [c[0], y0, c[1], u1, v0], [a[0], y0, a[1], u0, v0], [a[0], top, a[1], u0, v1], [c[0], top, c[1], u1, v1]];
         for (const q of quad) { wp.push(q[0], q[1], q[2]); wn.push(nx, 0, nz); wu.push(q[3], q[4]); wc.push(cr, cg, cb); }
+        if (para) { // 바깥면과 안쪽면, 무늬 없는 벽 부분(uv 고정)
+          const t1 = top + para, out = [[a, top], [c, t1], [c, top], [a, top], [a, t1], [c, t1]];
+          for (const [q, y] of out) { wp.push(q[0], y, q[1]); wn.push(nx, 0, nz); wu.push(.02, .97); wc.push(pr, pg, pb); }
+          for (let k = out.length - 1; k >= 0; k--) { const [q, y] = out[k]; wp.push(q[0], y, q[1]); wn.push(-nx, 0, -nz); wu.push(.02, .97); wc.push(pr * .85, pg * .85, pb * .85); }
+        }
       }
       const tri = T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []);
       col.set(b.rcol && /^#|^[a-z]+$/.test(b.rcol) ? matCol(b.rcol) : ROOFC[Math.floor(r * 97) % ROOFC.length]);

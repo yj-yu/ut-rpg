@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "test": "node --test room.test.js chat.test.js"
+    "test": "node --test room.test.js chat.test.js photos.test.js"
   },
   "engines": {
     "node": ">=20"

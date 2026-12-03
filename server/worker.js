@@ -3,6 +3,7 @@
 // 방 규칙(위치 중계, 차 점유, 주먹, 체력, 부활)은 Node 서버와 같은 room.js를 쓴다.
 import { Room } from "./room.js";
 import { ChatHubCore } from "./chat.js";
+import { PhotoCore, handlePhotos } from "./photos.js";
 
 const ROOM = /^[a-z0-9_-]{1,40}$/;
 
@@ -69,10 +70,51 @@ export class ChatHub {
   }
 }
 
+// 사진 게시판: 모든 캠퍼스가 같이 쓰는 Durable Object 하나("global"), SQLite에 사진과 정보를 둔다(R2 버킷을 따로 만들 필요 없음)
+class SqlStore {
+  constructor(sql) {
+    this.sql = sql;
+    sql.exec(`CREATE TABLE IF NOT EXISTS photo (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, school TEXT, name TEXT, caption TEXT, place TEXT, w INTEGER, h INTEGER, who TEXT, del TEXT, hidden INTEGER DEFAULT 0, img BLOB)`);
+    sql.exec(`CREATE INDEX IF NOT EXISTS photo_school ON photo(school, id)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS report (id INTEGER, who TEXT, PRIMARY KEY (id, who))`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS hit (who TEXT, at INTEGER)`);
+  }
+  insert(r, bytes) {
+    this.sql.exec("INSERT INTO photo (at, school, name, caption, place, w, h, who, del, hidden, img) VALUES (?,?,?,?,?,?,?,?,?,0,?)", r.at, r.school, r.name, r.caption, r.place, r.w, r.h, r.who, r.del, bytes.buffer);
+    return this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+  }
+  list({ school, before, limit, all }) {
+    const w = [], a = [];
+    if (school) { w.push("school = ?"); a.push(school); }
+    if (before) { w.push("id < ?"); a.push(before); }
+    if (!all) w.push("hidden = 0");
+    return this.sql.exec(`SELECT id, at, school, name, caption, place, w, h, hidden FROM photo ${w.length ? "WHERE " + w.join(" AND ") : ""} ORDER BY id DESC LIMIT ?`, ...a, limit).toArray();
+  }
+  image(id) { const r = this.sql.exec("SELECT img FROM photo WHERE id = ?", id).toArray()[0]; return r ? r.img : null; }
+  meta(id) { return this.sql.exec("SELECT id, del, hidden FROM photo WHERE id = ?", id).toArray()[0] || null; }
+  remove(id) { this.sql.exec("DELETE FROM report WHERE id = ?", id); this.sql.exec("DELETE FROM photo WHERE id = ?", id); return true; }
+  count() { return this.sql.exec("SELECT COUNT(*) AS n FROM photo").one().n; }
+  oldest(n) { return this.sql.exec("SELECT id FROM photo ORDER BY id ASC LIMIT ?", n).toArray().map(r => r.id); }
+  report(id, who) {
+    this.sql.exec("INSERT OR IGNORE INTO report (id, who) VALUES (?, ?)", id, who);
+    const n = this.sql.exec("SELECT COUNT(*) AS n FROM report WHERE id = ?", id).one().n;
+    if (n >= 3) this.sql.exec("UPDATE photo SET hidden = 1 WHERE id = ?", id);
+    return n;
+  }
+  hits(who, since) { return this.sql.exec("SELECT at FROM hit WHERE who = ? AND at >= ?", who, since).toArray().map(r => r.at); }
+  allHits(since) { this.sql.exec("DELETE FROM hit WHERE at < ?", since - 86400000); return this.sql.exec("SELECT COUNT(*) AS n FROM hit WHERE at >= ?", since).one().n; }
+  hit(who, at) { this.sql.exec("INSERT INTO hit (who, at) VALUES (?, ?)", who, at); }
+}
+export class PhotoWall {
+  constructor(state, env) { this.core = new PhotoCore(new SqlStore(state.storage.sql), env.PHOTO_ADMIN); }
+  async fetch(req) { return handlePhotos(this.core, req, req.headers.get("CF-Connecting-IP")); }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/health") return Response.json({ ok: true });
+    if (url.pathname === "/photos" || url.pathname.startsWith("/photos/")) return env.PHOTOS.get(env.PHOTOS.idFromName("global")).fetch(req);
     if (url.pathname !== "/ws") return new Response("campus rpg room server", { status: 404 });
     if (url.searchParams.get("chat") === "1") return env.CHAT.get(env.CHAT.idFromName("global")).fetch(req);
     const key = (url.searchParams.get("room") || "campus").toLowerCase();

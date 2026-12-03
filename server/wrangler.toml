@@ -17,3 +17,11 @@ class_name = "ChatHub"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["ChatHub"]
+
+[[durable_objects.bindings]]
+name = "PHOTOS"
+class_name = "PhotoWall"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["PhotoWall"]

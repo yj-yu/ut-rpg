@@ -6,6 +6,9 @@ import path from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 import { ChatHubCore } from "./chat.js";
 import { Room } from "./room.js";
+import { MemoryStore, PhotoCore, handlePhotos } from "./photos.js";
+
+const photos = new PhotoCore(new MemoryStore(), process.env.PHOTO_ADMIN);
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const types = { ".html":"text/html; charset=utf-8", ".css":"text/css", ".js":"text/javascript",
@@ -15,6 +18,14 @@ const server = http.createServer(async (req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname); }
   catch { res.writeHead(400).end(); return; }
+  if (pathname === "/photos" || pathname.startsWith("/photos/")) { // 사진 게시판(메모리, 껐다 켜면 사라짐)
+    const chunks = []; let size = 0;
+    for await (const c of req) { size += c.length; if (size > 1024 * 1024) { res.writeHead(413).end(); return; } chunks.push(c); }
+    const body = ["GET", "HEAD", "OPTIONS"].includes(req.method) ? undefined : Buffer.concat(chunks);
+    const r = await handlePhotos(photos, new Request(new URL(req.url, "http://localhost"), { method: req.method, headers: req.headers, body }), req.socket.remoteAddress);
+    res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
+    return;
+  }
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, {Allow:"GET, HEAD"}).end(); return; }
   if (pathname === "/lan-address") {
     const local = /^(?:localhost|127(?:\.\d+){3}|\[::1\])(?::\d+)?$/i.test(req.headers.host || "");

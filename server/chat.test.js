@@ -75,18 +75,3 @@ test("신고 셋이면 30분 말 막기, 기록에서 지우기, 주소를 바�
   hub.message(again, { t: "say", text: "또" }, 6000); assert.ok(got.some(m => m.t === "muted"));
   hub.message(again, { t: "say", text: "이제" }, 3000 + 1800001); assert.equal(hub.history.length, 1);
 });
-test("마음: 한 사람이 한 번, 자기 말은 안 되고, 말한 사람이 알림을 받는다", () => {
-  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), a = [], b = [], c = [];
-  const ca = hub.join(m => a.push(m), p({ name: "가", school: "pnu", pid: "aaa111" }), 0, "1.1.1.1");
-  const cb = hub.join(m => b.push(m), p({ name: "나", school: "pnu", pid: "bbb222" }), 0, "2.2.2.2");
-  const cc = hub.join(m => c.push(m), p({ name: "다", school: "uos", pid: "ccc333" }), 0, "3.3.3.3");
-  hub.message(ca, { t: "say", text: "오늘 학식 맛있다" }, 2000);
-  const id = b.find(m => m.t === "chat").id;
-  hub.message(ca, { t: "heart", id }, 3000); assert.equal(c.filter(m => m.t === "heart").length, 0); // 자기 말
-  hub.message(cb, { t: "heart", id }, 3000); hub.message(cb, { t: "heart", id }, 4000); // 두 번째는 무시
-  hub.message(cc, { t: "heart", id }, 4000);
-  assert.deepEqual(c.filter(m => m.t === "heart").map(m => m.n), [1, 2]);
-  assert.deepEqual(a.filter(m => m.t === "hearted").map(m => m.n), [1, 2]);
-  const late = []; hub.join(m => late.push(m), p({ school: "kaist" }), 5000, "4.4.4.4");
-  assert.equal(late[0].list[0].h, 2); assert.equal(JSON.stringify(late[0]).includes("hearts"), false);
-});

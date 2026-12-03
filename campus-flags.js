@@ -96,8 +96,8 @@
       group.visible = near; if (!near) return;
       t += dt; uni.uT.value = t;
       const w = K.wind?.strength ?? .1; uni.uA.value += (Math.min(1, w * 1.6) - uni.uA.value) * Math.min(1, dt);
-      // 깃발은 바람이 불어 가는 쪽(KRPG.wind.dx, dz)으로 날린다
-      const ry = Math.atan2(-(K.wind?.dz ?? .49), K.wind?.dx ?? .87); for (const f of flags) f.rotation.y = ry;
+      // 깃발은 바람 부는 쪽(남동, 바람 모듈과 같은 방향)으로 날린다
+      for (const f of flags) f.rotation.y = Math.atan2(-.45, .8);
     });
   });
 })();

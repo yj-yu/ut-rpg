@@ -53,13 +53,13 @@
           p.t = 0; p.life = 5 + Math.random() * 3; p.x = v.x + (Math.random() - .5); p.y = v.y; p.z = v.z + (Math.random() - .5); p.s = 3 + Math.random() * 2; p.k = k;
         }
       } else debt = 0;
-      const w = K.wind?.strength ?? .1, wdx = K.wind?.dx ?? .87, wdz = K.wind?.dz ?? .49;
+      const w = K.wind?.strength ?? .1;
       let live = 0;
       for (let i = 0; i < N; i++) {
         const p = parts[i];
         if (p.t >= p.life) { al[i] = 0; continue; }
         p.t += dt; const f = p.t / p.life;
-        p.y += (1.4 - f * .8) * dt; p.x += (.4 + w * 6) * wdx * dt; p.z += (.4 + w * 6) * wdz * dt;
+        p.y += (1.4 - f * .8) * dt; p.x += (.4 + w * 6) * .8 * dt; p.z += (.4 + w * 6) * .45 * dt;
         pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
         sz[i] = p.s * (1 + f * 2.6); al[i] = Math.min(1, p.t * 1.5) * (1 - f) * .5 * (p.k || .6); live++;
       }

@@ -43,9 +43,6 @@
     };
     const state = K.falling = { live: 0, kind: "", fallen: 0 };
     const C = new T.Color(), LEAF = ["#c8452c", "#e07a2a", "#e9b23a", "#b5652a", "#d8c24a"];
-    // 나무마다 단풍 빛: 은행은 노랑, 단풍나무는 빨강, 느티나무와 참나무는 갈색과 주황
-    const BYSP = { ginkgo: ["#e9c23a", "#f0d04a", "#d8b02a"], maple: ["#c8352a", "#d8452c", "#e0622a"], zelkova: ["#b5652a", "#c87a32", "#a85a2a"], oak: ["#9a6a32", "#b07a3a", "#8a5a2a"] };
-    const leafHex = sp => { const a = BYSP[sp] || LEAF; return a[(Math.random() * a.length) | 0]; };
     let near = [], nx = 1e9, nz = 1e9, kindWas = "", slot = 0, debt = 0, t = 0;
     K.onFrame(function (dt) {
       t += dt; mat.uniforms.uTime.value = t;
@@ -65,7 +62,7 @@
         // 단풍철엔 처음 온 나무 밑에 이미 떨어진 잎이 깔려 있다(나무마다 몇 장)
         if (kind === "leaf") for (const tr of near.slice(0, 16)) for (let k = 0; k < (K.mobile ? 3 : 7); k++) {
           const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 3.2 * (tr.s || 1), x = tr.x + Math.cos(a) * r, z = tr.z + Math.sin(a) * r;
-          land(x, K.hAt ? K.hAt(x, z) : 0, z, 0, leafHex(tr.sp));
+          land(x, K.hAt ? K.hAt(x, z) : 0, z, 0, LEAF[(Math.random() * LEAF.length) | 0]);
         }
       }
       if (go && near.length) {
@@ -75,11 +72,11 @@
           const tr = near[(Math.random() * near.length) | 0], s = tr.s || 1, a = Math.random() * 6.283, r = (1.2 + Math.random() * 2.2) * s;
           p.on = true; p.x = tr.x + Math.cos(a) * r; p.z = tr.z + Math.sin(a) * r; p.g = K.hAt ? K.hAt(p.x, p.z) : 0;
           p.y = p.g + (2.2 + Math.random() * 1.8) * s; p.vy = .45 + Math.random() * .4; ph[i] = Math.random(); // 잎 덩이 아래 가장자리에서 떨어져야 보인다
-          C.set(kind === "petal" ? (Math.random() < .5 ? "#f7d3de" : "#fbe6ec") : leafHex(tr.sp)).toArray(col, i * 3);
+          C.set(kind === "petal" ? (Math.random() < .5 ? "#f7d3de" : "#fbe6ec") : LEAF[(Math.random() * LEAF.length) | 0]).toArray(col, i * 3);
         }
         geo.attributes.color.needsUpdate = geo.attributes.aPhase.needsUpdate = true;
       } else debt = 0;
-      const w = K.wind?.strength ?? .1, wx = K.wind?.dx ?? .87, wz = K.wind?.dz ?? .49; // 바람이 불어 가는 쪽으로 민다
+      const w = K.wind?.strength ?? .1, wx = .8, wz = .45; // 바람 모듈에 방향이 없어 한쪽(남동)으로 민다
       let live = 0;
       for (let i = 0; i < N; i++) {
         const p = parts[i];

@@ -43,14 +43,11 @@
     else if (m.t === "where") K.emit("friendsWhere", Array.isArray(m.list) ? m.list : []);
     else if (m.t === "dm") K.emit("friendDm", m);
     else if (m.t === "dmSent") K.emit("friendDmSent", m);
-    else if (m.t === "heart") { const x = list.find(o => o.id === m.id); if (x) { x.h = m.n; render(); } }
-    else if (m.t === "hearted") { K.toast(L(`❤️ 내 말에 마음이 ${m.n}개 모였어요`, `❤️ Your message got ${m.n} heart${m.n > 1 ? "s" : ""}`)); K.audio?.blip(1500, .06, "sine", .04); K.emit("chatHearted", m); }
     else if (m.t === "hide" && m.k) { list = list.filter(x => x.k !== m.k); render(); }
     else if (m.t === "muted") setStatus(L("신고가 쌓여 잠시 말할 수 없어요", "You've been reported and are muted for a while"), 4000);
     else if (m.t === "reported") setStatus(L("신고했어요. 여러 사람이 신고하면 그 사람은 잠시 말을 못 해요", "Reported. If several people report, they get muted for a while"), 3000);
     else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
   }
-  const hearted = new Set(); // 이번 접속에서 내가 마음을 누른 말
   const visible = m => !(m.k && muted.has(m.k)) && (tab === "all" || (tab === "school" ? m.school === S.id : !!myRoom() && m.school === S.id && m.room === myRoom()));
   function setStatus(t, ms) { if (!status) return; status.textContent = t; status.hidden = !t; if (ms) setTimeout(() => { if (status.textContent === t) status.hidden = true; }, ms); }
   function showBadge() { if (badge) { badge.textContent = unread > 9 ? "9+" : String(unread); badge.hidden = !unread; } }
@@ -71,10 +68,7 @@
       const tag = document.createElement("span"); tag.className = "cc-s"; tag.textContent = sname(m.school) + (m.room && m.school === S.id ? " #" + m.room : "");
       const nm = document.createElement("b"); nm.textContent = m.name; nm.style.color = /^#[0-9a-f]{6}$/i.test(m.color || "") ? m.color : "";
       const tx = document.createElement("span"); tx.textContent = " " + m.text;
-      const hb = document.createElement("button"); hb.type = "button"; hb.className = "cc-heart" + (hearted.has(m.id) ? " on" : "");
-      hb.textContent = (hearted.has(m.id) ? "❤️" : "♡") + (m.h ? " " + m.h : ""); hb.title = L("마음 누르기", "Send a heart");
-      hb.onclick = () => { if (hearted.has(m.id)) return; hearted.add(m.id); send({ t: "heart", id: m.id }); render(); };
-      row.append(tag, nm, tx, hb); box.append(row);
+      row.append(tag, nm, tx); box.append(row);
       if (m.k) { nm.style.cursor = "pointer"; nm.title = L("숨기기, 신고", "Hide or report"); nm.onclick = () => { menuFor = menuFor === m.id ? 0 : m.id; render(); }; }
       if (menuFor === m.id) {
         const act = document.createElement("div"); act.className = "cc-act";

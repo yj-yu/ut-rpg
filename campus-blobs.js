@@ -26,7 +26,7 @@
       const R = K.renderer, me = K.player?.pos;
       const need = !!me && !(R?.shadowMap?.enabled && K.sun?.castShadow) && !K.inside;
       mesh.visible = need; trees.visible = need && trees.count > 0; if (!need) return;
-      const sd = K.sunDir, h = K.clock?.hour ?? 12, day = h > 6.5 && h < 18.5;
+      const sd = K.sunDir, h = K.clock?.hour ?? 12, day = K.clock?.isDay ?? (h > 6.5 && h < 18.5);
       // 해가 낮을수록 해 반대쪽으로 길게(최대 1.8배), 밤엔 둥글고 옅게
       const stretch = day && sd ? Math.min(1.8, 1 / Math.max(.55, sd.y)) : 1, yaw = day && sd ? Math.atan2(-sd.x, -sd.z) : 0, push = (stretch - 1) * .5;
       mat.opacity = day ? .42 * (K.weather?.light ?? 1) : .22;

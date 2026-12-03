@@ -707,10 +707,10 @@
         }
         aprons++;
         // 빗물 홈통: 볼록한 모서리 하나 건너 하나, 3층 이상
-        const h = B.top - gY(B.c[0], B.c[1]); if (h < 7 || pipes > (LOW ? 60 : 400)) continue;
+        const h = B.top - gY(B.c[0], B.c[1]); if (!B.b.in || h < 7 || pipes > (LOW ? 60 : 400)) continue;
         for (let i = 0; i < n; i += 2) {
           const e0 = en[(i + n - 1) % n], e1 = en[i]; if (e0[0] * e1[0] + e0[1] * e1[1] > .7) continue; // 거의 곧은 꼭짓점 건너뜀
-          const q = p[i], x = q[0] + vn[i][0] * .14, z = q[1] + vn[i][1] * .14; if (bAt(x, z)) continue;
+          const q = p[i], x = q[0] + vn[i][0] * .09, z = q[1] + vn[i][1] * .09; if (bAt(x, z)) continue;
           const y = gY(x, z), hh = B.top - y;
           put(cyl(.065, .065, 1, 6), "#9a9fa3", [x, y, z, 0], [0, hh / 2, 0], null, [1, hh, 1]);
           put(box(.2, .12, .2), "#8a8f93", [x, y, z, 0], [0, hh - .1, 0]);
@@ -807,10 +807,74 @@
       stats.roadSigns = put_.length;
     }
 
+    /* ---------- 17. 캠퍼스 밖 길가 건물: 1층 가게 줄, 벽 실외기, 옥상 물탱크와 난간 ---------- */
+    {
+      const GEN = [["#2f6f9e", "부동산", "Real estate"], ["#8a3b2e", "분식", "Snack bar"], ["#4b6b3a", "약국", "Pharmacy"], ["#6b4a2f", "카페", "Cafe"], ["#3e4f7a", "복사 인쇄", "Print shop"], ["#9a6a20", "치킨", "Fried chicken"], ["#5a3d6e", "노래방", "Karaoke"], ["#2e7065", "세탁소", "Laundry"], ["#7a2f4f", "미용실", "Hair salon"], ["#4a4f57", "문구", "Stationery"]];
+      const offB = (K.buildings || []).filter(B => !B.b.in && near(B.c[0], B.c[1], LOW || MOB ? 300 : 620))
+        .sort((a, b) => Math.hypot(a.c[0] - SX, a.c[1] - SZ) - Math.hypot(b.c[0] - SX, b.c[1] - SZ)).slice(0, LOW ? 40 : 220);
+      let fronts = 0, acs = 0, tanks = 0; const fmax = LOW ? 10 : 60;
+      for (const B of offB) {
+        const p = B.p, n = p.length; if (!p || n < 3) continue;
+        const y0 = gY(B.c[0], B.c[1]), hgt = B.top - y0; if (hgt < 5) continue;
+        let sd = Math.floor(((B.c[0] * 31.7 + B.c[1] * 17.3) % 1 + 1) * 1e5); const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        // 길 쪽 변 고르기
+        let best = null; const edges = [];
+        for (let i = 0; i < n; i++) {
+          const a = p[i], c = p[(i + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < 4) continue;
+          let nx = dz / Lg, nz = -dx / Lg; const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+          if (pip(mx + nx * .3, mz + nz * .3, p)) { nx = -nx; nz = -nz; }
+          if (bAt(mx + nx * 1.5, mz + nz * 1.5)) continue;
+          const e = { a, c, Lg, nx, nz, mx, mz }; edges.push(e);
+          const nr = nearestRoad(mx + nx * 3, mz + nz * 3, 12);
+          if (nr && Lg > 6 && (!best || Lg > best.Lg)) best = e;
+        }
+        // 1층 가게(길에 붙은 변)
+        if (best && fronts < fmax && hgt < 40) {
+          const { a, c, Lg, nx, nz } = best, ux = (c[0] - a[0]) / Lg, uz = (c[1] - a[1]) / Lg, k = Math.min(3, Math.floor(Lg / 5));
+          for (let s = 0; s < k && fronts < fmax; s++) {
+            const w = Lg / k - .6, t = (s + .5) * Lg / k, px = a[0] + ux * t + nx * .03, pz = a[1] + uz * t + nz * .03, W = [px, gY(px + nx, pz + nz), pz, Math.atan2(nx, nz)];
+            const g = GEN[Math.floor(r() * GEN.length)];
+            put(box(w, 2.6, .08), "#2a3642", W, [0, 1.35, .03]);
+            put(box(w, .06, .14), "#cfd2d4", W, [0, 2.66, .06]);
+            put(box(.07, 2.6, .12), "#cfd2d4", W, [-w / 2, 1.35, .05]); put(box(.07, 2.6, .12), "#cfd2d4", W, [w / 2, 1.35, .05]);
+            put(box(.07, 2.6, .12), "#cfd2d4", W, [w * .1, 1.35, .05]);
+            put(box(w, .7, .14), g[0], W, [0, 3.1, .07]);
+            if (r() < .5) { put(box(w, .06, 1.1), g[0], W, [0, 2.75, .55], [.3, 0, 0]); }
+            if (!LOW || fronts < 6) label(L(g[1], g[2]), W, [0, 3.1, .15], Math.min(w * .8, 3.2), .5, { bg: g[0], fg: "#ffffff", pri: 3.7 });
+            fronts++; (K.streetFronts = K.streetFronts || []).push([px + nx * 2, pz + nz * 2]);
+          }
+        }
+        // 벽 실외기: 길 반대 쪽이나 옆 벽, 2층부터
+        if (acs < (LOW ? 40 : 300)) for (const e of edges) {
+          if (e === best || r() < .4) continue;
+          const ux = (e.c[0] - e.a[0]) / e.Lg, uz = (e.c[1] - e.a[1]) / e.Lg, fl = Math.floor(hgt / 3.1);
+          for (let f = 1; f < Math.min(fl, 6); f++) {
+            if (r() < .45) continue;
+            const t = e.Lg * (.2 + r() * .6), px = e.a[0] + ux * t + e.nx * .05, pz = e.a[1] + uz * t + e.nz * .05, W = [px, y0 + f * 3.1 + .2, pz, Math.atan2(e.nx, e.nz)];
+            put(box(.85, .62, .32), "#d8d9d6", W, [0, .31, .18]);
+            put(cyl(.22, .22, .02, 10), "#4b4f53", W, [-.12, .31, .345], [PI / 2, 0, 0]);
+            put(box(.95, .04, .45), "#6f7377", W, [0, -.02, .2]);
+            acs++;
+          }
+        }
+        // 옥상 물탱크와 난간(낮은 건물)
+        if (hgt < 22 && tanks < (LOW ? 15 : 120) && r() < .6) {
+          const [x0, z0, x1, z1] = B.box, x = x0 + (x1 - x0) * (.3 + r() * .4), z = z0 + (z1 - z0) * (.3 + r() * .4);
+          if (pip(x, z, p) && pip(x + 1.2, z, p) && pip(x - 1.2, z, p) && pip(x, z + 1.2, p) && pip(x, z - 1.2, p)) {
+            const W = [x, B.top - .02, z, 0];
+            put(cyl(.75, .75, 1.3, 12), r() < .5 ? "#3f8a5a" : "#4f86b0", W, [0, 1.05, 0]);
+            put(box(1.8, .4, 1.8), "#80848a", W, [0, .2, 0]);
+            tanks++;
+          }
+        }
+      }
+      stats.offFronts = fronts; stats.wallAC = acs; stats.offTanks = tanks;
+    }
+
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;
     if (labels.length) {
-      const SCL = LOW ? .5 : 1, AW = 2048, AH = 2048, MAPW = 1024, MAPH = 680, CW = 512, CH = 96;
+      const SCL = LOW ? .5 : 1, AW = 2048, AH = 2048, MAPW = 1024, MAPH = 680, CW = 409, CH = 76;
       const cv = document.createElement("canvas"); cv.width = AW * SCL; cv.height = AH * SCL; const g = cv.getContext("2d"); g.scale(SCL, SCL);
       const cells = []; for (let y = 0; y + CH <= MAPH; y += CH) for (let x = MAPW; x + CW <= AW; x += CW) cells.push([x, y]);
       for (let y = MAPH; y + CH <= AH; y += CH) for (let x = 0; x + CW <= AW; x += CW) cells.push([x, y]);
@@ -821,7 +885,7 @@
         const k = l.cell === "map" ? "@map" : (l.cell || "") + "|" + l.text + "|" + l.bg + "|" + l.fg;
         if (done.has(k)) { l.uv = done.get(k); continue; }
         if (l.cell === "map") { drawMap(g, 0, 0, MAPW, MAPH, l.at); l.uv = uvOf(0, 0, MAPW, MAPH); done.set(k, l.uv); continue; }
-        if (ci >= cells.length) { l.skip = true; continue; }
+        if (ci >= cells.length) { l.skip = true; stats.labelSkip = (stats.labelSkip || 0) + 1; continue; }
         const [x0, y0] = cells[ci++], ar = l.w / l.h, ch = Math.min(CH, CW / ar), cw = Math.min(CW, ch * ar);
         g.fillStyle = l.bg || "#30353c"; g.fillRect(x0, y0, cw, ch);
         if (!l.serif) { g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 3; g.strokeRect(x0 + 4, y0 + 4, cw - 8, ch - 8); }

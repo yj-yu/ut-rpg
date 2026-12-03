@@ -8,13 +8,20 @@ let minute=START,speed=1,lastSpeed=1,dirty=0,elapsed=0;
 try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&Number.isFinite(v.minute)&&v.minute>=0&&v.minute<1e8)minute=v.minute;if(v&&SPEEDS.includes(v.speed))speed=v.speed;if(v&&SPEEDS.includes(v.lastSpeed)&&v.lastSpeed>0)lastSpeed=v.lastSpeed;}catch(_){}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hour=()=>((minute%DAY)+DAY)%DAY/60;
-const night=()=>hour()>=20.5||hour()<5.5;
+// 해 뜨고 지는 시각: 실제 날짜의 태양 적위와 캠퍼스 위도로 셈한다(한국은 동경 135도 기준 시각이라 남중이 12시 반쯤).
+// 동지 무렵 7시 45분쯤 떠서 17시 15분쯤 지고, 하지 무렵 5시 15분쯤 떠서 19시 45분쯤 진다
+function sunTimes(){const lat=(K.D?.origin?.[1]??36)*Math.PI/180,doy=(Date.now()-Date.UTC(new Date().getUTCFullYear(),0,1))/864e5,dec=-.409*Math.cos(2*Math.PI*(doy+10)/365);
+ const B=2*Math.PI*(doy-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B); // 균시차(분)
+ const lon=K.D?.origin?.[0]??127.5,noon=12+(135-lon)/15-eot/60,H0=Math.acos(clamp((-.01454-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)),-1,1))*12/Math.PI;return {rise:noon-H0,set:noon+H0,noon,dec,lat};}
+const night=()=>{const s=sunTimes();return hour()>=s.set+1.1||hour()<s.rise-.6;};
 function setSpeed(v){if(!Number.isFinite(v))return speed;const next=SPEEDS.reduce((best,x)=>Math.abs(x-v)<Math.abs(best-v)?x:best,1);if(next>0)lastSpeed=next;speed=next;save();return speed;}
 function stepSpeed(dir){const i=SPEEDS.indexOf(speed);return setSpeed(SPEEDS[clamp(i+dir,0,SPEEDS.length-1)]);}
 function dateLabel(){const d=new Date(START_DATE[0],START_DATE[1],START_DATE[2]+Math.floor(minute/DAY));return L((d.getMonth()+1)+"월 "+d.getDate()+"일 "+["일","월","화","수","목","금","토"][d.getDay()],["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getDate()+" ("+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]+")");}
 function timeLabel(){const m=Math.floor(minute%DAY),h=Math.floor(m/60),mm=m%60;return String(h).padStart(2,"0")+":"+String(mm).padStart(2,"0");}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({minute,speed,lastSpeed}));}catch(_){}dirty=0;}
 K.clock={
+ get sun(){return sunTimes();},
+ get isDay(){const s=sunTimes(),h=hour();return h>s.rise+.3&&h<s.set-.2;}, // 해가 충분히 떠 있는 낮(해 뜨고 지는 시각은 철마다 다르다)
  get minutes(){return minute;},get hour(){return hour();},get day(){return Math.floor(minute/DAY);},
  get speed(){return speed;},get night(){return night();},get date(){return dateLabel();},get label(){return timeLabel();},
  setSpeed,stepSpeed,pause(){setSpeed(0);},resume(){setSpeed(lastSpeed);},
@@ -50,16 +57,16 @@ K.onBuilt(()=>{
    elapsed+=dt;
    if(dirty>=20)save();
    if(elapsed<.25)return;elapsed=0;
-   const h=hour(),dawn=clamp((h-5.5)/1.6,0,1),duskFactor=clamp((20.5-h)/1.7,0,1),light=Math.min(dawn,duskFactor);
-   const warm=Math.max(0,1-Math.abs(h-7.1)/1.5,1-Math.abs(h-18.7)/1.8);
+   const h=hour(),st=sunTimes(),dawn=clamp((h-(st.rise-.8))/1.6,0,1),duskFactor=clamp((st.set+1.1-h)/1.7,0,1),light=Math.min(dawn,duskFactor);
+   const warm=Math.max(0,1-Math.abs(h-(st.rise+.8))/1.5,1-Math.abs(h-(st.set-.5))/1.8);
    sky.copy(nightSky).lerp(day,light).lerp(dusk,clamp(warm,0,1)*.72);
    const wx=K.weather||{},cl=wx.cloud||0;if(cl)sky.lerp(cloudSky,cl*.6*light);const hz=wx.haze||0;if(hz)sky.lerp(wx.yellow?hazeY:hazeG,hz*.7*(.35+.65*light)); // 미세먼지는 잿빛, 황사는 누렇게 // 실제 날씨(campus-weather.js)가 흐리면 회색 하늘
    scene.background.copy(sky);if(scene.fog?.color)scene.fog.color.copy(sky);
    // 해 길: 6시쯤 동쪽에서 떠 정오에 남쪽 하늘(위도 36도쯤), 18시쯤 서쪽으로. 너무 낮으면 그림자가 끝없이 길어져 7도쯤에서 멈춘다
    // 밤(19시 반~5시)에는 달빛이 비추는 쪽으로 바꾼다(campus-sky.js 의 달과 같은 길)
-   if(K.sunDir){if(h>=19.5||h<4.8){const a=(((h-18)%24+24)%24)/12*Math.PI;K.sunDir.set(Math.cos(a)*.85,Math.max(.12,Math.sin(a)*.8),.45).normalize();}
+   if(K.sunDir){if(h>=st.set+.4||h<st.rise-.4){const a=(((h-st.set)%24+24)%24)/12*Math.PI;K.sunDir.set(Math.cos(a)*.85,Math.max(.12,Math.sin(a)*.8),.45).normalize();}
     // 계절: 실제 날짜의 태양 적위(동지 -23.4도, 하지 +23.4도)와 캠퍼스 위도를 넣어 겨울 해는 낮고 남쪽으로, 여름 해는 높게
-    else{const H=(clamp(h,5.2,18.8)-12)*Math.PI/12,lat=(K.D?.origin?.[1]??36)*Math.PI/180,doy=(Date.now()-Date.UTC(new Date().getUTCFullYear(),0,1))/864e5,dec=-.409*Math.cos(2*Math.PI*(doy+10)/365);
+    else{const H=(clamp(h,st.rise-.4,st.set+.4)-st.noon)*Math.PI/12,lat=st.lat,dec=st.dec;
      const cd=Math.cos(dec);K.sunDir.set(-cd*Math.sin(H),Math.max(.12,Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*cd*Math.cos(H)),Math.sin(lat)*cd*Math.cos(H)-Math.cos(lat)*Math.sin(dec)+.12).normalize();}}
    // 밤빛은 달의 위상(campus-sky.js의 K.moon)을 따른다. 그믐밤은 보름밤보다 어둡다
    K.sun.intensity=(.055+2.15*light)*(wx.light??1)*(1-(1-light)*.6*(1-(K.moon?.illum??1)));

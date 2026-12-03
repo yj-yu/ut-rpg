@@ -38,6 +38,10 @@ module.exports = async ({ browser, base, out }) => {
     K.fishing.land("crucian"); K.fishing.open(); o.fishGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     // 같이 다니는 고양이: 찾은 고양이 하나를 데리고 30m 걷기
     K.hideseek.state.found[3] = 1; K.buddy.set(3); await wait(200); P.x += 20; await wait(2500); o.buddy = K.buddy.mesh.visible && Math.hypot(K.buddy.mesh.position.x - P.x, K.buddy.mesh.position.z - P.z) < 6 ? 1 : 0; o.buddyWalk = Math.round(K.buddy.state.walk);
+    // OX 퀴즈: 문제 만들고 다섯 개 모두 정답 누르기
+    for (let t = 0; t < 30 && !(K.quiz.facts && K.quiz.facts.length); t++) await wait(100);
+    K.quiz.open(); o.quizN = 0; for (let t = 0; t < 5; t++) { const q = K.quiz.make()[K.quiz.state.done]; const bs = [...document.querySelectorAll("#card .qz-row button")]; (q.ok ? bs[0] : bs[1]).click(); o.quizN++; document.querySelector("#card .qz-row button").click(); }
+    o.quiz = K.quiz.state.right; K.closeCard();
     K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
@@ -60,7 +64,7 @@ module.exports = async ({ browser, base, out }) => {
   if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

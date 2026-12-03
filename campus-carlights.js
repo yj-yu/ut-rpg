@@ -25,7 +25,8 @@
     function night() {
       const h = K.clock?.hour; if (!Number.isFinite(h)) return !!K.clock?.night;
       // 비구름으로 어두운 날(햇빛 배율 0.6 아래)은 낮에도 불을 켜고 다닌다
-      return h >= 18 || h < 6.5 || (K.weather?.light ?? 1) < .6;
+      const s = K.clock?.sun; // 해 지기 30분 전부터 해 뜬 뒤 20분까지(철마다 다르다)
+      return (s ? h >= s.set - .5 || h < s.rise + .3 : h >= 18 || h < 6.5) || (K.weather?.light ?? 1) < .6;
     }
     K.onFrame(function (dt) {
       acc += dt; if (acc < 1 / 30) return; const step = acc; acc = 0;

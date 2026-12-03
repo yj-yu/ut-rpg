@@ -66,7 +66,7 @@
       if (live) {
         geo.attributes.position.needsUpdate = geo.attributes.aAlpha.needsUpdate = true;
         mat.uniforms.uScale.value = K.renderer ? K.renderer.domElement.height * .9 : 600;
-        const day = h > 6.5 && h < 18.5; mat.uniforms.uCol.value.set(day ? "#e4f2fb" : "#7d8ea0");
+        const day = K.clock?.isDay ?? (h > 6.5 && h < 18.5); mat.uniforms.uCol.value.set(day ? "#e4f2fb" : "#7d8ea0");
       }
     });
   });

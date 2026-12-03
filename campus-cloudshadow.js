@@ -33,7 +33,7 @@
       uni.uCSO.value.x -= cs * .0127 * (K.wind?.dx ?? .87); uni.uCSO.value.y -= cs * .0127 * (K.wind?.dz ?? .49);
       const su = K.skyDome?.material?.uniforms; if (su) uni.uCSC.value = su.uCover.value;
       // 해가 있을 때만 그늘이 보인다. 비나 눈이 오면 하늘이 다 덮여 따로 그늘이 지지 않는다
-      const wx = K.weather?.kind, h = K.clock?.hour ?? 12, sunny = h > 6.5 && h < 18.3 && wx !== "rain" && wx !== "snow" && wx !== "fog";
+      const wx = K.weather?.kind, h = K.clock?.hour ?? 12, sunny = (K.clock?.isDay ?? (h > 6.5 && h < 18.3)) && wx !== "rain" && wx !== "snow" && wx !== "fog";
       state.strength = uni.uCSA.value += ((sunny ? .7 : 0) - uni.uCSA.value) * Math.min(1, dt);
     });
   });

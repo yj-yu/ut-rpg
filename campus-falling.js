@@ -97,7 +97,7 @@
       if (live) {
         geo.attributes.position.needsUpdate = geo.attributes.aAlpha.needsUpdate = true;
         mat.uniforms.uScale.value = K.renderer ? K.renderer.domElement.height * .9 : 600;
-        const hr = K.clock?.hour ?? 12; mat.uniforms.uLight.value = hr > 6.5 && hr < 18.5 ? .95 : .4;
+        const hr = K.clock?.hour ?? 12; mat.uniforms.uLight.value = (K.clock?.isDay ?? (hr > 6.5 && hr < 18.5)) ? .95 : .4;
       }
     });
   });

@@ -68,7 +68,7 @@
         geo.attributes.position.needsUpdate = geo.attributes.aSize.needsUpdate = geo.attributes.aAlpha.needsUpdate = true;
         mat.uniforms.uScale.value = K.renderer ? K.renderer.domElement.height * .9 : 600;
         // 밤에는 김이 어둑하게(하늘빛을 조금 받는다)
-        const h = K.clock?.hour ?? 12, day = h > 6.5 && h < 18.5; mat.uniforms.uCol.value.setScalar(day ? .95 : .35);
+        const h = K.clock?.hour ?? 12, day = K.clock?.isDay ?? (h > 6.5 && h < 18.5); mat.uniforms.uCol.value.setScalar(day ? .95 : .35);
       }
     });
   });

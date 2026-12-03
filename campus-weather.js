@@ -102,6 +102,7 @@
           // 눈송이는 내려오며 옆으로 조금씩 흔들린다
           wob += dt; for (let i = 0; i < arr.length; i += 3) arr[i] += Math.sin(wob * 1.3 + i) * dt * .25;
           drops.position.set(P.pos.x, P.pos.y - 3, P.pos.z); mat.size = .13; mat.color.set(0xffffff);
+          geo.setDrawRange(0, W.code === 71 || W.code === 77 || W.code === 85 ? count >> 1 : count); // 약한 눈은 성기게
           geo.attributes.position.needsUpdate = true;
         } else {
           const ws = Math.min(1, (K.wind?.strength ?? .1) / .32), sx = .22 * ws, sz = .1 * ws;
@@ -110,6 +111,9 @@
             sArr[j + 3] = arr[i] + sx; sArr[j + 4] = arr[i + 1] + .55; sArr[j + 5] = arr[i + 2] + sz;
           }
           streaks.position.set(P.pos.x, P.pos.y - 3, P.pos.z); sGeo.attributes.position.needsUpdate = true;
+          // 이슬비(코드 51~57)는 성기고 옅게, 센 비와 뇌우는 짙게
+          const drz = W.code >= 51 && W.code <= 57, heavy = [65, 67, 82, 95, 96, 99].includes(W.code);
+          sGeo.setDrawRange(0, drz ? count : count * 2); sMat.opacity = drz ? .3 : heavy ? .58 : .42;
         }
       }
       const fog = W.kind === "fog";

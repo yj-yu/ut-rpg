@@ -239,7 +239,9 @@ test("꾸미기 소품 id는 걸러서 state에 실린다", () => {
   const s=scene(), a=s.enter("가"), b=s.enter("나");
   a.pose(1,1); a.send({t:"look",look:["cap","<b>","glasses","scarf","extra"]});
   const me=b.latest("state").players.find(p=>p.id===a.member.id);
-  assert.deepEqual(me.look,["cap","glasses","scarf"]);
+  assert.deepEqual(me.look,["cap","glasses","scarf"]); assert.equal(me.home,"");
+  s.tick(600); a.send({t:"look",look:[],home:"pnu-rpg"}); assert.equal(b.latest("state").players.find(p=>p.id===a.member.id).home,"pnu-rpg");
+  s.tick(600); a.send({t:"look",look:[],home:"<x>"}); assert.equal(b.latest("state").players.find(p=>p.id===a.member.id).home,"pnu-rpg");
 });
 
 test("단체 사진 세기는 같은 방에, 15초에 한 번", () => {

@@ -177,12 +177,16 @@
       walls.material.emissive = new T.Color("#ffffff"); walls.material.emissiveMap = em; walls.material.emissiveIntensity = 0;
       // 밤 10시부터 새벽 1시까지 불 켜진 창이 차츰 줄어 절반 남짓만 남는다(셰이더에서 알파 순위로 끈다)
       const lateCut = { value: 0 };
+      // 해 질 녘과 해 뜰 녘, 해를 마주한 유리창에 해가 금빛으로 비친다(창은 바탕 무늬에서 파란 기가 도는 곳, 반사각이 맞을 때만)
+      const glint = { value: 0 }, glintDir = { value: new T.Vector3(0, 0, 1) }; K.buildingMeshes.glint = glint;
       walls.material.onBeforeCompile = sh => {
-        sh.uniforms.uLateCut = lateCut;
-        sh.fragmentShader = "uniform float uLateCut;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>",
-          "#ifdef USE_EMISSIVEMAP\n vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );\n totalEmissiveRadiance *= emissiveColor.rgb * step(uLateCut, emissiveColor.a);\n#endif");
+        sh.uniforms.uLateCut = lateCut; sh.uniforms.uGlint = glint; sh.uniforms.uGlintDir = glintDir;
+        sh.fragmentShader = "uniform float uLateCut; uniform float uGlint; uniform vec3 uGlintDir;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>",
+          "#ifdef USE_EMISSIVEMAP\n vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );\n totalEmissiveRadiance *= emissiveColor.rgb * step(uLateCut, emissiveColor.a);\n#endif\n" +
+          "#ifdef USE_MAP\n if (uGlint > 0.0) { vec4 fc = texture2D(map, vMapUv); float win = smoothstep(0.02, 0.1, fc.b - fc.r);\n" +
+          "  vec3 rv = reflect(-normalize(vViewPosition), normal); totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * win * pow(max(dot(rv, uGlintDir), 0.0), 8.0) * uGlint; }\n#endif");
       };
-      walls.material.customProgramCacheKey = () => "late-windows";
+      walls.material.customProgramCacheKey = () => "late-windows-glint";
       let et = 0;
       K.onFrame(dt => {
         if ((et += dt) < .5) return; et = 0;
@@ -190,6 +194,13 @@
         const v = Math.max(0, glow) * .6; if (Math.abs(v - walls.material.emissiveIntensity) > .01) walls.material.emissiveIntensity = v;
         const late = h >= 12 ? Math.max(0, h - 22) / 3 : Math.min(1, (h + 2) / 3); lateCut.value = Math.min(1, late) * .55;
       });
+      // 해가 낮을 때만 켠다. 반사 방향은 그릴 때마다 그 카메라 기준으로 바꿔 넣는다(창 반사는 보는 각도에 따라 달라진다)
+      K.onFrame(() => {
+        const sd = K.sunDir, h = K.clock ? K.clock.hour : 12;
+        const low = sd ? Math.max(0, Math.min((h - 15.8) / 1, (18.7 - h) / .6, 1)) + Math.max(0, Math.min((h - 5.9) / .5, (8.2 - h) / 1, 1)) : 0;
+        glint.value = Math.min(1, low) * .85 * Math.max(0, (K.weather?.light ?? 1) - .45) / .55;
+      });
+      walls.onBeforeRender = (r, s, cam) => { if (glint.value > 0 && K.sunDir) glintDir.value.copy(K.sunDir).transformDirection(cam.matrixWorldInverse); };
     }
 
     /* 건물 찾기: 20m 격자 */

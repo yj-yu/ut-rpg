@@ -2,6 +2,7 @@
    1) 감정표현: V 키나 🙌 단추로 고르면 내 머리 위에 떠오르고, 같은 방 사람들에게도 보인다(서버 room.js "social", 0.7초에 한 번).
    2) 말풍선: 전체 채팅에서 같은 학교, 같은 방 사람이 한 말은 그 사람 머리 위에 잠깐 뜬다(campus-chat.js가 "chatMsg"를 낸다).
    3) 여기로 모여: 내 자리에 빛기둥을 세워 방 사람들에게 알린다(8초에 한 번, 60초 동안). 다른 사람 기둥에 가 닿으면 경험치.
+   5) 다 같이 응원: 셋 이상이 4초 안에 같은 감정표현을 띄우면 함께 터진다. 6) 손님 맞이: 다른 학교가 고향인 사람이 오면 알리고 👋로 맞으면 경험치.
    4) 찾아가기: 방 사람 목록에서 고르면 그 사람 머리 위에 빛기둥이 붙고 화면 위에 남은 거리가 뜬다.
    화면 글자는 textContent와 캔버스로만 그린다. 혼자일 때도 감정표현은 내 머리 위에 뜬다. */
 window.KRPG.onBuilt(K => {
@@ -66,7 +67,7 @@ window.KRPG.onBuilt(K => {
 
   function emote(i) {
     bubble("me", "emote", i); K.audio?.blip(900 + i * 60, .06, "sine", .05);
-    const n = net(); if (n) n.social({ kind: "emote", e: i });
+    const n = net(); if (n) { n.social({ kind: "emote", e: i }); wave("me", i); if (i === 0) greetGuests(); }
     if (n && n.peers.size && !save.hello) { save.hello = 1; store(); K.rpg?.addXP(10, L("첫 인사", "First hello")); }
     close();
   }
@@ -128,8 +129,44 @@ window.KRPG.onBuilt(K => {
   }
   function stopFollow() { if (follow) removeBeam(follow.m); follow = null; if (hint) hint.hidden = true; }
 
+  // 다 같이 응원: 같은 방에서 세 사람 이상이 4초 안에 같은 감정표현을 띄우면 파도처럼 터진다(하루 3번 20 XP)
+  const recent = [];
+  function wave(who, e) {
+    const now = Date.now(); recent.push({ who, e, t: now });
+    while (recent.length && now - recent[0].t > 4000) recent.shift();
+    const people = new Set(recent.filter(r => r.e === e).map(r => r.who));
+    if (people.size < 3 || !people.has("me") || now - (wave.last || 0) < 8000) return;
+    wave.last = now; recent.length = 0;
+    for (const id of people) bubble(id, "emote", e);
+    K.audio?.blip(880, .12, "triangle", .07, 1760); setTimeout(() => K.audio?.blip(1320, .14, "triangle", .07, 2200), 140);
+    if (save.day !== day()) { save.day = day(); save.meet = 0; save.shot = 0; save.five = 0; save.wave = 0; save.greet = 0; }
+    if ((save.wave || 0) < 3) { save.wave = (save.wave || 0) + 1; store(); K.rpg?.addXP(20, L(`${people.size}명이 다 같이 ${EMOTES[e][0]}`, `${people.size} of you together ${EMOTES[e][0]}`)); }
+    else K.toast(L(`${people.size}명이 다 같이 ${EMOTES[e][0]}!`, `${people.size} of you together ${EMOTES[e][0]}!`));
+  }
+  // 손님 맞이: 다른 학교가 고향인 사람이 방에 들어오면 알려 주고, 30초 안에 15m 안에서 👋를 띄우면 환영 경험치(하루 3번 15 XP)
+  const guests = new Map(), seenGuest = new Set();
+  function checkGuests() {
+    if (!K.net || !K.net.online) return;
+    for (const [id, peer] of K.net.peers) {
+      const home = peer.pose && peer.pose.home;
+      if (!home || home === S.id || seenGuest.has(id)) continue;
+      seenGuest.add(id); guests.set(id, Date.now());
+      const where = K.travel && K.travel.schoolName ? K.travel.schoolName(home) : home, name = String(peer.name || "").slice(0, 20);
+      K.toast(L(`🧭 ${where}에서 ${name}님이 놀러 왔어요. 👋로 맞아 주세요`, `🧭 ${name} is visiting from ${where}. Wave 👋 to welcome them`));
+    }
+  }
+  function greetGuests() {
+    if (!K.net) return;
+    for (const [id, t] of guests) {
+      const peer = K.net.peers.get(id); if (!peer || Date.now() - t > 30000) { guests.delete(id); continue; }
+      if (Math.hypot(peer.position.x - K.player.pos.x, peer.position.z - K.player.pos.z) > 15) continue;
+      guests.delete(id);
+      if (save.day !== day()) { save.day = day(); save.meet = 0; save.shot = 0; save.five = 0; save.wave = 0; save.greet = 0; }
+      if ((save.greet || 0) < 3) { save.greet = (save.greet || 0) + 1; store(); K.rpg?.addXP(15, L(`${peer.name}님 환영`, `Welcomed ${peer.name}`)); }
+    }
+  }
   K.on("netSocial", m => {
-    if (m.kind === "emote" && Number.isInteger(m.e) && EMOTES[m.e]) bubble(m.id, "emote", m.e);
+    if (m.kind === "emote" && Number.isInteger(m.e) && EMOTES[m.e]) { bubble(m.id, "emote", m.e); wave(m.id, m.e); }
     else if (m.kind === "ping" && Number.isFinite(m.x) && Number.isFinite(m.z)) {
       const name = String(m.name || L("누군가", "Someone")).slice(0, 20), d = Math.round(Math.hypot(m.x - K.player.pos.x, m.z - K.player.pos.z));
       setPing(m.id, name, m.x, m.z); K.audio?.blip(660, .12, "triangle", .06, 990);
@@ -156,10 +193,10 @@ window.KRPG.onBuilt(K => {
     if (!who && m.name === mine) who = "me";
     if (who) bubble(who, "say", String(m.text || ""));
   });
-  K.on("netStatus", s => { if (!s || s.state !== "online") { stopFollow(); for (const id of [...pings.keys()]) if (id !== "me") { removeBeam(pings.get(id).m); pings.delete(id); } } if (panel && !panel.hidden) renderList(); });
+  K.on("netStatus", s => { if (!s || s.state !== "online") { stopFollow(); guests.clear(); seenGuest.clear(); for (const id of [...pings.keys()]) if (id !== "me") { removeBeam(pings.get(id).m); pings.delete(id); } } if (panel && !panel.hidden) renderList(); });
 
   // 꾸미기 소품(campus-style.js)을 방 사람들에게도: 내 것은 "look"으로 보내고, 남의 것은 peer.pose.look을 보고 붙인다
-  const sendLook = () => { const n = net(); if (n && n.look && K.style && K.style.worn) n.look(K.style.worn()); };
+  const sendLook = () => { const n = net(); if (n && n.look) n.look(K.style && K.style.worn ? K.style.worn() : [], K.travel && K.travel.home ? K.travel.home() : ""); };
   K.on("style", sendLook);
   K.on("netStatus", s => { if (s && s.state === "online") setTimeout(sendLook, 300); });
   let lookTimer = 0;
@@ -176,7 +213,7 @@ window.KRPG.onBuilt(K => {
   }
   K.onFrame(dt => {
     const cam = K.camera;
-    if ((lookTimer -= dt) <= 0) { lookTimer = .5; dressPeers(); }
+    if ((lookTimer -= dt) <= 0) { lookTimer = .5; dressPeers(); checkGuests(); }
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i]; b.age += dt; const a = anchor(b.who);
       if (!a || b.age > b.life) { drop(i); continue; }
@@ -283,6 +320,6 @@ window.KRPG.onBuilt(K => {
     if (!panel.hidden && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); emote(+e.code.slice(5) - 1); }
     else if (!panel.hidden && e.code === "Escape") close();
   });
-  K.social = { emote, ping, groupPhoto, five, get shooting() { return !!photoCount; }, follow: startFollow, stopFollow, open, close, get bubbles() { return bubbles.length; }, get made() { return made; }, get pings() { return pings.size; }, EMOTES };
+  K.social = { emote, ping, groupPhoto, five, get shooting() { return !!photoCount; }, follow: startFollow, stopFollow, open, close, get bubbles() { return bubbles.length; }, get made() { return made; }, get pings() { return pings.size; }, get guestsSeen() { return seenGuest.size; }, wave, EMOTES };
   (K.helpLines = K.helpLines || []).push(L("V 또는 🙌: 감정표현(숫자 1~8), 같은 방 사람에게 📍 여기로 모여, 방 사람 찾아가기.", "V or 🙌: emotes (keys 1 to 8), 📍 gather here for your room, find a room member."));
 });

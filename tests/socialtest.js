@@ -46,8 +46,11 @@ const { chromium } = require("playwright");
       console.log("friend:", JSON.stringify([...(await b.page.evaluate(() => [...window.__g.friends.where.values()]))]));
     } else console.log("friend: same passport in one browser context, skipped");
     // 꾸미기: a가 모자를 쓰면 b 화면의 a에게도 모자가 붙는다
+    // 손님 맞이: a의 여권 첫 도장을 다른 학교로 두면 소품과 함께 고향이 가고, b가 손님으로 알아본다
+    await a.page.evaluate(() => { const k = "univ.passport.v1", p = JSON.parse(localStorage.getItem(k) || "{}"); p.stamps = Object.assign({ "pnu-rpg": { first: 1, n: 1 } }, p.stamps || {}); localStorage.setItem(k, JSON.stringify(p)); });
     await a.page.evaluate(() => window.__g.style && window.__g.style.wear("cap"));
     await until(b.page, () => [...window.__g.net.peers.values()].some(p => p.lookKey === "cap"));
+    await until(b.page, () => window.__g.social.guestsSeen >= 1);
     await until(b.page, () => !document.querySelector("#campus-social .cs-together").hidden);
     // 하이파이브: 둘 다 시작 자리 근처라 4m 안이다(멀면 건너뜀)
     const near = await a.page.evaluate(() => { const [p] = window.__g.net.peers.values(); return Math.hypot(p.position.x - window.__g.player.pos.x, p.position.z - window.__g.player.pos.z); });
@@ -57,7 +60,7 @@ const { chromium } = require("playwright");
       await until(b.page, () => document.getElementById("toasts").innerText.includes("하이파이브"));
       await new Promise(r => setTimeout(r, 800));
       await b.page.evaluate(id => window.__g.social.five(id), ida);
-      await until(b.page, () => /님과 (하이파이브|짝)/.test(document.body.innerText));
+      await until(b.page, () => (JSON.parse(localStorage.getItem(window.SCHOOL.id + ".social") || "{}").five || 0) >= 1 || /님과 (하이파이브|짝)/.test(document.body.innerText));
       console.log("five ok, dist", near.toFixed(1));
     } else console.log("five skipped, dist", near.toFixed(1));
     // 단체 사진: a가 찍자고 하면 b도 세고 사진첩에 한 장

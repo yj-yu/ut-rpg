@@ -1,5 +1,5 @@
 /* campus-puddles.js: 비로 땅이 젖으면(KRPG.weather.wet) 길 위에 웅덩이가 생긴다. 웅덩이는 하늘 색(안개 색)을 비춰
-   반짝이고, 비가 오는 동안엔 빗방울 동심원이 퍼지며, 마르면 다시 사라진다. 자리는 길을 따라 처음 한 번만 정하고, 내 둘레 것만 그린다(50m 넘게 움직이면 다시 고른다). 모양이 조금씩 다른 납작한 원판 InstancedMesh 하나
+   반짝이고(영하면 살얼음), 비가 오는 동안엔 빗방울 동심원이 퍼지며, 마르면 다시 사라진다. 자리는 길을 따라 처음 한 번만 정하고, 내 둘레 것만 그린다(50m 넘게 움직이면 다시 고른다). 모양이 조금씩 다른 납작한 원판 InstancedMesh 하나
    (그리기 호출 1번). 땅이 마르면 숨긴다. API: KRPG.puddles {mesh, count, spots} */
 (function () {
   "use strict";
@@ -59,17 +59,19 @@
       }
       mesh.count = state.count = n; mesh.instanceMatrix.needsUpdate = true;
     }
-    const sky = new T.Color(), dark = new T.Color("#2a333d");
+    const sky = new T.Color(), dark = new T.Color("#2a333d"), ICE = new T.Color("#c9d6e2");
     let acc = 0;
     K.onFrame(function (dt) {
-      rip.uPT.value += dt; rip.uRain.value = K.weather?.kind === "rain" ? 1 : 0;
+      // 영하면 웅덩이가 살얼음으로 얼어 희뿌옇고 빗방울 동심원도 없다
+      const tp = K.weather?.temp, ice = Number.isFinite(tp) && tp <= 0;
+      rip.uPT.value += dt; rip.uRain.value = K.weather?.kind === "rain" && !ice ? 1 : 0;
       if ((acc += dt) < .25) return; acc = 0;
       const wet = K.weather?.wet || 0;
       mesh.visible = wet > .35 && !K.inside;
       if (!mesh.visible) return;
       const pp = K.player?.pos; if (pp && Math.hypot(pp.x - cx, pp.z - cz) > 50) place(pp.x, pp.z);
       // 하늘(안개) 색을 비추되 조금 어둡게, 젖을수록 진하게
-      sky.copy(K.scene.fog ? K.scene.fog.color : dark); mat.color.copy(dark).lerp(sky, .4);
+      sky.copy(K.scene.fog ? K.scene.fog.color : dark); mat.color.copy(dark).lerp(sky, .4); if (ice) mat.color.lerp(ICE, .55);
       mat.opacity = Math.min(1, (wet - .35) / .4) * .72;
     });
   });

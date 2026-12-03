@@ -657,6 +657,10 @@
       if (fog && fog.isColor) { mtnU.uFog.value.copy(fog); waterU.uSky.value.copy(fog).lerp(new T.Color(1, 1, 1), .12); }
       const sd = K.sunDir || UP; mtnU.uSunDir.value.copy(sd); waterU.uSunDir.value.copy(sd);
       const day = Math.max(0, Math.min(1, sd.y * 3 + .15)); mtnU.uLight.value = .25 + .75 * day; waterU.uSun.value = day * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
+      // 밤에는 물에 해 대신 달이 비친다(하늘 셰이더의 밤 정도 uNight와 달 방향, 달 밝기 KRPG.moon.illum)
+      const su = K.skyDome?.material?.uniforms, un = su?.uNight?.value || 0;
+      if (un > 0) mtnU.uLight.value *= 1 - .55 * un; // 밤 산은 어둡게
+      if (un > 0 && su.uMoonDir) { const md = su.uMoonDir.value; waterU.uSunDir.value.lerp(md, un); waterU.uSun.value = waterU.uSun.value * (1 - un) + un * (md.y > .02 ? .35 * (K.moon?.illum ?? .5) : 0) * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .2 : 1); }
       waterU.uDeep.value.setRGB(.06 + .12 * day, .14 + .2 * day, .16 + .2 * day);
       if (!forced) { const m = gameMonth(); if (m !== month) applySeason(m); }
     });

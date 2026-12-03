@@ -305,7 +305,7 @@
       sendWorld: world => !!id && host === id && socket.bufferedAmount < 256 * 1024 && send({t: "world", world}),
       sendAction: action => send({t: "action", action}),
       social: m => state === "online" && send({...m, t: "social"}),
-      look: list => state === "online" && send({t: "look", look: list}),
+      look: (list, home) => state === "online" && send({t: "look", look: list, home: home || ""}),
       hurtPeer: (to, amount) => !!id && host === id && send({t: "hurtPeer", to, amount}),
       rewardYield: to => !!id && host === id && send({t: "yield", to}),
       rewardPeer: to => !!id && host === id && send({t: "win", to}),

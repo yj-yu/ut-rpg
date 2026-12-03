@@ -12,7 +12,9 @@ module.exports = async ({ browser, base, out }) => {
     await page.waitForTimeout(2500);
     res[hr] = await page.evaluate(() => ({ active: KRPG.plane.active, lights: KRPG.scene.getObjectByName("plane-lights").visible, trail: KRPG.scene.getObjectByName("plane-trail").visible }));
   }
+  await page.evaluate(() => { __g.clock.setTime(22, 0); KRPG.plane.fly(true); }); await page.waitForTimeout(1500);
+  res.sat = await page.evaluate(() => ({ sat: KRPG.plane.sat, lights: KRPG.scene.getObjectByName("plane-lights").visible }));
   console.log("INFO", JSON.stringify(res));
-  if (!res[14].lights || !res[22].lights || res[22].trail) throw Error("plane wrong " + JSON.stringify(res));
+  if (!res[14].lights || !res[22].lights || res[22].trail || !res.sat.sat || !res.sat.lights) throw Error("plane wrong " + JSON.stringify(res));
   if (errs.length) throw Error(errs.join("\n"));
 };

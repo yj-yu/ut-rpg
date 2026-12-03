@@ -93,7 +93,11 @@
     });
   }
   const $name = () => document.getElementById("mp-name");
-  K.travel = { open, sync: () => syncXP(true), passport: () => PP().get(), travelTo, get local() { return PP() === local; } };
+  // 고향 학교: 여권에 가장 먼저 찍힌 학교 도장(허브 제외). 학교 이름은 games.json에서 찾고, 아직 없으면 id 그대로
+  const home = () => { const st = (PP().get() || {}).stamps || {}; let best = "", t = Infinity; for (const [id, s] of Object.entries(st)) if (id !== "hub" && s && (s.first || 0) < t) { t = s.first || 0; best = id; } return best || S.id; };
+  const schoolName = id => { const g = (games || []).find(x => x.id === id); return g ? gname(g) : id; };
+  setTimeout(fetchGames, 4000); /* 손님 학교 이름용, 첫 화면 뒤에 받는다 */
+  K.travel = { open, home, schoolName, sync: () => syncXP(true), passport: () => PP().get(), travelTo, get local() { return PP() === local; } };
 
   K.onBuilt(() => {
     loadHub();

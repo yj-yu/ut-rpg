@@ -99,7 +99,7 @@ export class Room {
     for (const p of this.peers.values()) if (p !== except) p.send(message);
   }
   players() {
-    return [...this.peers.values()].filter(p => p.pose).map(p => ({ ...p.pose, id: p.id, name: p.name, hp: p.hp, look: p.look || [] }));
+    return [...this.peers.values()].filter(p => p.pose).map(p => ({ ...p.pose, id: p.id, name: p.name, hp: p.hp, look: p.look || [], home: p.home || "" }));
   }
   state() {
     return { t: "state", players: this.players(), host: this.host, claims: Object.fromEntries(this.claims) };
@@ -240,6 +240,7 @@ export class Room {
       if (!Array.isArray(m.look) || now < (p.nextLook || 0)) return;
       p.nextLook = now + 500;
       p.look = m.look.filter(v => typeof v === "string" && /^[a-z0-9]{2,16}$/.test(v)).slice(0, 3);
+      if (typeof m.home === "string" && /^[a-z0-9-]{2,24}$/.test(m.home)) p.home = m.home; // 여권의 첫 학교(손님 맞이용)
       this.broadcast(this.state());
       break;
     case "social": {

@@ -11,7 +11,8 @@ module.exports = async ({ browser, base, out }) => {
   const day = await page.evaluate(() => KRPG.cloudShadow.strength);
   await page.screenshot({ path: `${out}/cloudshadow.png` });
   await page.evaluate(() => __g.clock.setTime(22, 0));
-  await page.waitForTimeout(4000);
+  // 그늘 세기는 게임 시간으로 천천히 줄어 헤드리스(느린 프레임)에선 기다려 본다
+  await page.waitForFunction(() => KRPG.cloudShadow.strength < .1, null, { timeout: 30000 }).catch(() => {});
   const night = await page.evaluate(() => KRPG.cloudShadow.strength);
   console.log("INFO", JSON.stringify({ day, night }));
   if (!(day > .3) || !(night < .1)) throw Error("cloud shadow wrong " + JSON.stringify({ day, night }));

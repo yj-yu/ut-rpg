@@ -320,6 +320,11 @@
           put(cyl(.11, .13, .85, 8), "#5a5f66", [ox, y, oz, yaw], [0, .425, 0]);
           put(cyl(.115, .115, .07, 8), "#e9e4d6", [ox, y, oz, yaw], [0, .7, 0]);
         }
+        // 넓은 길 건널목: 보행 신호기(맞은편을 보게)
+        if (hw >= 4) { const px = bx + ux * (cw / 2 + 1.1) + nx * sd * .5, pz = bz + uz * (cw / 2 + 1.1) + nz * sd * .5;
+          if (free(px, pz, .3)) { const W = [px, y, pz, Math.atan2(-nx * sd, -nz * sd)];
+            put(cyl(.07, .08, 3.1, 8), "#6e747b", W, [0, 1.55, 0]); put(box(.42, .85, .3), "#2b2f33", W, [0, 2.75, .12]);
+            put(box(.3, .3, .04), "#e0453a", W, [0, 2.95, .28]); put(box(.3, .3, .04), "#1f4a33", W, [0, 2.55, .28]); } }
       }
       stats.crossings++;
     }
@@ -351,6 +356,9 @@
       put(box(.05, 1.9, 1.1), "#a9c4d4", W, [-2.0, 1.4, -.2]);
       for (const px of [-2.05, 2.05]) put(box(.09, 2.6, .09), "#4b535c", W, [px, 1.3, -.8]);
       put(box(2.6, .08, .45), "#b98a55", W, [.3, .48, -.48]); put(box(2.6, .4, .05), "#4b535c", W, [.3, .24, -.62]);
+      // 노선도 판(흰 바탕에 색 줄 셋과 정류장 점)
+      put(box(1.1, 1.3, .04), "#f3f3ef", W, [1.45, 1.45, -.71]);
+      ["#2a6fc9", "#3c9a4a", "#d9472f"].forEach((c, k) => { put(box(.9, .05, .02), c, W, [1.45, 1.85 - k * .35, -.68]); for (let j = 0; j < 5; j++) put(box(.06, .06, .02), "#ffffff", W, [1.08 + j * .18, 1.85 - k * .35, -.665]); });
       put(cyl(.05, .05, 3.0, 6), "#5b636c", W, [2.6, 1.5, .55]);
       put(cyl(.33, .33, .06, 16), "#2c6ab1", W, [2.6, 2.85, .55], [PI / 2, 0, 0]);
       label("BUS", W, [2.6, 2.85, .59], .46, .2, { bg: "#2c6ab1", fg: "#ffffff", cell: "bus", back: true, pri: 1 });
@@ -935,7 +943,7 @@
           const ux = (e.c[0] - e.a[0]) / e.Lg, uz = (e.c[1] - e.a[1]) / e.Lg, fl = Math.floor(hgt / 3.1);
           for (let f = 1; f < Math.min(fl, 6); f++) {
             if (r() < .45) continue;
-            const t = e.Lg * (.2 + r() * .6), px = e.a[0] + ux * t + e.nx * .05, pz = e.a[1] + uz * t + e.nz * .05, W = [px, y0 + f * 3.1 + .2, pz, Math.atan2(e.nx, e.nz)];
+            const t = e.Lg * (.2 + r() * .6), px = e.a[0] + ux * t + e.nx * .05, pz = e.a[1] + uz * t + e.nz * .05, W = [px, y0 + f * 3.1 + .02, pz, Math.atan2(e.nx, e.nz)];
             put(box(.85, .62, .32), "#d8d9d6", W, [0, .31, .18]);
             put(cyl(.22, .22, .02, 10), "#4b4f53", W, [-.12, .31, .345], [PI / 2, 0, 0]);
             put(box(.95, .04, .45), "#6f7377", W, [0, -.02, .2]);

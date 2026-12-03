@@ -55,10 +55,10 @@ window.KRPG.onBuilt(K => {
   const reGo = document.createElement("button"); reGo.type = "submit"; reGo.textContent = L("달기", "Post");
   reForm.append(reIn, reGo); reIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") { reForm.hidden = true; reIn.blur(); } });
   acts.append(bLike, bRe, bDel, bRep); card.append(txt, meta, reList, acts, reForm);
-  let near = null;
+  let near = null, lastId = 0;
   const ago = at => { const m = Math.max(1, Math.round((Date.now() - at) / 60000)); return m < 60 ? L(`${m}분 전`, `${m} min ago`) : L(`${Math.round(m / 60)}시간 전`, `${Math.round(m / 60)} h ago`); };
   function showCard(n) {
-    if (near !== n) { reForm.hidden = true; reIn.value = ""; }
+    if (n && n.id !== lastId) { lastId = n.id; reForm.hidden = true; reIn.value = ""; } // 다른 쪽지로 옮길 때만 비운다(잠깐 멀어졌다 와도 쓰던 답글은 남게)
     near = n; card.hidden = !n; if (!n) return;
     txt.textContent = "📝 " + n.text;
     meta.textContent = `${String(n.name || L("누군가", "Someone")).slice(0, 12)}, ${ago(n.at)}`;

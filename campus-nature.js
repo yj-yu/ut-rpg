@@ -456,7 +456,7 @@
     /* 물: 연못, 저수지 면. 땅을 조금 파서 물가를 만들고 하늘을 비춘다 */
     const ponds = D.a.filter(a => /^(water|basin|reservoir|pond)$/.test(a.t) && a.p.length > 2 && !(K.seaAt && sea(a.p[0][0], a.p[0][1])));
     let waterMesh = null; const pondInfo = [];
-    const waterU = { uTime: { value: 0 }, uSky: { value: new T.Color("#bcd7ee") }, uDeep: { value: new T.Color("#2e5a63") }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 1 } };
+    const waterU = { uTime: { value: 0 }, uSky: { value: new T.Color("#bcd7ee") }, uDeep: { value: new T.Color("#2e5a63") }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 1 }, uIce: { value: 0 }, uSnowI: { value: 0 } }; // uIce: 얼음 덮임(0..1), uSnowI: 얼음 위 눈
     if (ponds.length) {
       const pos = [], idx = []; const gpos = K.ground.geometry.attributes.position; let carved = false;
       for (const a of ponds) {
@@ -475,15 +475,21 @@
       const wm = new T.ShaderMaterial({
         uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {}]), transparent: true, fog: true, depthWrite: true,
         vertexShader: ["varying vec3 vW;", "#include <fog_pars_vertex>", "void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;", "#include <fog_vertex>", "}"].join("\n"),
-        fragmentShader: ["uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uSunDir; uniform float uSun; varying vec3 vW;", "#include <fog_pars_fragment>",
+        fragmentShader: ["uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uSunDir; uniform float uSun; uniform float uIce; uniform float uSnowI; varying vec3 vW;", "#include <fog_pars_fragment>",
           "void main(){ vec2 p = vW.xz; float t = uTime;",
           " float nx = 0.05 * (sin(p.x * 0.8 + t * 1.2) + 0.6 * sin((p.x + p.y) * 1.7 - t * 1.6) + 0.3 * sin(p.y * 3.9 + t * 2.3));",
           " float nz = 0.05 * (cos(p.y * 0.9 - t) + 0.6 * cos((p.y - p.x) * 1.5 + t * 1.4) + 0.3 * cos(p.x * 4.3 - t * 2.1));",
-          " vec3 N = normalize(vec3(nx, 1.0, nz)); vec3 V = normalize(cameraPosition - vW);",
+          " vec3 N = normalize(vec3(nx * (1.0 - uIce), 1.0, nz * (1.0 - uIce))); vec3 V = normalize(cameraPosition - vW);",
           " float fr = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);",
           " vec3 c = mix(uDeep, uSky, clamp(fr * 1.2 + 0.06, 0.0, 1.0));",
           " vec3 R = reflect(-V, N); c += vec3(1.0, 0.95, 0.82) * pow(max(dot(R, normalize(uSunDir)), 0.0), 220.0) * 2.2 * uSun;",
-          " gl_FragColor = vec4(c, 0.93);", "#include <tonemapping_fragment>", "#include <colorspace_fragment>", "#include <fog_fragment>", "}"].join("\n")
+          // 언 연못: 물결이 멎고 푸르스름한 흰 얼음, 금 간 무늬와 군데군데 눈
+          " if (uIce > 0.0) { vec2 q = p * 0.35; float cr = abs(sin(q.x * 3.1 + sin(q.y * 2.3)) * sin(q.y * 2.7 + sin(q.x * 1.9))); float crack = 1.0 - smoothstep(0.0, 0.05, cr);",
+          "   float blot = 0.5 + 0.5 * sin(p.x * 0.7 + sin(p.y * 0.5) * 2.0) * sin(p.y * 0.6 + 1.3);",
+          "   vec3 ice = mix(vec3(0.46, 0.57, 0.63), vec3(0.76, 0.83, 0.87), blot * 0.55 + fr * 0.45) - crack * 0.06;",
+          "   ice = mix(ice, vec3(0.95, 0.97, 0.99), clamp(uSnowI * (0.5 + blot), 0.0, 1.0));",
+          "   c = mix(c, ice, uIce); }",
+          " gl_FragColor = vec4(c, mix(0.93, 1.0, uIce));", "#include <tonemapping_fragment>", "#include <colorspace_fragment>", "#include <fog_fragment>", "}"].join("\n")
       });
       Object.assign(wm.uniforms, waterU);
       waterMesh = new T.Mesh(wg, wm); waterMesh.name = "nature-water"; waterMesh.renderOrder = 2; scene.add(waterMesh);
@@ -637,7 +643,9 @@
       });
     }
 
+    const ICE_ON = new URLSearchParams(location.search).get("ice") === "on";
     const api = K.nature = {
+      ice: 0,
       get month() { return month; }, get season() { return nameOf(month); }, get forced() { return forced; }, setSeason,
       counts: { reeds: reeds.length, pads: pads.length, trees: trees.length, street: nStreet, shrubs: shrubs.length, flowers: flowers.length, rocks: rocks.length, ponds: ponds.length, tufts: TN },
       landAt,
@@ -650,6 +658,9 @@
     K.onFrame(function (dt) {
       windU.uWindT.value += dt; windU.uWindA.value = K.wind ? K.wind.strength : .1;
       waterU.uTime.value += dt; snowU.value = K.weather ? Math.max(K.weather.snow || 0, (K.weather.frost || 0) * .4) : 0; // 눈, 새벽 서리
+      // 연못 얼음: 실제 기온이 영하 2°C 아래면 얼기 시작해 영하 6°C면 다 언다(?ice=on 시험). 녹고 어는 데 몇 초
+      { const tp = K.weather?.temp, want = ICE_ON ? 1 : Number.isFinite(tp) ? Math.max(0, Math.min(1, (-2 - tp) / 4)) : 0;
+        waterU.uIce.value += (want - waterU.uIce.value) * Math.min(1, dt * .3); waterU.uSnowI.value = Math.min(1, (K.weather?.snow || 0) * 1.2); api.ice = waterU.uIce.value; }
       const cam = K.camera, P = K.player, px = P ? P.pos.x : cam.position.x, pz = P ? P.pos.z : cam.position.z;
       if (mtn) mtn.position.set(CX + (cam.position.x - CX) * .5, 0, CZ + (cam.position.z - CZ) * .5);
       if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);

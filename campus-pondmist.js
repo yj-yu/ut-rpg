@@ -38,7 +38,7 @@
       }
       const W = K.weather || {}, h = K.clock?.hour ?? 12, mo = K.nature?.month || new Date().getMonth() + 1;
       const cool = Number.isFinite(W.temp) ? W.temp < 14 && W.temp > -8 : (mo >= 3 && mo <= 5) || (mo >= 9 && mo <= 11);
-      const morning = h >= 5 && h < 8.5, on = !!near && !K.inside && W.kind !== "rain" && W.kind !== "snow" && (force || (cool && morning));
+      const morning = h >= 5 && h < 8.5, on = !!near && (K.nature?.ice || 0) < .3 && !K.inside && W.kind !== "rain" && W.kind !== "snow" && (force || (cool && morning));
       state.on = on;
       // 해가 오를수록(8시 반에 가까울수록) 옅어진다
       const k = force ? 1 : Math.max(0, Math.min(1, (8.5 - h) / 1.5)) * (Number.isFinite(W.temp) ? Math.min(1, (14 - W.temp) / 8) : .8);

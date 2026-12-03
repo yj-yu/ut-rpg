@@ -47,7 +47,7 @@
         }
         state.near = near ? [(near.x0 + near.x1) / 2, (near.z0 + near.z1) / 2] : null;
       }
-      const ok = !!near && W.kind !== "rain" && W.kind !== "snow" && !(Number.isFinite(W.temp) && W.temp < 2) && !K.inside;
+      const ok = !!near && (K.nature?.ice || 0) < .3 && W.kind !== "rain" && W.kind !== "snow" && !(Number.isFinite(W.temp) && W.temp < 2) && !K.inside;
       if (ok && t > nextRise) {
         nextRise = t + 1.2 + Math.random() * 3.5; const at = pickIn(near);
         if (at) { const i = slot; slot = (slot + 1) % N; pos[i * 3] = at[0]; pos[i * 3 + 1] = near.lv + .03; pos[i * 3 + 2] = at[1]; age[i] = 0; state.rings++; }

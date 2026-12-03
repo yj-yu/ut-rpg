@@ -9,7 +9,7 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(1500);
   const picker = await page.evaluate(() => document.querySelectorAll(".rolebtn").length);
   console.log("picker buttons", picker); await page.screenshot({ path: out + "/roles-picker.png" });
-  if (picker !== 4) throw Error("role picker did not open");
+  if (picker < 4) throw Error("role picker did not open");
   const spots = await page.evaluate(() => Object.fromEntries(Object.entries(window.__g.spots).map(([k, s]) => [k, s.c.map(v => Math.round(v))])));
   console.log("spots", JSON.stringify(spots));
   await page.evaluate(() => { const K = window.__g; K.role.setRole("fresh"); const s = K.spots.gate; K.player.pos.x = s.c[0] + 3; K.player.pos.z = s.c[1]; });

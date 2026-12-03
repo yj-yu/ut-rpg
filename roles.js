@@ -94,7 +94,8 @@
 
   K.onBuilt(function () {
     // HUD: 역할 줄, 역할 바꾸기 단추
-    const q = document.createElement("div"); q.id = "rolequest"; q.hidden = true; $("quest").after(q);
+    const col = document.createElement("div"); col.id = "qcol"; $("quest").before(col); col.appendChild($("quest"));
+    const q = document.createElement("div"); q.id = "rolequest"; q.hidden = true; col.appendChild(q);
     const b = document.createElement("button"); b.id = "b-role"; b.textContent = "⇄"; b.setAttribute("aria-label", L("역할 바꾸기", "Switch role")); $("menu").prepend(b);
     b.onclick = () => ready.then(pick);
     ready.then(() => {
@@ -106,7 +107,7 @@
     });
     // 건물 카드(E)로 목표 건물을 열면 도착
     K.on("visit", e => { const st = step(); if (st && st.b && e.B.b.n === st.b) setTimeout(() => arrive(st), 50); });
-    let f = 0;
+    let f = 0; const T0 = performance.now();
     K.onFrame(() => {
       if (!DATA || !SPOTS) return;
       const P = K.player;
@@ -118,7 +119,8 @@
             S.spots[id] = 1; save(); K.rpg.addXP(15, s.n);
             K.toast(L(`명소 발견: ${s.n}  +15 XP`, `Landmark found: ${s.n}  +15 XP`), true);
             const st0 = step();
-            if (!(st0 && st0.spot === id)) showLine(s.d, s.n);
+            // 시작하자마자(조작법 카드가 떠 있을 때) 만난 명소는 카드를 덮지 않고 알림으로만 보여 준다
+            if (!(st0 && st0.spot === id)) { if (!$("card").hidden || performance.now() - T0 < 15000) K.toast(s.d); else showLine(s.d, s.n); }
           }
         }
         // 이야기 길: 명소 목표는 다가가면 도착

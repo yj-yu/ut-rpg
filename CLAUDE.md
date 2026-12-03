@@ -12,9 +12,7 @@
 - 여러 세션이 같이 push할 수 있다. push 전에 `git pull --rebase`.
 
 ## 구조
-- 엔진 파일(`world.js`, `player.js`, `rpg.js`, `ui.js`, `roles.js`, `main.js`, `i18n.js`, `ui.css`, `tests/`)은 지거국 9개 저장소가 똑같다. 학교마다 다른 것은 `school.js`, `content/*.json`, `tools/site.json`, `campus.json`, 문서뿐이다. 엔진을 고치면 학교 이름을 넣지 말고 `window.SCHOOL`에서 읽게 하고, 다른 저장소에도 같은 변경을 옮긴다.
-- 엔진 파일(`world.js`, `player.js`, `rpg.js`, `ui.js`, `roles.js`, `main.js`, `i18n.js`, `ui.css`, `tests/`)은 지거국 9개 저장소가 똑같다. 학교마다 다른 것은 `school.js`, `content/*.json`, `tools/site.json`, `campus.json`, 문서뿐이다. 엔진을 고치면 학교 이름을 넣지 말고 `window.SCHOOL`에서 읽게 하고, 다른 저장소에도 같은 변경을 옮긴다.
-- 게임 고리는 `docs/GRAPHICS.md`의 KRPG API. 새 기능은 새 파일 + `KRPG.onBuilt` / `KRPG.onFrame` / `KRPG.on(이벤트)`로 붙인다. `index.html`은 통째로 덮어쓰지 말고 `<script>` 한 줄씩 더한다.
+- 엔진(학교 데이터가 아닌 모든 .js, .css, `tests/`, `server/`)은 31개 학교 저장소가 똑같고 원본은 `yj-yu/univ-rpg-template`이다. 학교마다 다른 것은 `school.js`(셔틀 `SCHOOL.shuttle` 포함), `content/*.json`, `campus.json`, `campus-traffic.js`(선택), `tools/`, 문서, 학교 전용 모듈(예: 바다)뿐이다. 엔진은 템플릿에서 고치고 `python3 gen/sync.py <학교 폴더들>`로 모든 저장소에 옮긴다. 학교 이름은 넣지 말고 `window.SCHOOL`에서 읽는다.- 게임 고리는 `docs/GRAPHICS.md`의 KRPG API. 새 기능은 새 파일 + `KRPG.onBuilt` / `KRPG.onFrame` / `KRPG.on(이벤트)`로 붙인다. `index.html`은 통째로 덮어쓰지 말고 `<script>` 한 줄씩 더한다.
 
 ## 글쓰기
 - 가운뎃점(·)을 쓰지 않는다(낱말 나열은 쉼표). 예외: 실제 자료의 고유 이름(campus.json 건물명 등), 역사 사건 표기.

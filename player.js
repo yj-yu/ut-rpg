@@ -131,9 +131,9 @@
       return previous;
     };
 
-    // 시작 위치와 바라보는 쪽: school.js(SCHOOL.start, SCHOOL.yaw)
-    const START_YAW = window.SCHOOL.yaw, START = window.SCHOOL.start;
-    const P = K.player = { pos: new T.Vector3(START[0], 0, START[1]), yaw: START_YAW, speed: 0, run: false, mesh: null, cam: { yaw: START_YAW + Math.PI, pitch: .3, dist: 14 } };
+    // 시작 자리와 바라보는 쪽은 school.js(SCHOOL.start, SCHOOL.yaw). 좌표는 tools/site.json origin 기준 미터
+    const START_YAW = window.SCHOOL.yaw, SAVE = window.SCHOOL.id + ".pos";
+    const P = K.player = { pos: new T.Vector3(window.SCHOOL.start[0], 0, window.SCHOOL.start[1]), yaw: START_YAW, speed: 0, run: false, mesh: null, cam: { yaw: START_YAW + Math.PI, pitch: .3, dist: 14 } };
     P.setLook = obj => { if (P.mesh) scene.remove(P.mesh); P.mesh = obj; scene.add(obj); };
     P.setLook(makeStudent());
     function openWater(x, z) {
@@ -177,7 +177,7 @@
     try {
       const area=new URLSearchParams(location.search).get("area");
       const s = (area && Object.hasOwn(K.D.districtStarts||{},area) && K.D.districtStarts[area])
-        || JSON.parse(localStorage.getItem(window.SCHOOL.id + ".pos"));
+        || JSON.parse(localStorage.getItem(SAVE));
       if (s && s.x > X0 && s.x < X1 && s.z > Z0 && s.z < Z1) {
         const [x, z] = findLanding(s.x, s.z) || spawn;
         P.pos.set(x, hAt(x, z), z);
@@ -305,7 +305,7 @@
     document.addEventListener("visibilitychange", () => { if (document.hidden) clearInput(); });
 
     /* 이동 + 충돌(건물 바닥 다각형 안으로 못 들어감, 축별로 미끄러지기) */
-    let walkT = 0, gaitAmount = 0, saveT = 0, doorView = 0, doorDistance = 5;
+    let walkT = 0, gaitAmount = 0, saveT = 0, doorView = 0, doorDistance = 5, camSmooth = null;
     const footBlocked = (x, z) => blocked(x, z, !!K.waterbirds?.possessed) || K.vehicles.occupiedAt(x, z);
     function walk(input, seconds) {
       const length = Math.hypot(input.x, input.z);
@@ -368,7 +368,8 @@
         }
       } else {
         P.speed = 0;
-        if (!K.combat.down && !K.combat.recovering) walkFrame(dt, end, wallDt);
+        // 학교 파일이 탈것(K.boat 등)을 붙이면 걷기 대신 그것을 움직인다(해양대 배)
+        if (K.boat?.active) { changes.length=0;footInput=input; K.boat.drive(dt, input); } else if (!K.combat.down && !K.combat.recovering) walkFrame(dt, end, wallDt);
         gaitAmount += ((P.speed>.1?1:0)-gaitAmount)*(1-Math.exp(-dt*12));
       }
       if (!entry) {
@@ -378,7 +379,7 @@
             jumpVelocity -= 12.5 * dt;
             if (jumpHeight <= 0 && jumpVelocity <= 0) resetJump();
           }
-          P.pos.y = K.waterbirds?.possessed && openWater(P.pos.x,P.pos.z) ? K.waterAt(P.pos.x,P.pos.z) : hAt(P.pos.x, P.pos.z) + jumpHeight;
+          P.pos.y = K.boat?.active ? K.boat.y() : K.waterbirds?.possessed && openWater(P.pos.x,P.pos.z) ? K.waterAt(P.pos.x,P.pos.z) : hAt(P.pos.x, P.pos.z) + jumpHeight;
         }
         const m = P.mesh;
         m.visible = !K.vehicles.active && !K.waterbirds?.possessed; m.position.copy(P.pos); m.rotation.y = P.yaw;
@@ -399,13 +400,23 @@
       const focusX = P.pos.x + ((subject?.x ?? P.pos.x) - P.pos.x) * .35 * blend;
       const focusZ = P.pos.z + ((subject?.z ?? P.pos.z) - P.pos.z) * .35 * blend;
       const focusY = P.pos.y + (driving ? vehicle.spec.height * .8 : K.waterbirds?.possessed ? .65 : 1.5) - .48 * blend;
-      const hd = Math.cos(pitch) * dist;
+      // 카메라와 캐릭터 사이에 건물이 끼면 카메라를 앞으로 당긴다(벽 속에서 시작하거나 건물 안이 보이지 않게)
+      let camDist = dist;
+      if (!entry && K.buildingAt) {
+        const ch = Math.cos(pitch), sp = Math.sin(pitch);
+        for (let d = 2; d < dist; d += 1.5) {
+          const B = K.buildingAt(focusX + Math.sin(cp.yaw) * ch * d, focusZ + Math.cos(cp.yaw) * ch * d);
+          if (B && focusY + sp * d < B.top + .5 && !B.b?.thin) { camDist = Math.max(2.2, d - 1.2); break; }
+        }
+      }
+      camSmooth = camSmooth == null ? camDist : camDist < camSmooth ? camDist : camSmooth + (camDist - camSmooth) * Math.min(1, dt * 3);
+      const hd = Math.cos(pitch) * camSmooth;
       const cx = focusX + Math.sin(cp.yaw) * hd, cz = focusZ + Math.cos(cp.yaw) * hd;
-      let cyy = focusY + .1 + Math.sin(pitch) * dist;
+      let cyy = focusY + .1 + Math.sin(pitch) * camSmooth;
       cyy = Math.max(cyy, hAt(cx, cz) + 1.2);
       camera.position.set(cx, cyy, cz); camera.lookAt(focusX, focusY, focusZ);
       K.followShadow(P.pos.x, P.pos.z);
-      if (!entry && !K.combat.down && !K.waterbirds?.possessed && (saveT += dt) > 3) { saveT = 0; try { localStorage.setItem(window.SCHOOL.id + ".pos", JSON.stringify({ x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), yaw: +P.yaw.toFixed(2) })); } catch (e) {} }
+      if (!entry && !K.combat.down && !K.waterbirds?.possessed && !K.boat?.active && (saveT += dt) > 3) { saveT = 0; try { localStorage.setItem(SAVE, JSON.stringify({ x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), yaw: +P.yaw.toFixed(2) })); } catch (e) {} }
     });
   });
 

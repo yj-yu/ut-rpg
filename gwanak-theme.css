@@ -1,0 +1,158 @@
+/* 관악 RPG식 화면과 학생 수첩 메뉴의 어두운 겉모양(KAIST RPG 판). */
+:root{--ink:#f3ecd9;--muted:#a7b3bd;--line:#3a4b5c;--amber:#f0b33a;--teal:#5ec2b0;--rose:#e9776b;--panel:#1b2733eb;--paper:#1f2c38;--paper2:#243341;--slot:#ffffff0d;--display:"Do Hyeon","IBM Plex Sans KR",system-ui,sans-serif;--body:"IBM Plex Sans KR",system-ui,"Apple SD Gothic Neo",sans-serif;color-scheme:dark}
+.gm-ov[hidden]{display:none!important}
+#hud{color:var(--ink)}
+#hud #overview{pointer-events:auto;max-width:calc(100% - 210px);max-height:48dvh;overflow:auto;touch-action:pan-y}
+#hud #stat,#hud #opponent,#hud #quest,#hud #shuttle-shift{background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink);box-shadow:0 6px 22px #0006}
+#hud #title,#hud #quest span{color:var(--muted)!important}
+#hud #quest b{color:var(--amber)}
+#hud #stat{min-width:205px}
+#hud #mini{position:static!important;display:block!important;width:174px!important;height:174px!important;border:0;border-radius:8px;box-shadow:none;background:#dce7e0;cursor:zoom-in}
+#hud #menu{display:none!important}
+#hud #card{background:#1b2733;color:var(--ink);border:1px solid var(--line);box-shadow:0 16px 46px #0009}
+#hud #card .sub{color:var(--muted)}
+#hud #card .fact{background:#26394b;border-left-color:var(--amber);color:var(--ink)}
+#hud #card button{background:var(--amber);color:#1b2733}
+#hud #card button.ghost{background:#ffffff16;color:var(--ink)}
+#hud #hint{background:#17222cf2;border:1px solid var(--line);box-shadow:0 6px 20px #0008}
+#hud #toasts{top:12px}
+#hud .toast{box-shadow:0 6px 20px #0008}
+#gk-mini-panel{position:fixed;z-index:6;right:max(10px,env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:190px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:0 8px 24px #0007;color:var(--ink);pointer-events:auto}
+.gk-mini-head{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:1px 2px 6px;font-size:12px}
+.gk-mini-head strong{color:var(--amber);letter-spacing:.05em}
+.gk-mini-head button{font-size:10px;padding:3px 7px}
+.gk-mini-wrap{border-radius:8px;overflow:hidden;background:#dce7e0}
+#gk-time{position:static!important;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px 2px 1px;background:none!important;color:var(--ink)!important;border:0!important;font:inherit!important}
+.gk-time-stamp{display:flex;flex-direction:column;gap:1px}
+.gk-date{font-size:10px;color:var(--muted)}
+.gk-clock{font:600 21px/1.1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.gk-time-controls{display:flex;gap:3px}
+.gk-time-controls button{min-width:25px;min-height:26px;padding:2px 5px;font-size:11px}
+.gk-time-controls button:nth-child(3){min-width:38px;color:var(--amber);font-weight:700}
+#hx-bar{z-index:9}
+#hx-bar>button{color:var(--ink);font-family:var(--body)}
+#hx-bar>button span:not(.i){font-size:11px}
+#gm-menu .book{background:var(--paper);color:var(--ink)}
+#gm-menu .gm-tabs{background:#141e27}
+#gm-menu .gm-page{background:var(--paper)}
+#gm-menu .gm-head{border-color:var(--line)}
+#gm-menu .gm-body{color:var(--ink);touch-action:pan-y}
+#gm-menu .gm-sec{margin-bottom:12px}
+#gm-menu .gm-sec h3{color:var(--amber)}
+#gm-menu .gm-sec p,#gm-menu .gm-note{color:var(--muted);font-size:12px;line-height:1.5}
+#gm-menu .gm-kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:8px 0}
+#gm-menu .gm-kv dt{color:var(--muted)}
+#gm-menu .gm-kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#gm-menu .gm-q{display:flex;flex-direction:column;gap:3px;padding:10px 4px;border-bottom:1px solid #ffffff18}
+#gm-menu .gm-q b{font-weight:650}
+#gm-menu .gm-q small{color:var(--muted)}
+#gm-menu .gm-q .pg{height:5px;border-radius:4px;background:#ffffff16;overflow:hidden}
+#gm-menu .gm-q .pg i{display:block;height:100%;background:var(--amber)}
+#gm-menu .gm-xp{height:8px;border-radius:5px;background:#ffffff16;overflow:hidden;margin:10px 0}
+#gm-menu .gm-xp i{display:block;height:100%;background:var(--amber)}
+#gm-menu .gm-body>button{display:inline-flex;margin:4px 5px 4px 0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#ffffff10;color:var(--ink);font:inherit;cursor:pointer}
+#gm-menu .gm-body>button.pri{background:var(--amber);border-color:var(--amber);color:#1b2733;font-weight:700}
+#kaist-map{color:var(--ink);background:var(--paper);border:1px solid var(--line);box-shadow:0 20px 70px #000b}
+#kaist-map::backdrop{background:#0d151dcc}
+#kaist-map .map-head{display:flex;align-items:center;gap:8px;padding-bottom:8px}
+#kaist-map .map-head strong{color:var(--amber);white-space:nowrap}
+#kaist-map .map-head input{min-width:0;padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:#101b24;color:var(--ink)}
+#kaist-map .map-head button,#kaist-map .map-results button{background:#ffffff12;border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 9px}
+#kaist-map .map-results{display:flex;gap:5px;overflow:auto;padding:2px 0 7px}
+#kaist-map canvas{border-radius:8px;touch-action:none}
+#kaist-map .gm-note{font-size:11px;color:var(--muted);margin:5px 2px}
+@media(max-width:760px){
+ #gk-mini-panel{width:124px;padding:4px}
+ #gk-mini-panel #mini{width:112px!important;height:112px!important}
+ .gk-mini-head{font-size:10px;padding-bottom:3px}
+ .gk-mini-head button{font-size:9px;padding:2px 4px}
+ #gk-time{align-items:flex-start;flex-direction:column;padding-top:4px}
+ .gk-clock{font-size:17px}
+ .gk-time-controls{width:100%}
+ .gk-time-controls button{flex:1;min-width:0}
+ #hud #overview{max-width:calc(100% - 140px);max-height:38dvh}
+ #hud #stat{min-width:135px}
+ #hx-bar{max-width:calc(100vw - 10px);gap:1px;padding:3px;overflow-x:auto;touch-action:pan-x}
+ #hx-bar>button{min-width:49px;min-height:46px;padding:2px 4px;font-size:10px}
+ #hx-bar .i{font-size:17px}
+ #hx-bar>button span:not(.i){font-size:9px}
+ #hx-bar kbd{display:none}
+ #hud #stick{bottom:calc(84px + env(safe-area-inset-bottom))}
+ #hud #b-act{bottom:calc(84px + env(safe-area-inset-bottom))}
+ #hud #b-punch{bottom:calc(150px + env(safe-area-inset-bottom))}
+ #hud #fleet-controls{bottom:calc(218px + env(safe-area-inset-bottom))}
+ #hud #card{bottom:calc(220px + env(safe-area-inset-bottom));max-height:calc(100dvh - 235px)}
+ #kaist-map{width:96vw;height:78dvh;padding:9px}
+ #kaist-map .map-head{flex-wrap:wrap}
+ #kaist-map .map-head strong{width:100%}
+ #kaist-map canvas{height:calc(100% - 120px)}
+}
+@media(max-height:560px){#kaist-map{height:90dvh}#hud #card{bottom:80px;max-height:calc(100dvh - 90px)}}
+
+/* Keep clock's standalone fallback styles from overflowing the combined panel. */
+#gk-mini-panel #gk-time{position:static!important;width:100%;padding:4px 0!important;display:block}
+#gk-mini-panel #gk-time .gk-time-controls{display:flex;width:100%}
+#gk-mini-panel #gk-time button{min-width:0;flex:1}
+#gk-mini-panel #mini{width:100%!important;height:auto!important;aspect-ratio:1}
+#hud #hx-bar{pointer-events:auto}
+#hud #menu{display:none!important}
+#gm-menu:not([open]){display:none!important}
+#gm-menu[open]{display:grid;background:#0d151dcc}
+#gm-menu .gm-tabs button{border:0;border-left:4px solid transparent;border-radius:0;text-align:left;padding:10px 8px}
+#gm-menu .gm-tabs button[aria-selected=true]{border-left-color:var(--amber);background:var(--paper)}
+#hud #card{color:#14213d}
+#hud #card .sub{color:#5b6475}
+#hud #card .fact{color:#14213d;background:#eef3f9}
+#hud #card button.ghost{color:#14213d;background:#e7ecf3}
+@media(max-width:760px){#hud #hint{bottom:calc(225px + env(safe-area-inset-bottom));max-width:85vw;white-space:normal;text-align:center}#hud #hx-bar{max-width:calc(100vw - 12px)}}
+
+/* Default zones: tracker starts below minimap, never on top of it. Moved panels keep saved coordinates. */
+#hud #qn-tracker{top:var(--gk-map-bottom,300px);width:min(262px,calc(100vw - 24px));max-height:max(36px,calc(100dvh - var(--gk-map-bottom,300px) - 90px));pointer-events:auto;z-index:6;box-sizing:border-box;touch-action:pan-y}
+#hud #qn-tracker.pn-moved{max-height:calc(100dvh - 90px)}
+#hud #stat.pn-moved{position:fixed;pointer-events:auto;z-index:7;max-width:calc(100vw - 16px)}
+#hud #overview{overflow:visible;pointer-events:none}
+#hud #overview>*{pointer-events:auto}
+#hud #quest[hidden]{display:none!important}
+.gk-status-head{display:flex;align-items:center;gap:4px;color:var(--amber);font-weight:700;margin-bottom:4px}
+.gk-mini-head{flex-wrap:wrap}
+#hud #gk-nupzuki-hint{bottom:calc(140px + env(safe-area-inset-bottom))!important;max-width:calc(100vw - 30px)}
+#hud:has(#card:not([hidden])) #card{z-index:20;bottom:50%;transform:translate(-50%,50%);max-height:calc(100dvh - 24px);width:min(420px,calc(100vw - 32px))}
+#hud:has(#card:not([hidden])) #card:has(#olev-map){width:min(680px,calc(100vw - 24px))}
+#hud:has(#card:not([hidden])) :is(#hx-bar,#overview,#qn-tracker,#gk-mini-panel,#stick,#b-act,#b-punch,#fleet-controls,#wanted,#gk-nupzuki-hint,#hint){visibility:hidden}
+@media(max-width:760px){
+ #hud #qn-tracker:not(.pn-moved){width: min(170px,calc(100vw - 24px))}
+ #hud #qn-tracker .qh{flex-wrap:wrap}
+ #hud #qn-tracker .qr{padding:3px}
+ #hud #qn-tracker .qr .t{font-size:11px}
+ #hud #qn-tracker .qr .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:10px}
+ #hud #stat{max-width:calc(100vw - 158px)}
+ #hud #gk-nupzuki-hint{bottom:calc(282px + env(safe-area-inset-bottom))!important;max-width:calc(100vw - 32px)}
+ #hud #wanted{bottom:calc(290px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
+}
+@media(max-height:560px) and (pointer:coarse){
+ #hud #gk-mini-panel:not(.pn-moved){width:100px}
+ #hud #gk-mini-panel #mini{max-height:80px;width:auto!important;margin:auto}
+ #hud #qn-tracker:not(.pn-moved){max-height:calc(100dvh - var(--gk-map-bottom,200px) - 75px)}
+ #hud #hint{bottom:calc(72px + env(safe-area-inset-bottom));max-width:calc(100vw - 280px)}
+ #hud #gk-nupzuki-hint{bottom:calc(120px + env(safe-area-inset-bottom))!important;max-width:calc(100vw - 280px)}
+ #hud #wanted{bottom:calc(72px + env(safe-area-inset-bottom));right:100px}
+ #hud #fleet-controls{bottom:calc(76px + env(safe-area-inset-bottom));right:94px}
+}
+
+/* Strawberry contest is modal, not a permanent HUD panel. */
+#strawberry-contest{width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;border:1px solid #bd5970;border-radius:14px;background:#fff4f5;color:#672438;padding:16px}
+#strawberry-contest::backdrop{background:#101820b8}
+#strawberry-contest progress{display:block;width:100%;height:20px;accent-color:#d83d62}
+#strawberry-contest button{margin:4px;min-height:44px;background:#8d2845;color:white;border:1px solid #6e1f36;border-radius:8px;padding:8px 12px}
+
+/* Small landscape touch screens keep the tracker in its own scrollable region. */
+@media(max-height:560px) and (pointer:coarse){
+ #hud #qn-tracker:not(.pn-moved):not(.pn-min){max-height:max(36px,calc(100dvh - var(--gk-map-bottom,200px) - 170px));overscroll-behavior:contain}
+ #hud #overview #stat:not(.pn-moved):not(.pn-min){max-height:calc(100dvh - 170px);overflow:auto;overscroll-behavior:contain}
+}
+
+
+/* The skippable cinematic owns the screen until it finishes; no HUD input behind it. */
+#hud #card h2{color:var(--amber)}
+#hud #card .sub{color:var(--muted)}
+#hud #rolequest{background:var(--panel);border:1px solid var(--line);color:var(--ink)}

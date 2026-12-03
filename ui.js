@@ -29,7 +29,7 @@
     const name = b.n || b.d || b.address || L("이름 없는 건물", "Unnamed building");
     const district=b.district===0?L("어은동","Eoeun-dong"):b.district===1?L("궁동","Gung-dong"):"";
     const floors=district && b.hs==="default" ? L(`약 ${B.floors}층`,`about ${B.floors} floors`) : L(`${B.floors}층`, `${B.floors} floor${B.floors > 1 ? "s" : ""}`);
-    const sub = [b.d, L(KIND[b.k]?.[0] || "기타", KIND[b.k]?.[1] || "Other"), floors, district || (b.in ? "" : L("캠퍼스 밖", "Off campus")), b.address && b.address!==name ? b.address : "", b.footprintSource==="address-estimate" ? L("주소 기반 추정 외곽","Estimated footprint") : ""].filter(Boolean).join("   ");
+    const sub = [b.d && I18N.lang === "en" ? b.d.replace(/^(.+)호관$/, "Bldg $1") : b.d, L(KIND[b.k]?.[0] || "기타", KIND[b.k]?.[1] || "Other"), floors, district || (b.in ? "" : L("캠퍼스 밖", "Off campus")), b.address && b.address!==name ? b.address : "", b.footprintSource==="address-estimate" ? L("주소 기반 추정 외곽","Estimated footprint") : ""].filter(Boolean).join("   ");
     const f = res && res.fact;
     $("card").innerHTML = `<h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>` +
       (f ? `<div class="fact">${f.gold ? "💡 " : ""}${esc(f.t)}</div>` : "") +
@@ -58,10 +58,15 @@
       [L("운전", "Drive"), L("W/S로 가속과 후진, A/D로 조향. 스페이스로 제동", "W/S to accelerate or reverse, A/D to steer. Space to brake")]
     ];
     controls.push([L("수배", "Wanted"), L("차를 빼앗거나 사람이나 남의 차를 치면 신고가 들어올 수 있습니다. 오른쪽 아래 별이 뜨면 순찰차가 들이받고, 차에서 내리면 순경이 쫓아와 주먹을 휘두릅니다.", "Stealing a vehicle or hitting someone or their car can get you reported. When stars appear in the lower right, patrol cars ram your vehicle. On foot, officers chase you and throw punches.")]);
-    controls.push([L("셔틀 알바", "Shuttle shift"), L("정문 정류장 표지에서 E로 근무를 시작합니다. 미니맵의 셔틀 노선을 따라 각 정류장에 멈춰 E로 승하차하세요. 하차한 학생 한 명당 10 XP를 받으며, 정문으로 돌아오면 한 바퀴가 끝납니다.", "Press E at the Main Gate stop. Follow the shuttle route on the minimap, stop at each platform and press E to let riders on and off. Each rider dropped off earns 10 XP, and the loop ends back at the Main Gate.")]);
+    // 셔틀 근무는 첫 정류장에서 시작한다(학교마다 이름이 달라 실제 정류장 이름을 쓴다)
+    const home = K.shuttleJob?.stops?.[0] || K.shuttleJob?.route?.stops?.[0];
+    const hn = home ? L(home.name, home.en || home.name) : L("첫", "first");
+    controls.push([L("셔틀 알바", "Shuttle shift"), L(`${hn} 정류장 표지(미니맵 🚌)에서 E로 근무를 시작합니다. 미니맵의 셔틀 노선을 따라 각 정류장에 멈춰 E로 승하차하세요. 하차한 학생 한 명당 10 XP를 받으며, ${hn} 정류장으로 돌아오면 한 바퀴가 끝납니다.`, `Press E at the ${hn} stop sign (🚌 on the minimap). Follow the shuttle route on the minimap, stop at each platform and press E to let riders on and off. Each rider dropped off earns 10 XP, and the loop ends back at ${hn}.`)]);
+    // 학교 파일이 더하는 조작(예: 해양대 배)과 공용 기능 안내
+    for (const c of K.helpControls || []) controls.push(c);
     $("card").innerHTML = `<h2>${esc(L("조작법", "Controls"))}</h2><div class="sub">${esc(L(window.SCHOOL.short[0] + " RPG", window.SCHOOL.short[1] + " RPG"))}</div>` +
       `<dl class="controls">${controls.map(([key, action]) => `<dt>${esc(key)}</dt><dd>${esc(action)}</dd>`).join("")}</dl>` +
-      `<div class="fact">${esc(L("건물을 처음 찾거나 퀘스트를 완료하거나 주먹 대결에서 이기면 XP를 받습니다. 레벨이 오르면 새 칭호를 얻을 수 있습니다.", "Earn XP by discovering buildings, completing quests, or winning fistfights. Higher levels unlock new titles."))}</div>` +
+      `<div class="fact">${esc(L("건물을 처음 찾거나 퀘스트를 완료하거나 주먹 대결에서 이기면 XP를 받습니다. 레벨이 오르면 새 칭호를 얻을 수 있습니다.", "Earn XP by discovering buildings, completing quests, or winning fistfights. Higher levels unlock new titles."))}</div>` + (K.helpLines || []).map(t => `<div class="fact">${esc(t)}</div>`).join("") +
       `<div class="row"><button id="c-close">${esc(L("시작하기", "Let's go"))}</button></div>`;
     $("card").hidden = false; $("c-close").onclick = closeCard;
   }
@@ -275,7 +280,7 @@
     K.on("quest", q => toast(L(`퀘스트 완료: ${q.t}  +${q.xp} XP`, `Quest complete: ${q.t}  +${q.xp} XP`), true));
     K.on("act", () => {
       if (!$("card").hidden) return closeCard();
-      if (K.combat.down || K.combat.recovering || K.shuttleJob.interact() || K.vehicles.interact()) return;
+      if (K.combat.down || K.combat.recovering || K.seaInteract?.() || K.shuttleJob.interact() || K.vehicles.interact()) return;
       if (near) openCard(near, K.rpg.visit(near));
     });
     K.on("close", closeCard);
@@ -297,7 +302,7 @@
           if (shift.querySelector("strong").textContent!==status[0]) shift.querySelector("strong").textContent=status[0];
           if (shift.lastElementChild.textContent!==status[1]) shift.lastElementChild.textContent=status[1];
         }
-        let msg = K.shuttleJob.prompt() || K.vehicles.prompt();
+        let msg = K.seaPrompt?.() || K.shuttleJob.prompt() || K.vehicles.prompt();
         if (!msg && near) {
           const b = near.b;
           msg = ((I18N.lang === "en" && b.en) || b.n || b.d || b.address || L("건물", "Building")) +

@@ -1,0 +1,71 @@
+/* Direct POSTECH/Gwanak dock and minimap rules, with KAIST DOM overrides. */
+/* 아래 행동 줄 */
+#hx-bar{position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;padding:4px;border-radius:16px;background:#17222ce6;border:1px solid var(--line);box-shadow:0 8px 26px #0007}
+#hx-bar>button,.hx-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:62px;min-height:48px;padding:3px 7px;border-radius:12px;background:none;border:1px solid transparent;color:var(--ink);font-size:12px;line-height:1.1;position:relative}
+#hx-bar>button:hover,#hx-bar>button:focus-visible{background:#ffffff14;border-color:#ffffff24}
+#hx-bar .i{font-size:19px;line-height:1.1}
+#hx-bar kbd{position:absolute;top:2px;right:3px;font-size:9.5px;padding:0 3px;opacity:.75}
+#hx-bar .dot::after,#hx-bar button.dot::after{content:"";position:absolute;top:5px;left:12px;width:8px;height:8px;border-radius:50%;background:#e9776b}
+#hx-bar .pn-grip{align-self:center;padding:0 2px}
+#hx-bar .hx-bdg{position:absolute;top:1px;left:calc(50% + 5px);min-width:16px;height:16px;line-height:16px;border-radius:999px;padding:0 4px;font-size:10px;font-weight:700;background:#e9776b;color:#1b2733;pointer-events:none}
+#hx-bar .hx-bdg.up{background:#6fd69a}body.uo-cb #hx-bar .hx-bdg{background:#e69f00}body.uo-cb #hx-bar .hx-bdg.up{background:#56b4e9}
+
+/* 미니맵, 시계(오른쪽 위) */
+#pn-mini{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:184px;z-index:4;padding:4px 4px 4px;display:flex;flex-direction:column;gap:4px;border-radius:12px}
+#pn-mini .mh{display:flex;align-items:center;gap:6px;padding:0 2px 0 4px;min-height:30px}
+#pn-mini .msp{display:inline-flex;gap:2px;margin-left:auto}#pn-mini .msp button{min-width:26px;min-height:26px;padding:0 4px;font-size:12px;border-radius:7px;background:#17222cd9}#pn-mini .msp [data-s="spv"]{min-width:34px;font-variant-numeric:tabular-nums}
+#pn-mini .clk{font-family:var(--display);font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+#pn-mini .dy{display:none!important;font-size:11px;color:var(--muted);line-height:1.1;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pn-mini .nt-bell{min-width:32px;min-height:30px;padding:0 6px;font-size:15px}
+#pn-mini .mb{position:relative}
+#pn-mini #mini{position:static!important;display:block!important;width:176px!important;height:196px!important;border-radius:9px;box-shadow:none}
+#pn-mini .mz{position:absolute;right:4px;bottom:4px;display:flex;flex-direction:column;gap:3px}
+#pn-mini .mz button{width:30px;height:30px;padding:0;font-size:16px;background:#17222cd9;border-radius:8px}
+#pn-mini .mtag{position:absolute;left:5px;bottom:5px;font-size:10.5px;background:#17222cd9;border-radius:999px;padding:1px 7px;pointer-events:none;color:var(--ink)}
+#pn-mini.pn-min .clk,#pn-mini.pn-min .nt-bell{display:inline-block!important}#pn-mini.pn-min .msp{display:inline-flex!important}#pn-mini .mh{flex-wrap:wrap}
+
+
+:root{--hud-bar-h:64px;--hud-right-w:184px}
+#hud{--ink:#f3ecd9;--muted:#a7b3bd;--line:#3a4b5c;--amber:#f0b33a;--panel:#1b2733eb;--paper:#1b2733eb;--display:system-ui,sans-serif;color:var(--ink)}
+#hud .panel,#hud #stat,#hud #quest,#hud #opponent,#hud #shuttle-shift{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:10px}
+#hud #quest b,#hud #shuttle-shift strong{color:var(--amber)}
+#hud #quest span{color:var(--muted)!important}
+#hud #stat{min-width:210px}
+#hud #overview{max-width:calc(100% - 205px);max-height:50dvh;overflow:auto;pointer-events:auto;touch-action:pan-y}
+#hud #menu{display:none}
+#hud #pn-mini{pointer-events:auto}
+#hud #pn-mini #mini{width:176px!important;height:176px!important;border:0;cursor:zoom-in}
+#hud #pn-mini button{color:var(--ink);border:1px solid var(--line);cursor:pointer}
+#hud #hx-bar{pointer-events:auto}
+#hud #hx-bar button{cursor:pointer}
+#hud #hint{bottom:calc(82px + env(safe-area-inset-bottom))}
+#hud #card{bottom:calc(80px + env(safe-area-inset-bottom));max-height:calc(100dvh - 100px);background:#fff;color:#14213d;--ink:#14213d;--muted:#5b6475}
+#hud #wanted{bottom:calc(85px + env(safe-area-inset-bottom))}
+#hud #stick{bottom:calc(92px + env(safe-area-inset-bottom))}
+#hud #b-act{bottom:calc(92px + env(safe-area-inset-bottom))}
+#hud #b-punch{bottom:calc(160px + env(safe-area-inset-bottom))}
+#hud #fleet-controls{bottom:calc(228px + env(safe-area-inset-bottom))}
+#gm-menu{--ink:#f3ecd9;--muted:#a7b3bd;--line:#3a4b5c;--amber:#f0b33a;--teal:#5ec2b0;--rose:#e9776b;--paper:#1f2c38;--paper2:#243341;--slot:#ffffff0d;--display:system-ui,sans-serif;--body:system-ui,sans-serif;color:var(--ink);padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;touch-action:pan-y}
+#gm-menu::backdrop,#kaist-map::backdrop{background:#0d151dbb}
+#gm-menu button,#kaist-map button{font:inherit;color:var(--ink);background:#ffffff12;border:1px solid var(--line);border-radius:6px;padding:6px 9px;cursor:pointer}
+#gm-menu button.pri{background:var(--amber);color:#1b2733}
+#gm-menu .gm-body{touch-action:pan-y}
+#kaist-map{--ink:#f3ecd9;--line:#3a4b5c;background:#1b2733;color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(900px,95vw);height:min(740px,88dvh);padding:12px;overflow:hidden;touch-action:pan-y}
+#kaist-map .map-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#kaist-map input{flex:1;min-width:100px;padding:8px;font:inherit;user-select:text}
+#kaist-map canvas{width:100%;height:calc(100% - 100px);display:block;touch-action:none;background:#e3e7da}
+#kaist-map .map-results{max-height:70px;overflow:auto;touch-action:pan-y}
+@media(max-width:760px){
+ #hud #pn-mini{width:116px;padding:3px}
+ #hud #pn-mini #mini{width:110px!important;height:110px!important}
+ #hud #pn-mini .clk{font-size:17px}
+ #hud #pn-mini .mz{display:none}
+ #hud #overview{max-width:calc(100% - 136px)}
+ #hud #stat{min-width:140px}
+ #hud #hx-bar{max-width:calc(100vw - 12px);gap:1px;padding:3px;overflow-x:auto;touch-action:pan-x}
+ #hud #hx-bar>button{min-width:48px;padding:3px;min-height:45px;font-size:10px}
+ #hud #hx-bar .i{font-size:17px}
+ #hud #hx-bar kbd{display:none}
+ #hud #card{bottom:calc(228px + env(safe-area-inset-bottom));max-height:calc(100dvh - 245px)}
+}
+@media(max-height:560px){#hud #card{bottom:80px;max-height:calc(100dvh - 90px)}}

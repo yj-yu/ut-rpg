@@ -163,3 +163,6 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 .cc-badge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#e5484d;color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700}
 #hx-chat,#b-chat{position:relative}
 @media (max-width:700px){#hud #campus-chat{bottom:150px;left:8px}#campus-chat .cc-list{height:150px}}
+/* 역할 퀘스트 칸(roles.js #qcol)은 상태 칸 아래에 쌓는다 */
+#overview>#stat,#overview>#quest,#overview #qcol{position:static}
+#overview #qcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}

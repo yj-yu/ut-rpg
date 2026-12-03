@@ -171,3 +171,13 @@ window.SCHOOL.landmarks = [
  {"id": "gate", "kind": "gate", "style": "arch", "at": [10.5, 440.3], "name": ["한국교통대학교 정문", "KNUT Main Gate"], "plate": ["국립한국교통대학교", "KOREA NATIONAL UNIVERSITY OF TRANSPORTATION"], "about": ["한국교통대학교 정문. 학교 이름판 아래로 오늘도 많은 사람이 드나들어요.", "KNUT Main Gate. Plenty of people pass under the school sign every day."], "snap": 40},
  {"id": "mascot", "kind": "animal", "at": [30, 140]}
 ];
+
+/* 교내 셔틀(공용 school-routes.js): loop는 campus-traffic.js 의 고리 이름, stops는 [id, 한국어, English, 건물 이름, 건물이 없을 때 [x, z], 길에서 물러설 거리] */
+window.SCHOOL.shuttle = Object.assign({ loop: "shuttle", stops: [
+    ["gate", "정문", "Main Gate", null, [-31, 425], 3.5],
+    ["hall", "종합강의관", "General Lecture Hall", "종합강의관", null, 3.5],
+    ["civil", "건설환경관", "Civil and Environmental Engineering Hall", "건설환경관", null, 3.5],
+    ["loop", "회차지", "Bus Turnaround", null, [-110, -231], 3.5],
+    ["dorm", "중원생활관", "Jungwon Dormitory", "중원생활관", null, 3.5],
+    ["gukwon", "국원생활관", "Gukwon Dormitory", "국원생활관", null, 3.5]
+  ] }, window.SCHOOL.shuttle || {});

@@ -1,4 +1,4 @@
-// Campus shuttle bus (KAIST RPG의 OLEV 모델을 학교 표기(window.SCHOOL)로). Platform, tyre and entrance coordinates are
+// Campus shuttle bus (KAIST RPG의 OLEV 모델, 학교 표기는 school.js의 short, brand). Platform, tyre and entrance coordinates are
 // shared by the OLEV job, vehicle contacts and linked inward-folding doors.
 // Campus shuttle livery reference: KAIST PR Office, https://www.eurekalert.org/multimedia/548105
 window.KRPG.makeOlevModel = function makeOlevModel(T, spec) {
@@ -237,7 +237,7 @@ window.KRPG.makeOlevModel = function makeOlevModel(T, spec) {
   }
   const display=label(I18N.L(window.SCHOOL.short[0]+"  교내순환",window.SCHOOL.short[1].toUpperCase()+"  CAMPUS LOOP"),1.86,.23,"#ffc859","#1d2526","bold");
   display.name="olev-destination";display.position.set(0,roofY+.105,frontTop+.063);group.add(display);
-  const brand=label(window.SCHOOL.short[1].toUpperCase(),4.0,1.29,"#656a65",null,"900");
+  const brand=label((window.SCHOOL.brand||window.SCHOOL.short[1]).toUpperCase().slice(0,8),4.0,1.29,"#656a65",null,"900");
   const electric=label(I18N.L("교내 셔틀버스","CAMPUS SHUTTLE"),1.62,.24,"#254b74",null,"bold");
   const olev=label("SHUTTLE",.83,.20,"#648d38",null,"bold");
   for(const side of [-1,1]){

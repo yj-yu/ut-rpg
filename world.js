@@ -181,16 +181,27 @@
     }
 
     /* 그리기 */
-    const clock = new T.Clock();
+    // KAIST와 같은 박자: 한 프레임을 0.05초 이하 조각으로 나눠 고리에 (dt, 끝 시각, 실제 dt)를 준다
     K.fps = 60;
-    function frame() {
-      const dt = Math.min(.05, clock.getDelta());
-      K.fps = K.fps * .95 + (1 / Math.max(dt, 1e-3)) * .05;
-      for (const fn of K.frameHooks) { try { fn(dt); } catch (e) { console.error(e); } }
-      renderer.render(scene, camera);
+    let lastFrame;
+    function frame(now) {
       requestAnimationFrame(frame);
+      if (document.hidden) return;
+      const elapsed = lastFrame == null ? 0 : (now - lastFrame) / 1000;
+      lastFrame = now;
+      if (elapsed > 0) {
+        K.fps = K.fps * .95 + (1 / elapsed) * .05;
+        const duration = Math.min(.1, elapsed);
+        const steps = Math.ceil(duration / .05), dt = duration / steps, wallDt = elapsed / steps;
+        for (let i = 1; i <= steps; i++) {
+          const end = now - (steps - i) * wallDt * 1000;
+          for (const fn of K.frameHooks) { try { fn(dt, end, wallDt); } catch (e) { console.error(e); } }
+        }
+      }
+      renderer.render(scene, camera);
     }
-    K.start = () => { clock.start(); requestAnimationFrame(frame); };
+    document.addEventListener("visibilitychange", () => { lastFrame = null; });
+    K.start = () => { lastFrame = performance.now(); requestAnimationFrame(frame); };
     for (const fn of K.buildHooks) { try { fn(K); } catch (e) { console.error(e); } }
     return K;
   };

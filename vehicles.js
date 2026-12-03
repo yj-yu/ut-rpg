@@ -6,7 +6,8 @@
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
   const towards = (a, b, step) => a + clamp(b - a, -step, step);
   const carMaxHp = 300;
-  const shuttleSpec = {name:window.SCHOOL.short[0]+" 셔틀", width:2.45, length:9.50, height:3.15, mass:7.2,
+  const SHN = ((window.SCHOOL || {}).shuttle || {}).name || [(window.SCHOOL?.short?.[0] || "교내") + " 셔틀", (window.SCHOOL?.short?.[1] || "Campus") + " campus shuttle"];
+  const shuttleSpec = {name:SHN[0], width:2.45, length:9.50, height:3.15, mass:7.2,
     max:15, accel:2.8, steer:.53, wheelbase:9.5*.64, brake:15, paint:"#17629e"};
   // Keep the campus speed range and damage model, using the donor vehicle's actual footprint and mass.
   const chassis = {
@@ -31,30 +32,29 @@
 
   // Route junctions include interior nodes of longer OSM ways. Join full road
   // polylines between them so vehicles follow the same curves as the asphalt.
-  const CT = window.CampusTraffic || {};
-  const eastLoop = CT.east || [[-117.7,-81],[110.4,230.8],[136.9,284.3],[150.3,310.9],
+  const eastLoop = [[-117.7,-81],[110.4,230.8],[136.9,284.3],[150.3,310.9],
       [218.8,425.1],[227.7,419.3],[408.4,343.8],[336.6,101],[197.3,-35.9],
       [194.4,-78.4],[25.9,-179.6],[-108.5,-92.5],[-117.7,-81]];
-  const westLoop = CT.west || [[-20.3,14.1],[-117.7,-81],[-156.4,-110.7],[-345.5,-196.6],[-507.2,-162.3],
+  const westLoop = [[-20.3,14.1],[-117.7,-81],[-156.4,-110.7],[-345.5,-196.6],[-507.2,-162.3],
     [-230,571.7],[-203.5,621.3],[-149,700.1],[-140.5,713.3],[-25.5,618.8],[218.8,425.1],
     [227.7,419.3],[150.3,310.9],[136.9,284.3],[110.4,230.8],[-20.3,14.1]];
   // University Road 291ma-gil and 291ra-gil link the dorms, design district and auditorium.
-  const northLoop = CT.north || [[-191.8,-382.7],[-92.4,-496.8],[3.7,-496.1],[223.9,-495.4],[273,-495.3],
+  const northLoop = [[-191.8,-382.7],[-92.4,-496.8],[3.7,-496.1],[223.9,-495.4],[273,-495.3],
     [296.4,-482.4],[312.7,-465.5],[393.9,-381.9],[255.5,-275.8],[170.7,-275.8],[133.1,-260.4],
     [98.1,-232.2],[25.9,-179.6],[-108.5,-92.5],[-117.7,-81],[-156.4,-110.7],[-397.4,-250.7],
     [-419.2,-383.9],[-191.8,-382.7]];
   // Local streets around N26/N28, the clinic's one-way entrance and the W1 engineering district.
-  const researchLoop = CT.research || [[9.6,-636.1],[179.6,-624.3],[179.2,-559.5],[39.8,-558.4],[8.8,-561.1],[9.6,-636.1]];
-  const clinicLoop = CT.clinic || [[472.6,9.3],[623,-88.6],[759.7,59.4],[759.4,62.9],[641.2,139.5],
+  const researchLoop = [[9.6,-636.1],[179.6,-624.3],[179.2,-559.5],[39.8,-558.4],[8.8,-561.1],[9.6,-636.1]];
+  const clinicLoop = [[472.6,9.3],[623,-88.6],[759.7,59.4],[759.4,62.9],[641.2,139.5],
     [608.2,95.1],[550.6,127.9],[472.6,9.3]];
-  const southwestLoop = CT.southwest || [[-25.5,618.8],[-245.5,420.3],[-293.5,450.9],[-230,571.7],[-203.5,621.3],
+  const southwestLoop = [[-25.5,618.8],[-245.5,420.3],[-293.5,450.9],[-230,571.7],[-203.5,621.3],
     [-149,700.1],[-140.5,713.3],[-25.5,618.8]];
-  const forecourtLoop = CT.forecourt || [[-20.3,14.1],[-7.6,6.4],[65.1,-41.8],[46.6,-48.6],[26.5,-16.2],
+  const forecourtLoop = [[-20.3,14.1],[-7.6,6.4],[65.1,-41.8],[46.6,-48.6],[26.5,-16.2],
     [-7.6,6.4],[-20.3,14.1],[-61.8,-31.8],[-82.4,-8.6],[-53.7,34],[-27.4,17.5],[-20.3,14.1]];
-  const taxiStand = CT.taxiStand || { x:-124.3, z:[-352,-358.6], yaw:Math.PI };
+  const taxiStand = { x:-124.3, z:[-352,-358.6], yaw:Math.PI };
   function makeRoute(id,roads,junctions) {
     // The mapped cherry-blossom road at the north cafeteria carries OLEV through a pedestrian zone.
-    const streets = roads.filter(r => r.t === "unclassified" || r.t === "service" || r.t === "residential" || id === "olev" &&
+    const streets = roads.filter(r => K.ROUTE_TYPES.test(r.t) || id === "olev" &&
       (r.t === "living_street" || r.t === "pedestrian" && r.n === "대학로291번길"));
     const center = [], insets = [];
     const localStreets=id==="research" || id==="clinic";
@@ -139,13 +139,15 @@
 
   K.onBuilt(() => {
     const P = K.player, T = K.T;
-    const east = makeRoute("east",K.D.r,eastLoop);
-    const west = makeRoute("west",K.D.r,westLoop);
-    const north = makeRoute("north",K.D.r,northLoop);
-    const research = makeRoute("research",K.D.r,researchLoop);
-    const clinic = makeRoute("clinic",K.D.r,clinicLoop);
-    const southwest = makeRoute("southwest",K.D.r,southwestLoop);
-    const forecourt = makeRoute("forecourt",K.D.r,forecourtLoop);
+    // 학교마다 노선은 실제 도로에서 만든 고리(school-routes.js, K.schoolRoutes)를 쓴다
+    const R = K.schoolRoutes;
+    const east = makeRoute("east",K.D.r,R.east);
+    const west = makeRoute("west",K.D.r,R.west);
+    const north = makeRoute("north",K.D.r,R.north);
+    const research = makeRoute("research",K.D.r,R.research);
+    const clinic = makeRoute("clinic",K.D.r,R.clinic);
+    const southwest = makeRoute("southwest",K.D.r,R.southwest);
+    const forecourt = makeRoute("forecourt",K.D.r,R.forecourt);
     const olev=K.createShuttleRoute(K.D.r,makeRoute), stops=olev.stops;
     const fleet = [];
     let active=null, passenger=null, transition=null, olevTemplate;
@@ -213,7 +215,7 @@
       const mesh=cloneModel(modelId);
       mesh.rotation.order="YXZ";
       const v={type,modelId,model:police ? "patrol" : atTaxiStand ? "taxi" : type,
-        name:L(spec.name,type==="shuttle" ? window.SCHOOL.short[1]+" campus shuttle" : catalogue[modelId][1]),
+        name:L(spec.name,type==="shuttle" ? SHN[1] : catalogue[modelId][1]),
         spec,mesh,hinge:mesh.getObjectByName("boarding-door"),occupant:mesh.getObjectByName("driver"),
         driver:!autonomous,autonomous,police,s,hp:maxHp,maxHp,contacts:new Set(),doorOpen:0,
         speed:0,alt:0,thrust:0,boost:false,roofOpen:false,roofFraction:0,rollAngle:0,steerAngle:0,
@@ -230,21 +232,21 @@
       K.scene.add(mesh); place(v); fleet.push(v); return v;
     }
     // Car IDs are assigned by route slot, so every client sees the same car at each network index.
-    spawn("avante",forecourt,0,CT.parked || {x:28.75,z:-20.75,yaw:Math.PI});
+    spawn("avante",forecourt,0,{x:28.75,z:-20.75,yaw:Math.PI});
     const shuttles=[0,Math.floor(stops.length/2)].map(index=>{
       const bus=spawn("shuttle",olev,stops[index].s);
       bus.wait=5; bus.nextStop=(index+1)%stops.length;
       return bus;
     });
     const shuttle=shuttles[0];
-    const eastStart=east.nearest(...(CT.eastStart || [-33.3,7.1])),westStart=west.nearest(...(CT.westStart || [-29.8,-8.1]));
+    const eastStart=east.nearest(-33.3,7.1),westStart=west.nearest(-29.8,-8.1);
     for (const [id,offset] of [["ray",105],["tucson",-40],["avante",east.length*.54]]) {
       spawn(id,east,(eastStart+offset+east.length)%east.length);
     }
     for (const [id,offset] of [["grandeur",75],["sorento",-150],["pcx",west.length*.52]]) {
       spawn(id,west,(westStart+offset+west.length)%west.length);
     }
-    const driveway=forecourt.nearest(...(CT.driveway || [19,-11]));
+    const driveway=forecourt.nearest(19,-11);
     for (const [id,offset] of [["ray",-7],["sl63",forecourt.length*.39],["ray",forecourt.length*.72]]) {
       spawn(id,forecourt,(driveway+offset+forecourt.length)%forecourt.length);
     }
@@ -261,7 +263,7 @@
     for (const [route,slots] of circuits) {
       for (const [id,fraction] of slots) spawn(id,route,route.length*fraction);
     }
-    for (const z of taxiStand.z) spawn("sonata",north,0,{x:taxiStand.x,z,yaw:taxiStand.yaw},true);
+    for (const f of [.2,.21]) { const p=routePose(north,north.length*f,5); spawn("sonata",north,0,{x:p.x,z:p.z,yaw:p.yaw},true); }
 
     function local(x,z,yaw,side,along) {
       return {x:x+Math.cos(yaw)*side+Math.sin(yaw)*along,z:z-Math.sin(yaw)*side+Math.cos(yaw)*along};
@@ -1565,10 +1567,10 @@
     // must not strand a bus and a turning car nose to nose in the intersection.
     // The longer clearances cover the shuttle's swept body at bends and junctions
     // where the ordinary routes cross it, including the tight W11 and KISTI turns.
-    const crossings=(CT.crossings || [[-117.7,-81],[-61.8,-31.8],[-20.3,14.1],[26.5,-16.2],[222,422],[150.3,310.9],
+    const crossings=[[-117.7,-81],[-61.8,-31.8],[-20.3,14.1],[26.5,-16.2],[222,422],[150.3,310.9],
       [25.9,-179.6,17],[194.4,-78.4,17],[472.6,9.3,17],[550.6,127.9,17],[408.4,343.8,17],
       [-25.5,618.8,17],[-140.5,713.3,17],[-293.5,450.9,17],[-507.2,-162.3,17],[-345.5,-196.6,17]
-    ]).map(([x,z,clearance=8])=>({x,z,clearance,owner:null}));
+    ].map(([x,z,clearance=8])=>({x,z,clearance,owner:null}));
     function yieldAtCrossing(v,next) {
       for (const cross of crossings) {
         const range=cross.clearance+v.spec.length/2;

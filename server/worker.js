@@ -2,7 +2,7 @@
 // 방 하나가 Durable Object 하나다. 방 코드는 "<학교 id>-<방 이름>"(net.js가 붙인다)이라 학교끼리 섞이지 않는다.
 // 방 규칙(위치 중계, 차 점유, 주먹, 체력, 부활)은 Node 서버와 같은 room.js를 쓴다.
 import { Room } from "./room.js";
-import { ChatHubCore } from "./chat.js";
+import { ChatHubCore, weekKey } from "./chat.js";
 import { PhotoCore, handlePhotos } from "./photos.js";
 
 const ROOM = /^[a-z0-9_-]{1,40}$/;
@@ -50,15 +50,36 @@ export class CampusRoom {
 }
 
 // 전체 채팅: 모든 캠퍼스가 같이 쓰는 Durable Object 하나("global")
+// 이번 주 방문 수는 이 DO의 SQLite에 둔다(4주 지난 것은 지운다). 접속자 수는 메모리.
+class SqlVisits {
+  constructor(sql) {
+    this.sql = sql;
+    sql.exec("CREATE TABLE IF NOT EXISTS visit (week TEXT, school TEXT, pid TEXT, PRIMARY KEY (week, school, pid))");
+    this.pruned = "";
+  }
+  add(week, school, pid) {
+    if (this.pruned !== week) { this.pruned = week; this.sql.exec("DELETE FROM visit WHERE week < ?", weekKey(Date.now() - 28 * 86400000)); }
+    const before = this.sql.exec("SELECT COUNT(*) AS n FROM visit WHERE week = ? AND school = ? AND pid = ?", week, school, pid).one().n;
+    if (before) return false;
+    this.sql.exec("INSERT INTO visit (week, school, pid) VALUES (?, ?, ?)", week, school, pid);
+    return true;
+  }
+  counts(week) {
+    const o = {}; for (const r of this.sql.exec("SELECT school, COUNT(*) AS n FROM visit WHERE week = ? GROUP BY school", week).toArray()) o[r.school] = r.n; return o;
+  }
+}
+const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=15" };
 export class ChatHub {
-  constructor(state) { this.state = state; this.hub = new ChatHubCore(); }
+  constructor(state) { this.state = state; this.hub = new ChatHubCore(new SqlVisits(state.storage.sql)); }
   async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/presence") return Response.json(this.hub.presence(Date.now()), { headers: cors });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
-    const params = new URL(req.url).searchParams;
+    const params = url.searchParams;
     const [client, socket] = Object.values(new WebSocketPair());
     socket.accept();
     const send = m => { try { socket.send(JSON.stringify(m)); } catch { /* 닫힌 소켓 */ } };
-    const c = this.hub.join(send, params, Date.now());
+    const c = this.hub.join(send, params, Date.now(), req.headers.get("CF-Connecting-IP"));
     socket.addEventListener("message", e => {
       if (typeof e.data !== "string" || e.data.length > 2048) return;
       let p; try { p = JSON.parse(e.data); } catch { return; }
@@ -114,6 +135,10 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/health") return Response.json({ ok: true });
+    if (url.pathname === "/presence") {
+      if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "GET" } });
+      return env.CHAT.get(env.CHAT.idFromName("global")).fetch(req);
+    }
     if (url.pathname === "/photos" || url.pathname.startsWith("/photos/")) return env.PHOTOS.get(env.PHOTOS.idFromName("global")).fetch(req);
     if (url.pathname !== "/ws") return new Response("campus rpg room server", { status: 404 });
     if (url.searchParams.get("chat") === "1") return env.CHAT.get(env.CHAT.idFromName("global")).fetch(req);

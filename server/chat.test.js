@@ -15,3 +15,20 @@ test("전체 채팅: 기록, 방송, 속도 제한, 글 정리", () => {
   const late = []; hub.join(m => late.push(m), p({ school: "uos" }), 3000);
   assert.equal(late[0].t, "history"); assert.equal(late[0].list.length, 1);
 });
+test("접속자 수와 이번 주 방문: 여권마다 한 번, 허브는 세지 않음, 주소마다 30번", async () => {
+  const { weekKey } = await import("./chat.js");
+  assert.equal(weekKey(Date.UTC(2026, 11, 3, 3)), "2026-11-30"); // 목요일 → 그 주 월요일
+  assert.equal(weekKey(Date.UTC(2026, 10, 29, 16)), "2026-11-30"); // 일요일 16시 UTC = 월요일 01시 KST
+  const hub = new ChatHubCore(), p = o => new URLSearchParams(o), now = Date.UTC(2026, 11, 3);
+  const a = hub.join(() => {}, p({ school: "pnu", pid: "abc123" }), now, "1.1.1.1");
+  hub.join(() => {}, p({ school: "pnu", pid: "abc123" }), now, "1.1.1.1");
+  hub.join(() => {}, p({ school: "kaist", pid: "abc123" }), now, "1.1.1.1");
+  hub.join(() => {}, p({ school: "hub", pid: "zzz999" }), now, "1.1.1.1");
+  hub.join(() => {}, p({ school: "uos", pid: "bad id" }), now, "1.1.1.1");
+  let r = hub.presence(now);
+  assert.equal(r.n, 4); assert.equal(r.schools.pnu, 2); assert.equal(r.schools.hub, undefined);
+  assert.deepEqual(r.week.visits, { pnu: 1, kaist: 1 }); assert.equal(r.week.total, 2);
+  hub.leave(a); assert.equal(hub.presence(now + 1).schools.pnu, 1);
+  for (let i = 0; i < 40; i++) hub.join(() => {}, p({ school: "gnu", pid: "spam" + String(i).padStart(3, "0") }), now, "2.2.2.2");
+  assert.equal(hub.presence(now + 2).week.visits.gnu, 30);
+});

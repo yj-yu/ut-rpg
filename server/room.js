@@ -236,6 +236,17 @@ export class Room {
       if (pose.vehicleId) p.lastCar = { ...pose };
       break;
     }
+    case "social": {
+      // 감정표현(emote, 0~15번)과 모이자 표시(ping, 자리). 같은 방 사람들에게만, 0.7초에 한 번, 모이자는 8초에 한 번.
+      if (!p.pose || now < (p.nextSocial || 0)) return;
+      if (m.kind === "emote" && Number.isInteger(m.e) && m.e >= 0 && m.e < 16) {
+        p.nextSocial = now + 700; this.broadcast({ t: "social", kind: "emote", id: p.id, e: m.e }, p);
+      } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
+        p.nextSocial = now + 700; p.nextPing = now + 8000;
+        this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);
+      }
+      break;
+    }
     case "swing":
       if (!p.pose || !p.hp || p.pose.vehicle || now < p.nextSwing) return;
       p.nextSwing = now + 430; p.swingUntil = now + 650;

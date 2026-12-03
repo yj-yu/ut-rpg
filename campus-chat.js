@@ -24,7 +24,7 @@
     clearTimeout(retryTimer);
     const u = endpoint(); if (!u) return setStatus(L("서버 주소가 없어 채팅을 쓸 수 없어요", "No server address, chat is off"));
     u.searchParams.set("chat", "1"); u.searchParams.set("name", myName()); u.searchParams.set("school", S.id);
-    u.searchParams.set("room", myRoom()); const c = passport().color; if (c) u.searchParams.set("color", c);
+    u.searchParams.set("room", myRoom()); const c = passport().color; if (c) u.searchParams.set("color", c); if (passport().id) u.searchParams.set("pid", passport().id);
     try { ws = new WebSocket(u); } catch (e) { return later(); }
     setStatus(L("채팅 연결 중...", "Connecting chat..."));
     ws.onopen = () => { retry = 0; setStatus(""); };
@@ -35,7 +35,7 @@
   const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   function receive(m) {
     if (m.t === "history") { list = m.list || []; render(); }
-    else if (m.t === "chat") { list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
+    else if (m.t === "chat") { K.emit("chatMsg", m); list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
     else if (m.t === "who") { who = m; renderTabs(); }
     else if (m.t === "slow") setStatus(L("조금 천천히 보내 주세요", "Slow down a little"), 2000);
   }

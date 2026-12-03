@@ -17,3 +17,6 @@ npm test --prefix server
 ## 사진 게시판(/photos)
 - `GET /photos?school=&before=&limit=` 목록, `GET /photos/<id>.jpg` 그림, `POST /photos` 올리기, `POST /photos/<id>/delete` 지우기(`{del}` 올린 사람 토큰 또는 `{key}` 관리자), `POST /photos/<id>/report` 신고.
 - 저장은 PhotoWall Durable Object(SQLite)라 따로 만들 것이 없다. 관리자 지우기를 쓰려면 Cloudflare 대시보드 → univ-world → Settings → Variables and Secrets에 `PHOTO_ADMIN`을 비밀값(12자 이상)으로 넣는다. 숨겨진 사진까지 보려면 `GET /photos?all=1&key=...`.
+
+## 지금 접속자와 이번 주 방문(/presence)
+- `GET /presence` → `{n, schools:{학교 id:n}, week:{id, visits:{학교 id:n}, total}}`. 허브(yj-yu/univ-rpg)가 30초마다 읽는다. 방문은 ChatHub의 SQLite에 4주만 둔다.

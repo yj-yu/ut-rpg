@@ -226,6 +226,7 @@
         claims = message.claims || {}; updatePeers(message.players); setHost(message.host);
       } else if (t === "world") K.emit("netWorld", message.world);
       else if (t === "action") K.emit("netAction", {from: message.from, action: message.action});
+      else if (t === "social") K.emit("netSocial", message);
       else if (t === "rideFull" && K.vehicles.passenger && K.vehicles.networkId(K.vehicles.passenger)===message.rideId) {
         K.vehicles.exitCab(true); K.toast?.(I18N.L("택시 만석","Taxi full"));
       }
@@ -303,6 +304,7 @@
       get isHost() { return !!id && host === id; },
       sendWorld: world => !!id && host === id && socket.bufferedAmount < 256 * 1024 && send({t: "world", world}),
       sendAction: action => send({t: "action", action}),
+      social: m => state === "online" && send({...m, t: "social"}),
       hurtPeer: (to, amount) => !!id && host === id && send({t: "hurtPeer", to, amount}),
       rewardYield: to => !!id && host === id && send({t: "yield", to}),
       rewardPeer: to => !!id && host === id && send({t: "win", to}),

@@ -35,6 +35,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {"Content-Type":"application/json", "Cache-Control":"no-store"}).end(JSON.stringify({host:lan?.address ?? null}));
     return;
   }
+  if (pathname === "/presence") { res.writeHead(200, {"Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Cache-Control":"no-store"}).end(JSON.stringify(chat.presence(Date.now()))); return; }
   if (pathname === "/health") { res.writeHead(200, {"Content-Type":"application/json"}).end('{"ok":true}'); return; }
   if (pathname === "/") pathname = "/index.html";
   if (!staticPath.test(pathname)) { res.writeHead(404).end(); return; }
@@ -51,9 +52,9 @@ const server = http.createServer(async (req, res) => {
 const rooms = new Map();
 // 전체 채팅(모든 캠퍼스 한 채널): /ws?chat=1&name=&school=&room=&color=
 const chat = new ChatHubCore();
-function joinChat(socket, params) {
+function joinChat(socket, params, ip) {
   const send = m => { if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 256 * 1024) socket.send(JSON.stringify(m)); };
-  const c = chat.join(send, params, Date.now());
+  const c = chat.join(send, params, Date.now(), ip);
   socket.alive = true; socket.on("pong", () => { socket.alive = true; });
   socket.on("message", (data, binary) => { if (binary || data.length > 2048) return; let p; try { p = JSON.parse(data.toString()); } catch { return; } chat.message(c, p, Date.now()); });
   socket.on("close", () => chat.leave(c));
@@ -62,7 +63,7 @@ const wss = new WebSocketServer({ server, path:"/ws", maxPayload:80 * 1024, perM
 wss.on("connection", (socket, req) => {
   socket.on("error", () => socket.terminate());
   const params = new URL(req.url, "http://localhost").searchParams;
-  if (params.get("chat") === "1") return joinChat(socket, params);
+  if (params.get("chat") === "1") return joinChat(socket, params, req.socket.remoteAddress);
   const key = (params.get("room") || "campus").toLowerCase();
   if (!/^[a-z0-9_-]{1,40}$/.test(key)) { socket.close(4002, "Invalid room"); return; }
   if (!rooms.has(key)) {

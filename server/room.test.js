@@ -223,3 +223,16 @@ test("the HTTP game and WebSocket share a port; separate rooms cannot see each o
   for (let i=0;i<16;i++) assert.ok(full.enter("guest").member);
   assert.equal(full.enter("extra").member,null);
 });
+
+test("감정표현과 모이자 표시는 같은 방에만, 속도 제한", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나");
+  a.send({t:"social",kind:"emote",e:2});
+  assert.equal(b.latest("social"), undefined); // 아직 자리(pose)가 없으면 무시
+  a.pose(10,10); a.send({t:"social",kind:"emote",e:2});
+  assert.deepEqual(b.latest("social"), {t:"social",kind:"emote",id:a.member.id,e:2});
+  assert.equal(a.latest("social"), undefined);
+  b.messages.length=0; a.send({t:"social",kind:"emote",e:3}); assert.equal(b.latest("social"), undefined);
+  s.tick(800); a.send({t:"social",kind:"emote",e:99}); assert.equal(b.latest("social"), undefined);
+  a.send({t:"social",kind:"ping",x:12.345,z:-5}); assert.deepEqual(b.latest("social"), {t:"social",kind:"ping",id:a.member.id,name:"가",x:12.3,z:-5});
+  b.messages.length=0; s.tick(800); a.send({t:"social",kind:"ping",x:1,z:1}); assert.equal(b.latest("social"), undefined);
+});

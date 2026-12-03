@@ -166,3 +166,21 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 /* 역할 퀘스트 칸(roles.js #qcol)은 상태 칸 아래에 쌓는다 */
 #overview>#stat,#overview>#quest,#overview #qcol{position:static}
 #overview #qcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+/* campus-social.js: 감정표현 창과 찾아가기 거리 */
+#hud #campus-social{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9;width:min(380px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:rgba(18,26,38,.94);color:#eef2f7;border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 28px rgba(0,0,0,.35);pointer-events:auto;font-size:13px}
+#hud #campus-social[hidden],#hud #campus-follow[hidden]{display:none}
+#campus-social .cs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#campus-social .cs-grid button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:inherit;cursor:pointer;min-height:56px}
+#campus-social .cs-grid button:hover,#campus-social .cs-grid button:focus-visible{background:rgba(255,255,255,.16)}
+#campus-social .cs-grid span{font-size:24px;line-height:1.1}
+#campus-social .cs-grid small{font-size:11px;opacity:.8}
+#campus-social .cs-row{display:flex;gap:6px}
+#campus-social .cs-row button,#campus-social .cs-peer button{flex:1;padding:8px;border-radius:10px;border:0;background:#2f6fd6;color:#fff;font-weight:600;cursor:pointer;min-height:40px}
+#campus-social .cs-row .cs-x{flex:0 0 44px;background:rgba(255,255,255,.12)}
+#campus-social .cs-list{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}
+#campus-social .cs-peer{display:flex;align-items:center;gap:8px}
+#campus-social .cs-peer span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#campus-social .cs-peer button{flex:0 0 auto;background:#2f9e5a;padding:6px 12px;min-height:36px}
+#campus-social .cs-note{margin:0;opacity:.8;line-height:1.4}
+#hud #campus-follow{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(18,26,38,.88);color:#eef2f7;font-size:14px;font-weight:600;pointer-events:auto}
+#campus-follow button{border:0;border-radius:999px;width:30px;height:30px;background:rgba(255,255,255,.14);color:inherit;cursor:pointer}

@@ -550,6 +550,7 @@
     }
 
     /* ---------- 10. 주차장: 아스팔트 바닥과 가장자리를 따라 주차 칸 선 ---------- */
+    const parkSlots = [];
     // 큰 삼각형은 지형을 따라가게 6m 아래로 쪼갠다
     function fillPoly(poly, strip, y, col) {
       let ar = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], c = poly[(i + 1) % poly.length]; ar += a[0] * c[1] - c[0] * a[1]; }
@@ -583,9 +584,31 @@
           if (!pip(x1, z1, poly) || bAt(x0, z0) || bAt(x1, z1) || onOther((x0 + x1) / 2, (z0 + z1) / 2, null, 0)) continue;
           const w = .06, Pm = (x, z, o) => [x + ux * o, gY(x, z) + YR + .006, z + uz * o];
           mark.quad(Pm(x0, z0, -w), Pm(x1, z1, -w), Pm(x1, z1, w), Pm(x0, z0, w), null, WHITE); stalls++;
+          if (s + 2.5 <= Lg - 1.2) { const cx = (x0 + x1) / 2 + ux * 1.25, cz = (z0 + z1) / 2 + uz * 1.25; const fx = nx * inward, fz = nz * inward; if ([[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([p, q]) => pip(cx + ux * p * 1.05 + fx * q * 2.3, cz + uz * p * 1.05 + fz * q * 2.3, poly))) parkSlots.push([cx, cz, Math.atan2(fx, fz)]); }
         }
       }
       stats.parking = (stats.parking || 0) + 1; stats.stalls = (stats.stalls || 0) + stalls;
+    }
+
+    /* ---------- 10b. 주차된 차(장식, 칸의 절반 남짓) ---------- */
+    {
+      const CAR = ["#f2f2f0", "#f2f2f0", "#c9ccd0", "#c9ccd0", "#2b2d31", "#2b2d31", "#6f747b", "#24344f", "#8a1f22", "#e9e3d3"];
+      const cmax = LOW ? 40 : MOB ? 80 : 220, placedCars = []; let cars = 0;
+      parkSlots.sort((a, b) => Math.hypot(a[0] - SX, a[1] - SZ) - Math.hypot(b[0] - SX, b[1] - SZ));
+      for (const [x, z, yaw] of parkSlots) {
+        if (cars >= cmax) break;
+        const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (h < .42) continue;
+        if (!free(x, z, 1.2) || placedCars.some(p => Math.hypot(p[0] - x, p[1] - z) < (Math.abs(Math.sin(p[2] - yaw)) > .3 ? 4.7 : 2.45))) continue;
+        placedCars.push([x, z, yaw]);
+        const W = [x, gY(x, z) + YR, z, yaw + (h > .9 ? PI : 0)], c = CAR[Math.floor(h * 97) % CAR.length], suv = h > .78;
+        put(box(1.78, suv ? .78 : .62, 4.3), c, W, [0, suv ? .56 : .5, 0]);
+        put(box(1.58, suv ? .56 : .5, suv ? 2.7 : 2.2), "#22282f", W, [0, suv ? 1.22 : 1.06, suv ? -.35 : -.2]);
+        put(box(1.5, .07, suv ? 2.5 : 1.8), c, W, [0, suv ? 1.5 : 1.31, suv ? -.35 : -.25]);
+        for (const sx of [-.82, .82]) for (const sz of [-1.35, 1.35]) put(cyl(.33, .33, .22, 10), "#1b1c1e", W, [sx, .33, sz], [0, 0, PI / 2]);
+        put(box(1.5, .12, .04), "#f4f1e6", W, [0, .62, 2.16]); put(box(1.5, .1, .04), "#b3262b", W, [0, .68, -2.16]);
+        cars++; (K.parkedCars = K.parkedCars || []).push({ x, z, yaw: W[3], w: 1.8, l: 4.3 });
+      }
+      stats.parkedCars = cars;
     }
 
     /* ---------- 11. 옥상 설비: 계단실, 실외기, 물탱크(캠퍼스 건물) ---------- */
@@ -887,7 +910,7 @@
           }
         }
         // 옥상 물탱크와 난간(낮은 건물)
-        if (hgt < 22 && tanks < (LOW ? 15 : 120) && r() < .6) {
+        if (hgt < 22 && tanks < (LOW ? 15 : 120) && r() < .35) {
           const [x0, z0, x1, z1] = B.box, x = x0 + (x1 - x0) * (.3 + r() * .4), z = z0 + (z1 - z0) * (.3 + r() * .4);
           if (pip(x, z, p) && pip(x + 1.2, z, p) && pip(x - 1.2, z, p) && pip(x, z + 1.2, p) && pip(x, z - 1.2, p)) {
             const W = [x, B.top - .02, z, 0];

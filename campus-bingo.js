@@ -25,7 +25,6 @@
     { id: "goal", ev: "goal", goal: 1, i: "⚽", t: ["운동장에서 한 골", "Score a goal"], ok: () => !!(K.soccer && K.soccer.pitches.length) },
     { id: "firework", ev: "firework", goal: 1, i: "🎆", t: ["불꽃 한 발", "Launch a firework"] },
     { id: "kite", ev: "kite", goal: 1, i: "🪁", t: ["연을 30m 위로", "Fly a kite past 30 m"] },
-    { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }
   ];
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];

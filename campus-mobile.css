@@ -26,7 +26,7 @@ body.mb-touch #hud #hx-bar .pn-grip{display:none}
 #mb-sheet .hx-bdg{position:absolute;top:3px;right:6px;min-width:16px;height:16px;line-height:16px;border-radius:999px;padding:0 4px;font-size:10px;font-weight:700;background:#e9776b;color:#1b2733}
 
 /* 카드: 긴 안내에서도 아래 단추가 늘 보이게 */
-body.mb-touch #card>.row:last-child{position:sticky;bottom:-16px;margin:10px -18px -16px;padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));background:inherit;border-radius:0 0 16px 16px;box-shadow:0 -6px 12px -8px #0003}
+body.mb-touch #card>.row:last-of-type{position:sticky;bottom:-16px;margin:10px -18px -16px;padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));background:inherit;border-radius:0 0 16px 16px;box-shadow:0 -6px 12px -8px #0003}
 body.mb-touch #card button{min-height:40px}
 
 /* 세로 화면: 알림은 위 판들 아래로 내려 상태판과 지도를 덮지 않게 */
@@ -110,3 +110,5 @@ body.mb-land #hud #campus-chat{top:8px;bottom:calc(56px + env(safe-area-inset-bo
 body.mb-land #campus-chat .cc-list{height:auto}
 /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대한다 */
 body.mb-touch input:not([type=checkbox]):not([type=radio]):not([type=range]),body.mb-touch textarea,body.mb-touch select{font-size:16px}
+/* 가로 화면 휴대폰은 너비가 761px을 넘어 데스크톱 카드 높이(100vh - 118px)를 받는다. 높이를 거의 다 쓰게 */
+html body.mb-land #card{max-height:calc(100dvh - 16px)!important}

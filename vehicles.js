@@ -232,21 +232,27 @@
       K.scene.add(mesh); place(v); fleet.push(v); return v;
     }
     // Car IDs are assigned by route slot, so every client sees the same car at each network index.
-    spawn("avante",forecourt,0,{x:28.75,z:-20.75,yaw:Math.PI});
+    // 세워 둔 차 한 대: 학교 campus-traffic.js 의 parked 자리, 없으면 forecourt 고리 시작점 길가(건물 없는 쪽).
+    const CTR=window.CampusTraffic||{};
+    const kerb=()=>{ const p=routePose(forecourt,0,4.6);
+      for (const sd of [1,-1]) { const q=local(p.x,p.z,p.yaw,sd*3.6,0); if (!K.buildingAt?.(q.x,q.z,true) && !P.blocked(q.x,q.z)) return {x:q.x,z:q.z,yaw:p.yaw}; }
+      return null; };
+    spawn("avante",forecourt,0,CTR.parked ? {x:CTR.parked.x,z:CTR.parked.z,yaw:CTR.parked.yaw??0} : kerb());
     const shuttles=[0,Math.floor(stops.length/2)].map(index=>{
       const bus=spawn("shuttle",olev,stops[index].s);
       bus.wait=5; bus.nextStop=(index+1)%stops.length;
       return bus;
     });
     const shuttle=shuttles[0];
-    const eastStart=east.nearest(-33.3,7.1),westStart=west.nearest(-29.8,-8.1);
+    const at=(k,d)=>Array.isArray(CTR[k]) && CTR[k].length===2 ? CTR[k] : d;
+    const eastStart=east.nearest(...at("eastStart",[-33.3,7.1])),westStart=west.nearest(...at("westStart",[-29.8,-8.1]));
     for (const [id,offset] of [["ray",105],["tucson",-40],["avante",east.length*.54]]) {
       spawn(id,east,(eastStart+offset+east.length)%east.length);
     }
     for (const [id,offset] of [["grandeur",75],["sorento",-150],["pcx",west.length*.52]]) {
       spawn(id,west,(westStart+offset+west.length)%west.length);
     }
-    const driveway=forecourt.nearest(19,-11);
+    const driveway=forecourt.nearest(...at("driveway",[19,-11]));
     for (const [id,offset] of [["ray",-7],["sl63",forecourt.length*.39],["ray",forecourt.length*.72]]) {
       spawn(id,forecourt,(driveway+offset+forecourt.length)%forecourt.length);
     }

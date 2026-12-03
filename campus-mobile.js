@@ -20,7 +20,10 @@
   const coarse = matchMedia("(pointer:coarse)");
   const touch = () => coarse.matches || (K.mobile && navigator.maxTouchPoints > 0);
   const body = document.body;
+  const typing = () => { const a = document.activeElement; return !!a && a.matches?.("input:not([type=checkbox]):not([type=range]), textarea, [contenteditable=true]"); };
   function classes() {
+    // 글자판이 뜨면 안드로이드는 창 높이가 줄어든다. 입력 중에는 세로, 가로 배치를 바꾸지 않는다
+    if (typing() && body.classList.contains("mb-touch")) return;
     const t = touch(), land = t && innerWidth > innerHeight && innerHeight <= 520;
     body.classList.toggle("mb-touch", t);
     body.classList.toggle("mb-land", land);
@@ -28,6 +31,13 @@
   }
   classes();
   addEventListener("resize", classes);
+  // 글자판 높이를 --mb-kb로: 채팅 창 같은 아래 판을 글자판 위로 올린다
+  const vv = window.visualViewport;
+  if (vv) {
+    const kb = () => { const h = typing() ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0; document.documentElement.style.setProperty("--mb-kb", h + "px"); };
+    vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb);
+    addEventListener("focusout", () => setTimeout(() => { kb(); classes(); }, 300));
+  }
   addEventListener("orientationchange", () => setTimeout(classes, 200));
   coarse.addEventListener?.("change", classes);
 

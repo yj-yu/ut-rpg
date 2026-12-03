@@ -1069,7 +1069,7 @@
       if (!P.length) return null;
       const bk = new Map();
       for (let t = 0; t < P.length / 9; t++) {
-        const o = t * 9, cx = (P[o] + P[o + 3] + P[o + 6]) / 3, cz = (P[o + 2] + P[o + 5] + P[o + 8]) / 3, k = Math.floor(cx / TILE) + "," + Math.floor(cz / TILE);
+        const o = t * 9, cx = (P[o] + P[o + 3] + P[o + 6]) / 3, cz = (P[o + 2] + P[o + 5] + P[o + 8]) / 3, k = TILE >= 1e5 ? "all" : Math.floor(cx / TILE) + "," + Math.floor(cz / TILE);
         let b = bk.get(k); if (!b) bk.set(k, b = []); b.push(t);
       }
       const grp = new T.Group(); grp.name = name; grp.matrixAutoUpdate = false;
@@ -1083,11 +1083,11 @@
       }
       grp.userData.tris = P.length / 9; grp.userData.far = far; K.scene.add(grp); tileGroups.push(grp); return grp;
     }
-    const FAR = LOW || MOB ? 520 : 900, FT = LOW || MOB ? 400 : 200; // 휴대폰은 바닥 띠를 큰 칸으로(그리기 호출 줄이기)
+    const FAR = LOW || MOB ? 520 : 900, FT = LOW || MOB ? 400 : 1e6; // 휴대폰은 400m 칸(삼각형 줄이기), 데스크톱은 칸 없이 하나로(그리기 호출 줄이기)
     const aM = tiled(asph.p, asph.n, asph.u, asph.c, asphMat, "street-asphalt", false, FT, FAR), sM = tiled(side.p, side.n, side.u, side.c, sideMat, "street-sidewalk", false, FT, FAR), mM = tiled(mark.p, mark.n, null, mark.c, markMat, "street-markings", false, FT, FAR);
     const propMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08 });
     const pM = tiled(props.p, props.n, null, props.c, propMat, "street-props", !LOW, FT, FAR);
-    const psM = tiled(propsS.p, propsS.n, null, propsS.c, propMat, "street-props-small", !LOW, LOW || MOB ? 150 : 200, LOW || MOB ? 150 : FAR);
+    const psM = tiled(propsS.p, propsS.n, null, propsS.c, propMat, "street-props-small", !LOW, LOW || MOB ? 150 : 1e6, LOW || MOB ? 150 : FAR);
     // 먼 칸 숨기기(휴대폰 520m, 그 밖 900m 너머, 휴대폰 작은 소품은 150m). 시야 거리 안 건물 부품은 그대로 둔다
     let ft = 0;
     K.onFrame((dt, end, wallDt) => {

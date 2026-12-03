@@ -52,6 +52,12 @@ module.exports = async ({ browser, base, out }) => {
     o.goal = -1; if (K.soccer && K.soccer.pitches.length) { const p = K.soccer.pitches[0]; P.x = p.cx - p.uz * 6; P.z = p.cz + p.ux * 6; await wait(1300); const b = K.soccer.ball; b.position.x = p.cx + p.ux * (p.hl - 4); b.position.z = p.cz + p.uz * (p.hl - 4); K.soccer.kick(p.ux, p.uz, 8); await wait(1500); o.goal = K.soccer.state.total; o.pitchN = K.soccer.pitches.length; }
     // 불꽃놀이: 공짜 한 발, 터졌는지
     K.fireworks.launch(P.x + 5, P.z, true); await wait(1900); o.fw = K.fireworks.active;
+    // 연날리기: 띄우고 바람 거슬러 걷기
+    { const p = K.soccer && K.soccer.pitches[0]; if (p) { P.x = p.cx; P.z = p.cz; } K.kite.toggle(); const W = K.wind || { dx: 1, dz: 0 }; for (let i = 0; i < 30; i++) { P.x -= W.dx * .5; P.z -= W.dz * .5; await wait(70); } o.kite = Math.round(K.kite.alt); o.kiteOn = K.kite.on; }
+    // 수수께끼 지도: 펴 보고 답 건물마다 옆에 서기
+    K.riddle.open(); o.rdQ = (document.querySelector("#card .rd-q") || {}).textContent; K.closeCard();
+    for (let i = 0; i < 4 && K.riddle.target; i++) { const B = K.riddle.target, q = B.p[0]; P.x = q[0] + (q[0] - B.c[0]) * .1; P.z = q[1] + (q[1] - B.c[1]) * .1; await wait(900); }
+    o.riddle = K.riddle.state.done;
     K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
@@ -76,6 +82,8 @@ module.exports = async ({ browser, base, out }) => {
   await page.evaluate(() => { const K = window.__g, P = K.player.pos, p = K.soccer && K.soccer.pitches[0]; if (!p) return; P.x = p.cx + p.ux * (p.hl - 9); P.z = p.cz + p.uz * (p.hl - 9); K.player.cam.yaw = Math.atan2(-p.ux, -p.uz); K.player.cam.dist = 6; });
   await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/fun-soccer.png` });
   await page.evaluate(() => { const K = window.__g, P = K.player.pos, f = new THREE.Vector3(); K.camera.getWorldDirection(f); const y = Math.atan2(f.x, f.z); K.player.cam.dist = 8; K.player.cam.pitch = -0.35; K.clock.setTime && K.clock.setTime(21); for (let i = 0; i < 3; i++) K.fireworks.launch(P.x + Math.sin(y) * 30 + (i - 1) * 14, P.z + Math.cos(y) * 30, true); });
+  await page.evaluate(() => { const K = window.__g; K.player.cam.pitch = -0.25; K.player.cam.dist = 7; const W = K.wind || { dx: 1, dz: 0 }; K.player.cam.yaw = Math.atan2(-W.dx, -W.dz); });
+  await page.waitForTimeout(400); await page.screenshot({ path: `${out}/fun-kite.png` });
   await page.waitForTimeout(1900); await page.screenshot({ path: `${out}/fun-fireworks.png` }); await page.evaluate(() => { window.__g.clock.setTime && window.__g.clock.setTime(8); });
   const car = await page.evaluate(async () => { const K = window.__g, P = K.player.pos; K.closeCard();
     const v = K.vehicles.fleet.find(v => !v.driver && v.type !== "shuttle" && !v.police) || K.vehicles.fleet[0];
@@ -86,7 +94,7 @@ module.exports = async ({ browser, base, out }) => {
   if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.goal === 0 || r.fw !== 1 || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.goal === 0 || r.fw !== 1 || !r.kiteOn || r.kite < 4 || r.riddle !== 1 || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

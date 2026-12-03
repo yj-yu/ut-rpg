@@ -58,6 +58,13 @@ module.exports = async ({ browser, base, out }) => {
     console.log(name, "float stick:", JSON.stringify(moved), "walked", walked.toFixed(1));
     if (!moved.float || Math.abs(moved.x - sx) > 4 || walked < .5) throw Error(name + ": floating stick did not walk");
     if (await page.evaluate(() => document.getElementById("stick").classList.contains("mb-float"))) throw Error(name + ": stick did not go home");
+    // 채팅 창: 탭부터 입력칸까지 화면 안
+    if (await page.evaluate(() => !!(window.__g.chat && document.getElementById("hx-chat")))) {
+      await page.click("#hx-chat"); await page.waitForTimeout(300);
+      const ch = await rect(page, "#campus-chat .cc-head"), cf = await rect(page, "#campus-chat .cc-form");
+      if (!ch || !cf || ch.y < 0 || cf.b > vp.height || cf.r > vp.width) throw Error(name + ": chat off screen " + JSON.stringify([ch, cf]));
+      await page.evaluate(() => window.__g.chat.toggle(false));
+    }
     // 처음 사용자 그림 안내: 말풍선이 화면 안에 있고 '알겠어요'로 닫힌다
     await page.evaluate(() => window.__g.mobileUI.coach());
     await page.waitForTimeout(500);

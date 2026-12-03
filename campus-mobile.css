@@ -88,16 +88,25 @@ body.mb-touch #hud #gk-mini-panel .gk-mini-head button:not(.pn-minb):not(.pn-xb)
 body.mb-touch #hud #gk-mini-panel #gk-time:not(.mb-open) .gk-time-controls,body.mb-touch #hud #gk-mini-panel #gk-time:not(.mb-open) .gk-date{display:none}
 body.mb-touch #hud #gk-mini-panel #gk-time{cursor:pointer}
 body.mb-touch #hud #gk-mini-panel #gk-time .gk-clock{font-size:15px}
-body.mb-port #hud #stat:not(.pn-min){min-width:0;width:150px;padding:6px 9px;font-size:12px}
-body.mb-port #hud #stat .gk-status-head{font-size:13px;margin-bottom:2px}
-body.mb-port #hud #lvl{font-size:13.5px}
-body.mb-port #hud #title{font-size:11px;margin-top:1px}
-body.mb-port #hud #stat .vitals{font-size:11px}
+body.mb-port #hud #stat:not(.pn-min),body.mb-land #hud #stat:not(.pn-min){min-width:0;width:150px;padding:6px 9px;font-size:12px}
+body.mb-port #hud #stat .gk-status-head,body.mb-land #hud #stat .gk-status-head{font-size:13px;margin-bottom:2px}
+body.mb-port #hud #lvl,body.mb-land #hud #lvl{font-size:13.5px}
+body.mb-port #hud #title,body.mb-land #hud #title{font-size:11px;margin-top:1px}
+body.mb-port #hud #stat .vitals,body.mb-land #hud #stat .vitals{font-size:11px}
 body.mb-port #hud #overview{gap:4px}
 body.mb-port #hud #overview>:not(#stat){font-size:12px;max-width:min(210px,calc(100vw - 150px))}
-body.mb-port #hud #shuttle-shift{padding:5px 8px}
+body.mb-land #hud #overview>:not(#stat){font-size:12px;max-width:200px}
+body.mb-port #hud #shuttle-shift,body.mb-land #hud #shuttle-shift{padding:5px 8px}
 
 /* 큰 지도의 확대 단추(손가락 기기만) */
 #kaist-map .mb-mapzoom{display:none}
 body.mb-touch #kaist-map .mb-mapzoom{display:flex;flex-direction:column;gap:6px;position:absolute;right:26px;bottom:56px;z-index:2}
 body.mb-touch #kaist-map .mb-mapzoom button{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff40;background:#17222ce6;color:#fff;font-size:22px;font-weight:700;line-height:1;touch-action:manipulation}
+
+/* 채팅 창: 글자판 위로 올리고(--mb-kb), 가로 화면에서는 위아래를 꽉 채워 탭이 화면 밖으로 나가지 않게 */
+body.mb-touch #hud #campus-chat{bottom:calc(96px + env(safe-area-inset-bottom,0px) + var(--mb-kb,0px));max-height:calc(100dvh - 16px - var(--mb-kb,0px))}
+body.mb-touch #campus-chat .cc-list{flex:1 1 auto;min-height:48px}
+body.mb-land #hud #campus-chat{top:8px;bottom:calc(56px + env(safe-area-inset-bottom,0px) + var(--mb-kb,0px));left:max(12px,env(safe-area-inset-left,0px));max-height:none}
+body.mb-land #campus-chat .cc-list{height:auto}
+/* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대한다 */
+body.mb-touch input:not([type=checkbox]):not([type=radio]):not([type=range]),body.mb-touch textarea,body.mb-touch select{font-size:16px}

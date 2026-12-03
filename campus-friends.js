@@ -35,7 +35,9 @@ window.KRPG.onBuilt(K => {
   function remove(pid) { friends = friends.filter(f => f.pid !== pid); where.delete(pid); save(); }
   function go(pid) {
     const w = where.get(pid); if (!w) return;
-    const [, , school, room] = w;
+    goTo(w[2], w[3]);
+  }
+  function goTo(school, room) {
     if (school === S.id) {
       if (!room) { K.toast(L("친구가 이 캠퍼스에 있지만 방에는 없어요", "Your friend is here but not in a room")); return; }
       const name = ($("mp-name") && $("mp-name").value.trim()) || me().name || "";
@@ -71,6 +73,8 @@ window.KRPG.onBuilt(K => {
       nm.textContent = (w ? "🟢 " : "⚪ ") + (w ? w[1] || f.name : f.name) + "  " + (w ? schoolName(w[2]) + (w[3] ? " #" + w[3] : "") : L("접속 안 함", "Offline"));
       row.append(nm);
       if (w) { const b = document.createElement("button"); b.type = "button"; b.textContent = w[2] === S.id ? L("같이 놀기", "Join") : L("찾아가기", "Visit"); b.onclick = () => go(f.pid); row.append(b); }
+      const myRoom = K.net && K.net.online && K.net.status().room;
+      if (w && myRoom && !(w[2] === S.id && w[3] === myRoom)) { const b = document.createElement("button"); b.type = "button"; b.textContent = L("📨 부르기", "📨 Invite"); b.title = L("내 방으로 오라고 알리기", "Ask them to join my room"); b.onclick = () => invite(f); row.append(b); }
       const mail = document.createElement("button"); mail.type = "button"; mail.className = "cf-mail"; mail.textContent = "✉️"; mail.title = L("쪽지", "Message");
       mail.onclick = () => { openDm = openDm === f.pid ? "" : f.pid; draft = ""; render(); }; row.append(mail);
       const x = document.createElement("button"); x.type = "button"; x.className = "cf-del"; x.textContent = "✕"; x.title = L("친구 지우기", "Remove friend"); x.onclick = () => remove(f.pid); row.append(x);
@@ -107,10 +111,30 @@ window.KRPG.onBuilt(K => {
     form.onsubmit = e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; if (!(K.chat && K.chat.open)) { K.toast(L("채팅이 아직 연결되지 않았어요", "Chat isn't connected yet")); return; } K.chat.send({ t: "dm", to: f.pid, text: t.slice(0, 200) }); input.value = draft = ""; };
     d.append(log, form); setTimeout(() => { log.scrollTop = log.scrollHeight; }, 0); return d;
   }
+  // 방 초대: 친구에게 "내 방으로 와요" 쪽지를 보내고, 받은 쪽에는 가기 버튼이 있는 작은 카드가 뜬다(30초에 한 번)
+  let lastInv = 0;
+  function invite(f) {
+    if (!(K.chat && K.chat.open)) { K.toast(L("채팅이 아직 연결되지 않았어요", "Chat isn't connected yet")); return; }
+    if (Date.now() - lastInv < 30000) { K.toast(L("조금 있다가 다시 불러 주세요", "Wait a little before inviting again")); return; }
+    lastInv = Date.now(); K.chat.send({ t: "dm", to: f.pid, text: L("내 방으로 와요! 같이 놀아요", "Come join my room!"), inv: 1 });
+  }
+  let card = null, cardT = 0;
+  function inviteCard(name, school, room) {
+    card?.remove(); clearTimeout(cardT);
+    card = document.createElement("div"); card.id = "cf-invite"; card.setAttribute("role", "alertdialog");
+    const p = document.createElement("p"); p.textContent = L(`📨 ${name}님이 ${schoolName(school)} ${room} 방으로 불러요`, `📨 ${name} invites you to room ${room} on ${schoolName(school)}`);
+    const goB = document.createElement("button"); goB.type = "button"; goB.textContent = school === S.id ? L("같이 놀기", "Join") : L("찾아가기", "Visit");
+    const no = document.createElement("button"); no.type = "button"; no.textContent = L("나중에", "Later");
+    const close = () => { card?.remove(); card = null; clearTimeout(cardT); };
+    goB.onclick = () => { close(); goTo(school, room); }; no.onclick = close;
+    card.append(p, goB, no); document.body.append(card); cardT = setTimeout(close, 30000);
+  }
   K.on("friendDm", m => {
     if (!PID.test(m.from || "")) return;
     const f = friends.find(x => x.pid === m.from); if (!f) return;
     const text = String(m.text || "").slice(0, 200); pushDm(f.pid, { me: false, text, at: m.at });
+    const room = String(m.inv || "").slice(0, 24);
+    if (room && /^[a-z0-9_-]{1,24}$/i.test(String(m.school || ""))) { inviteCard(clean(m.name) || f.name, String(m.school), room); K.audio?.blip(880, .1, "sine", .05, 1320); render(); return; }
     K.toast(L(`✉️ ${clean(m.name) || f.name}: ${text}`, `✉️ ${clean(m.name) || f.name}: ${text}`)); K.audio?.blip(1100, .08, "sine", .05, 1500);
     render();
   });
@@ -121,6 +145,7 @@ window.KRPG.onBuilt(K => {
     render();
   });
   K.on("chatOpen", share);
+  K.on("netStatus", () => render()); // 내가 방에 들어가거나 나오면 📨 부르기 버튼이 바뀐다
   K.on("friendsWhere", list => {
     const next = new Map();
     for (const r of list) if (Array.isArray(r) && PID.test(r[0])) next.set(r[0], [r[0], clean(r[1]), String(r[2] || ""), String(r[3] || "").slice(0, 24)]);
@@ -134,6 +159,6 @@ window.KRPG.onBuilt(K => {
   if (/github\.io$/.test(location.hostname)) loadGames().then(render);
   const q = new URLSearchParams(location.search);
   if (q.get("friend")) setTimeout(() => add(q.get("friend"), q.get("fname")), 1500);
-  K.friends = { add, remove, go, dms, get list() { return friends.slice(); }, get where() { return where; } };
+  K.friends = { add, remove, go, goTo, invite, dms, get list() { return friends.slice(); }, get where() { return where; } };
   (K.helpLines = K.helpLines || []).push(L("🙌 창의 👫 친구: 친구 코드나 초대 링크로 친구를 더하면 친구가 어느 캠퍼스에 있는지 보이고 바로 찾아갈 수 있다.", "👫 Friends in the 🙌 panel: add friends by code or invite link to see their campus and jump to them."));
 });

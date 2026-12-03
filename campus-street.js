@@ -143,7 +143,7 @@
 
     /* ---------- 1. 차도, 인도, 연석, 노면 표시 ---------- */
     const asph = new Strip(6), side = new Strip(2), mark = new Strip(0), curb = new Strip(0);
-    const WHITE = new T.Color("#eceae4"), YEL = new T.Color("#e2b43a"), TACT = new T.Color("#e7c23a"), CURB = new T.Color("#bdbab3"), CURBS = new T.Color("#9e9b94");
+    const SWC = new T.Color("#ffffff"), WHITE = new T.Color("#eceae4"), YEL = new T.Color("#e2b43a"), TACT = new T.Color("#e7c23a"), CURB = new T.Color("#bdbab3"), CURBS = new T.Color("#9e9b94");
     const YR = .035, YS = .075, YC = .14; // 차도, 인도, 연석 윗면 높이(땅에서)
     const benchSpots = [], stats = { roads: 0, sidewalkM: 0, crossings: 0, stops: 0, signals: 0, benches: 0, racks: 0, entrances: 0, shops: 0 };
     const nodeCount = new Map(), pk = q => q[0] + "," + q[1];
@@ -179,7 +179,7 @@
           stats.sidewalkM += segL;
           const A = sd > 0 ? [a, na, b, nb] : [b, nb, a, na]; // 바깥 법선이 위를 보게 순서를 맞춘다
           const [p, pn, q, qn] = A;
-          side.quad(off(p, pn, sd * (d0 + .18), YS), off(q, qn, sd * (d0 + .18), YS), off(q, qn, sd * d1, YS), off(p, pn, sd * d1, YS));
+          side.quad(off(p, pn, sd * (d0 + .18), YS), off(q, qn, sd * (d0 + .18), YS), off(q, qn, sd * d1, YS), off(p, pn, sd * d1, YS), null, SWC);
           // 연석: 윗면, 차도 쪽 옆면, 인도 바깥 옆면
           curb.quad(off(p, pn, sd * d0 - sd * .18, YC), off(q, qn, sd * d0 - sd * .18, YC), off(q, qn, sd * (d0 + .18), YC), off(p, pn, sd * (d0 + .18), YC), null, CURB);
           const fn = [-pn[0] * sd, 0, -pn[1] * sd];
@@ -204,6 +204,25 @@
           asph.quad(ctr, p2, p1, ctr);
         }
       }
+    }
+
+    /* ---------- 1b. 보행로: 캠퍼스 걷는 길도 블록 포장(색만 조금씩 다르게). 차도 위와 건물 안은 건너뛴다 ---------- */
+    const FW = { footway: [2.4, "#f3e6d2"], pedestrian: [5, "#efe4d4"], path: [1.8, "#d9c7a6"], cycleway: [2.2, "#d99a86"], steps: [2.2, "#e2ddd4"], track: [3, "#c9b48f"] };
+    const FY = .045;
+    for (const r of D.r || []) {
+      const f = FW[r.t]; if (!f || r.tu || !r.p || r.p.length < 2) continue;
+      if (!r.p.some(q => near(q[0], q[1], LOW || MOB ? 360 : R) && inB(q[0], q[1]))) continue;
+      const { pts, N } = dense(r.p, STEP), hw = f[0] / 2 + .15, tint = new T.Color(f[1]);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], na = N[i], nb = N[i + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        if (!inB(mx, mz) || bAt(mx, mz) || onOther(mx, mz, null, .1)) continue;
+        const off = (q, n, d) => { const x = q[0] + n[0] * d * n[2], z = q[1] + n[1] * d * n[2]; return [x, gY(x, z) + FY, z]; };
+        side.quad(off(a, na, -hw), off(b, nb, -hw), off(b, nb, hw), off(a, na, hw), null, tint);
+        stats.footM = (stats.footM || 0) + Math.hypot(b[0] - a[0], b[1] - a[1]);
+      }
+      // 꺾이는 곳 둥근 판
+      for (const q of r.p.slice(1, -1)) { if (!inB(q[0], q[1]) || bAt(q[0], q[1]) || onOther(q[0], q[1], null, .1)) continue; const n = 8, c0 = [q[0], gY(q[0], q[1]) + FY - .003, q[1]];
+        for (let k = 0; k < n; k++) { const a1 = k / n * 2 * PI, a2 = (k + 1) / n * 2 * PI, p1 = [q[0] + Math.cos(a1) * hw, 0, q[1] + Math.sin(a1) * hw], p2 = [q[0] + Math.cos(a2) * hw, 0, q[1] + Math.sin(a2) * hw]; p1[1] = gY(p1[0], p1[2]) + FY - .003; p2[1] = gY(p2[0], p2[2]) + FY - .003; side.quad(c0, p2, p1, c0, null, tint); } }
     }
 
     /* ---------- 소품 합치기(정점 색 메시 하나) ---------- */
@@ -560,7 +579,7 @@
 
     /* ---------- 메시 ---------- */
     const asphMat = new T.MeshStandardMaterial({ map: asphaltTex, roughness: .92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const sideMat = new T.MeshStandardMaterial({ map: paverTex, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const sideMat = new T.MeshStandardMaterial({ map: paverTex, vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const markMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     for (let i = 0; i < curb.p.length / 3; i++) { props.p.push(curb.p[i * 3], curb.p[i * 3 + 1], curb.p[i * 3 + 2]); props.n.push(curb.n[i * 3], curb.n[i * 3 + 1], curb.n[i * 3 + 2]); props.c.push(curb.c[i * 3], curb.c[i * 3 + 1], curb.c[i * 3 + 2]); }
     const aM = asph.mesh(asphMat, "street-asphalt"), sM = side.mesh(sideMat, "street-sidewalk"), mM = mark.mesh(markMat, "street-markings");

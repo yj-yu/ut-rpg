@@ -76,7 +76,12 @@ window.KRPG.onBuilt(K => {
     const P = K.player.pos, list = (K.buildings || []).filter(B => B.b && B.b.n && B.c && (d => d > 120 && d < 320)(Math.hypot(B.c[0] - P.x, B.c[1] - P.z)));
     if (!list.length) return null;
     const B = list[Math.floor(Math.random() * list.length)];
-    const spot = K.openSpot ? K.openSpot(B, Math.random, 4, 10) : null;
+    let spot = K.openSpot ? K.openSpot(B, Math.random, 4, 10) : null;
+    const poly = B.p || B.b.p;
+    if (!spot && Array.isArray(poly) && poly.length) { // openSpot이 없으면(KAIST 판) 내 쪽 모서리에서 4m 바깥
+      let v = poly[0], vd = Infinity; for (const q of poly) { const d = Math.hypot(q[0] - P.x, q[1] - P.z); if (d < vd) { vd = d; v = q; } }
+      const dx = v[0] - B.c[0], dz = v[1] - B.c[1], l = Math.hypot(dx, dz) || 1; spot = [v[0] + dx / l * 4, v[1] + dz / l * 4];
+    }
     return { x: spot ? spot[0] : B.c[0], z: spot ? spot[1] : B.c[1], label: bname(B) };
   }
   function start() {

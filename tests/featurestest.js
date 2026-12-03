@@ -2,7 +2,7 @@
 module.exports = async ({ browser, base, out }) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errs = [];
   page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
-  await page.goto(base + "index.html?gfx=mid", { waitUntil: "commit" });
+  await page.goto(base + "index.html?gfx=mid&server=off", { waitUntil: "commit" });
   await page.waitForFunction(() => window.__g && window.__g.player && window.__g.daily, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   const r = await page.evaluate(async () => {
@@ -15,7 +15,7 @@ module.exports = async ({ browser, base, out }) => {
     if (K.campusFood) { // 학교 자체 식당 모듈(예: 시립대 food.js)이 있으면 campus-food.js는 빠진다
       const B = K.buildings.find(b => K.campusFood.isFood(b)) || K.buildings.find(b => b.b.in);
       B.b.k = "food"; K.openCard(B, null);
-      const btn = document.querySelector("#card .row button:not(#c-close)"); o.menuBtn = !!btn; if (btn) btn.click();
+      const btn = [...document.querySelectorAll("#card .row button:not(#c-close)")].find(b => /밥 먹기|Eat/.test(b.title)); /* 배달 러시 같은 다른 단추가 앞에 올 수 있다 */ o.menuBtn = !!btn; if (btn) btn.click();
       o.speedMul = K.speedMul; K.closeCard();
     } else { o.menuBtn = true; o.speedMul = 2; }
     o.dock = document.querySelectorAll("#hx-audio,#hx-daily,#hx-photo").length;

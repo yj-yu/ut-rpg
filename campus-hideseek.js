@@ -54,7 +54,7 @@
     mesh.material = m; K.scene.add(mesh); place();
     chip = document.createElement("div"); chip.id = "hide-chip"; chip.hidden = true; (document.getElementById("hud") || document.body).append(chip);
     const css = document.createElement("style");
-    css.textContent = "#hud #hide-chip{position:fixed;right:12px;top:156px;z-index:8;padding:6px 11px;border-radius:999px;background:rgba(18,26,38,.88);color:#ffd2e6;font-size:13px;font-weight:600;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}#hud #hide-chip[hidden]{display:none}@media (max-width:700px){#hud #hide-chip{top:auto;bottom:232px;right:8px;font-size:12px}}";
+    css.textContent = "#hud #hide-chip{position:fixed;left:12px;top:204px;z-index:8;padding:6px 11px;border-radius:999px;background:rgba(18,26,38,.88);color:#ffd2e6;font-size:13px;font-weight:600;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}#hud #hide-chip[hidden]{display:none}@media (max-width:700px){#hud #hide-chip{top:auto;bottom:232px;left:8px;font-size:12px}}";
     document.head.append(css);
     (K.helpLines = K.helpLines || []).push(L("🐾 날마다 숨은 고양이 한 마리. 발자국 알림이 뜨면 주변을 살피고, 옆에서 E.", "🐾 One hidden cat every day. When the paw-print hint shows up, look around and press E next to it."));
   });

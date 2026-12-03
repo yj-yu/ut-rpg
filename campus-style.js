@@ -79,7 +79,7 @@
       b.append(i, t); b.onclick = () => { wear(it.id); open(); }; grid.append(b);
     }
     const row = card.querySelector(".row"), c = document.createElement("button"); c.type = "button"; c.id = "c-close"; c.className = "ghost"; c.textContent = L("닫기", "Close"); c.onclick = () => K.closeCard(); row.append(c);
-    card.hidden = false;
+    K.emit("stylecard", { card }); card.hidden = false;
   }
   // 새로 열린 소품 알림
   function notice() {

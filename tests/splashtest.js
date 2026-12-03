@@ -10,11 +10,19 @@ module.exports = async ({ browser, base, out }) => {
   await page.evaluate(() => __g.closeCard && __g.closeCard());
   await page.waitForFunction(() => KRPG.splash.live > 3, null, { timeout: 20000 }).catch(() => {});
   const wet = await page.evaluate(() => KRPG.splash.live);
+  // 걸으면 발밑에서도 튄다
+  await page.keyboard.down("w"); await page.waitForFunction(() => KRPG.splash.steps > 1, null, { timeout: 15000 }).catch(() => {}); await page.keyboard.up("w");
+  const steps = await page.evaluate(() => KRPG.splash.steps);
+  // 옆에서 달리는 차는 바퀴 자리에서 물을 튀긴다
+  await page.evaluate(() => { const v = (KRPG.vehicles?.fleet || []).find(v => v.mesh && !v.exploded && (v.spec?.width || 1.8) >= 1); if (!v) return; const p = __g.player.pos; let k = 0; window.__tt = setInterval(() => { v.mesh.visible = true; v.alt = 0; v.yaw = 0; v.x = p.x + 6; v.z = p.z - 15 + (k++) * .9; }, 60); });
+  await page.waitForFunction(() => KRPG.splash.cars > 1, null, { timeout: 15000 }).catch(() => {});
+  await page.evaluate(() => clearInterval(window.__tt));
+  const cars = await page.evaluate(() => KRPG.splash.cars);
   await page.screenshot({ path: `${out}/splash.png` });
   await page.evaluate(() => { KRPG.weather.kind = "clear"; });
   await page.waitForFunction(() => KRPG.splash.live === 0, null, { timeout: 20000 }).catch(() => {});
   const dry = await page.evaluate(() => KRPG.splash.live);
-  console.log("INFO", JSON.stringify({ wet, dry }));
-  if (!(wet > 3) || dry !== 0) throw Error("splash wrong " + JSON.stringify({ wet, dry }));
+  console.log("INFO", JSON.stringify({ wet, dry, steps, cars }));
+  if (!(wet > 3) || dry !== 0 || !(steps > 1) || !(cars > 1)) throw Error("splash wrong " + JSON.stringify({ wet, dry, steps, cars }));
   if (errs.length) throw Error(errs.join("\n"));
 };

@@ -60,7 +60,7 @@
     K.scene.add(mesh); built = true; place();
     sparkle = document.createElement("div"); sparkle.id = "coin-chip"; sparkle.hidden = true; (document.getElementById("hud") || document.body).append(sparkle);
     const css = document.createElement("style");
-    css.textContent = "#hud #coin-chip{position:fixed;right:12px;top:118px;z-index:8;padding:6px 11px;border-radius:999px;background:rgba(18,26,38,.88);color:#ffe08a;font-size:13px;font-weight:600;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}#hud #coin-chip[hidden]{display:none}@media (max-width:700px){#hud #coin-chip{top:auto;bottom:196px;right:8px;font-size:12px}}";
+    css.textContent = "#hud #coin-chip{position:fixed;left:12px;top:168px;z-index:8;padding:6px 11px;border-radius:999px;background:rgba(18,26,38,.88);color:#ffe08a;font-size:13px;font-weight:600;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}#hud #coin-chip[hidden]{display:none}@media (max-width:700px){#hud #coin-chip{top:auto;bottom:196px;left:8px;font-size:12px}}";
     document.head.append(css);
     (K.helpLines = K.helpLines || []).push(L("길에 떠 있는 노란 코인은 지나가기만 하면 줍는다. 빨리 이어 먹으면 콤보. 주황 황금 배지는 학교마다 다섯 개 숨어 있다.", "Walk or drive through the floating yellow coins. Chain them fast for a combo. Five orange golden badges are hidden on every campus."));
   });

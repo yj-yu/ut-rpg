@@ -26,6 +26,9 @@ module.exports = async ({ browser, base, out }) => {
     o.weeklyEl = !!document.querySelector("#daily .weekly");
     K.closeCard(); K.photohunt.open(); o.phImg = (document.querySelector(".ph-img")?.src || "").length; K.closeCard();
     const pt = K.photohunt.target; P.x = pt.x; P.z = pt.z; K.player.cam.yaw = pt.yaw + Math.PI; await wait(700); o.ph = K.photohunt.state.done;
+    const ch0 = K.weekly.state.chests; o.tsp = K.treasure.spawn(); const tr = K.treasure.active; if (tr) { P.x = tr.x; P.z = tr.z; await wait(400); }
+    o.treasure = K.treasure.state.found; o.trChest = K.weekly.state.chests - ch0;
+    K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
     o.buttons = ["b-race", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length;
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
     return o;
@@ -36,9 +39,16 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-race.png` });
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.style.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-style.png` });
+  const car = await page.evaluate(async () => { const K = window.__g, P = K.player.pos; K.closeCard();
+    const v = K.vehicles.fleet.find(v => !v.driver && v.type !== "shuttle" && !v.police) || K.vehicles.fleet[0];
+    K.carstyle.set("sticker"); K.achieve.state.got.drive3k = 1; K.carstyle.set("school"); K.achieve.state.got.streak3 = 1; K.carstyle.set("flag");
+    P.x = v.x + 2; P.z = v.z; await new Promise(r => setTimeout(r, 200)); K.vehicles.interact?.(); await new Promise(r => setTimeout(r, 2500));
+    const a = K.vehicles.active; K.player.cam.dist = 9; return { on: !!a, parts: a ? a.mesh.children.filter(c => /^carstyle-/.test(c.name)).length : -1 }; });
+  console.log("car", JSON.stringify(car)); await page.waitForTimeout(400); await page.screenshot({ path: `${out}/fun-car.png` });
+  if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

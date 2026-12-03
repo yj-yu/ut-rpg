@@ -11,7 +11,8 @@ module.exports = async ({ browser, base, out }) => {
     // 활엽수(봄엔 벚나무) 옆으로 나를 옮긴다
     const moved = await page.evaluate(s => { const t = KRPG.trees.list.find(t => s === "spring" ? t.sp === "cherry" : /maple|zelkova|oak|ginkgo/.test(t.sp)); if (!t) return false; __g.closeCard && __g.closeCard(); KRPG.player.pos.set(t.x + 4, KRPG.player.pos.y, t.z + 4); return true; }, season);
     await page.waitForFunction(() => KRPG.falling.live > 2, null, { timeout: 15000 }).catch(() => {});
-    res[season] = await page.evaluate(() => ({ live: KRPG.falling.live, kind: KRPG.falling.kind }));
+    if (season === "autumn") await page.waitForFunction(() => KRPG.falling.fallen > 2, null, { timeout: 20000 }).catch(() => {});
+    res[season] = await page.evaluate(() => ({ live: KRPG.falling.live, kind: KRPG.falling.kind, fallen: KRPG.falling.fallen }));
     res[season].moved = moved;
     if (season !== "summer") await page.screenshot({ path: `${out}/falling-${season}.png` });
     if (errs.length) throw Error(errs.join("\n"));
@@ -19,6 +20,7 @@ module.exports = async ({ browser, base, out }) => {
   }
   console.log("INFO", JSON.stringify(res));
   if (res.autumn.moved && !(res.autumn.live > 2)) throw Error("no autumn leaves");
+  if (res.autumn.moved && !(res.autumn.fallen > 2)) throw Error("no fallen leaves on the ground");
   if (res.spring.moved && !(res.spring.live > 2)) throw Error("no spring petals");
   if (res.summer.live) throw Error("leaves in summer");
 };

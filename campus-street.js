@@ -500,6 +500,94 @@
       }
     }
 
+    /* ---------- 10. 주차장: 아스팔트 바닥과 가장자리를 따라 주차 칸 선 ---------- */
+    // 큰 삼각형은 지형을 따라가게 6m 아래로 쪼갠다
+    function fillPoly(poly, strip, y, col) {
+      let ar = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], c = poly[(i + 1) % poly.length]; ar += a[0] * c[1] - c[0] * a[1]; }
+      const ring = poly.slice(); if (ring.length > 3 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring.pop();
+      let tris; try { tris = T.ShapeUtils.triangulateShape(ring.map(q => new T.Vector2(q[0], q[1])), []); } catch (e) { return; }
+      const P = q => [q[0], gY(q[0], q[1]) + y, q[1]];
+      const sub = (a, b, c, d) => {
+        const lab = Math.hypot(a[0] - b[0], a[1] - b[1]), lbc = Math.hypot(b[0] - c[0], b[1] - c[1]), lca = Math.hypot(c[0] - a[0], c[1] - a[1]), m = Math.max(lab, lbc, lca);
+        if (m < 7 || d > 7) { strip.quad(P(a), P(b), P(c), P(a), null, col); return; }
+        if (m === lab) { const q = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; sub(a, q, c, d + 1); sub(q, b, c, d + 1); }
+        else if (m === lbc) { const q = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; sub(a, b, q, d + 1); sub(a, q, c, d + 1); }
+        else { const q = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; sub(a, b, q, d + 1); sub(q, b, c, d + 1); }
+      };
+      for (const t of tris) sub(ring[t[0]], ring[t[1]], ring[t[2]], 0);
+    }
+    const lots = (D.a || []).filter(a => a.t === "parking" && a.p && a.p.length > 2).map(a => { let cx = 0, cz = 0; for (const q of a.p) { cx += q[0]; cz += q[1]; } return { a, cx: cx / a.p.length, cz: cz / a.p.length }; })
+      .filter(o => near(o.cx, o.cz, LOW || MOB ? 420 : R) && inB(o.cx, o.cz)).sort((a, b) => Math.hypot(a.cx - SX, a.cz - SZ) - Math.hypot(b.cx - SX, b.cz - SZ)).slice(0, LOW ? 12 : 60);
+    const asphC = new T.Color("#ffffff");
+    for (const { a } of lots) {
+      const poly = a.p; if (poly.length > 200) continue;
+      // 주차장 바닥은 아스팔트 띠 메시에(같은 재질) 조금 낮게 깐다
+      fillPoly(poly, asph, YR - .006);
+      let ar = 0; for (let i = 0; i < poly.length; i++) { const p0 = poly[i], c = poly[(i + 1) % poly.length]; ar += p0[0] * c[1] - c[0] * p0[1]; }
+      const sgn = ar > 0 ? 1 : -1; let stalls = 0;
+      for (let i = 0; i < poly.length; i++) {
+        const p0 = poly[i], c = poly[(i + 1) % poly.length], dx = c[0] - p0[0], dz = c[1] - p0[1], Lg = Math.hypot(dx, dz); if (Lg < 7) continue;
+        const ux = dx / Lg, uz = dz / Lg, nx = -uz * sgn, nz = ux * sgn; // 안쪽(다각형 방향에 따라)
+        const tx = p0[0] + ux * Lg / 2 + nx * 2.5, tz = p0[1] + uz * Lg / 2 + nz * 2.5; const inward = pip(tx, tz, poly) ? 1 : -1;
+        for (let s = 1.2; s <= Lg - 1.2; s += 2.5) {
+          const x0 = p0[0] + ux * s + nx * inward * .6, z0 = p0[1] + uz * s + nz * inward * .6, x1 = x0 + nx * inward * 5, z1 = z0 + nz * inward * 5;
+          if (!pip(x1, z1, poly) || bAt(x0, z0) || bAt(x1, z1) || onOther((x0 + x1) / 2, (z0 + z1) / 2, null, 0)) continue;
+          const w = .06, Pm = (x, z, o) => [x + ux * o, gY(x, z) + YR + .006, z + uz * o];
+          mark.quad(Pm(x0, z0, -w), Pm(x1, z1, -w), Pm(x1, z1, w), Pm(x0, z0, w), null, WHITE); stalls++;
+        }
+      }
+      stats.parking = (stats.parking || 0) + 1; stats.stalls = (stats.stalls || 0) + stalls;
+    }
+
+    /* ---------- 11. 옥상 설비: 계단실, 실외기, 물탱크(캠퍼스 건물) ---------- */
+    let roofN = 0;
+    for (const B of (K.buildings || []).filter(B => B.b.in && near(B.c[0], B.c[1], LOW || MOB ? 420 : R)).sort((a, b) => Math.hypot(a.c[0] - SX, a.c[1] - SZ) - Math.hypot(b.c[0] - SX, b.c[1] - SZ)).slice(0, LOW ? 30 : 150)) {
+      const [x0, z0, x1, z1] = B.box, w = x1 - x0, d = z1 - z0; if (w < 12 || d < 12) continue;
+      const h = B.b.h || 8; if (h < 6) continue;
+      let sd = Math.floor(((B.c[0] * 13.7 + B.c[1] * 7.3) % 1 + 1) * 1e5); const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const inside = (x, z, m) => pip(x, z, B.p) && pip(x + m, z, B.p) && pip(x - m, z, B.p) && pip(x, z + m, B.p) && pip(x, z - m, B.p);
+      const top = B.top + .7; // 파라펫 위로 살짝(world.js 파라펫 .7m)
+      const yaw = (() => { let best = 0, bl = 0; for (let i = 0; i < B.p.length; i++) { const a = B.p[i], c = B.p[(i + 1) % B.p.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > bl) { bl = l; best = Math.atan2(c[0] - a[0], c[1] - a[1]); } } return best; })();
+      const items = [["stair", 1], ["ac", 2 + Math.floor(r() * 4)], ["tank", r() < .5 ? 1 : 0], ["vent", 1 + Math.floor(r() * 3)]];
+      for (const [kind, n] of items) for (let k = 0; k < n; k++) {
+        for (let t = 0; t < 8; t++) {
+          const x = x0 + w * (.15 + r() * .7), z = z0 + d * (.15 + r() * .7);
+          if (!inside(x, z, kind === "stair" ? 4 : 2.2)) continue;
+          const W = [x, B.top - .02, z, yaw];
+          if (kind === "stair") { put(box(4.2, 3, 3.2), "#cfcac0", W, [0, 1.5, 0]); put(box(4.5, .25, 3.5), "#9c978d", W, [0, 3.1, 0]); put(box(1.1, 2.1, .08), "#5c646c", W, [0, 1.05, 1.62]); }
+          else if (kind === "ac") { put(box(1.3, .9, .8), "#d6d8d6", W, [0, .45, 0]); put(cyl(.3, .3, .05, 12), "#5a5f63", W, [0, .91, 0]); put(box(1.5, .12, 1), "#8a8e90", W, [0, .06, 0]); }
+          else if (kind === "tank") { put(cyl(1.1, 1.1, 2.2, 14), "#8fb3c7", W, [0, 1.6, 0]); for (const sx of [-.7, .7]) put(box(.12, .6, 1.6), "#6b7075", W, [sx, .3, 0]); }
+          else { put(cyl(.22, .22, 1.2, 8), "#a9adb0", W, [0, .6, 0]); put(cyl(.32, .32, .12, 8), "#8d9194", W, [0, 1.22, 0]); }
+          roofN++; break;
+        }
+      }
+    }
+    stats.roof = roofN;
+
+    /* ---------- 12. 캠퍼스 담장: 낮은 돌 담 + 쇠 울타리. 길이 지나는 곳(출입구)과 건물은 비운다 ---------- */
+    let fenceM = 0;
+    for (const poly of campusPolys) {
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], c = poly[(i + 1) % poly.length], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < .5) continue;
+        const yaw = Math.atan2(dx, dz) + PI / 2;
+        for (let s = 0; s < Lg; s += 2.5) {
+          const e = Math.min(2.5, Lg - s); if (e < .4) continue;
+          const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg;
+          if (!near(mx, mz, LOW || MOB ? 380 : R) || !inB(mx, mz)) continue;
+          const rd = K.roadAt && K.roadAt(mx, mz); if (rd) continue;
+          if (onOther(mx, mz, null, 3) || bAt(mx, mz) || (K.buildingsNear && K.buildingsNear(mx, mz, 1.5).some(B => K.distToBuilding(B, mx, mz) < 1.2))) continue;
+          // 다음 칸이 길이면 이 칸 끝에 기둥을 크게(문기둥 느낌)
+          const y = gY(mx, mz), W = [mx, y, mz, yaw];
+          put(box(e, .55, .32), "#b9b2a5", W, [0, .2, 0]); put(box(e, .06, .38), "#a49d90", W, [0, .5, 0]);
+          put(box(.12, 1.35, .12), "#3c4349", W, [-e / 2 + .06, 1.15, 0]);
+          for (const yy of [.75, 1.72]) put(box(e, .05, .05), "#3c4349", W, [0, yy, 0]);
+          if (!LOW && near(mx, mz, 260)) { for (let q = .5; q < e; q += .5) put(box(.03, 1.0, .03), "#3c4349", W, [-e / 2 + q, 1.24, 0]); } else put(box(e, .95, .02), "#4a5157", W, [0, 1.24, 0]);
+          fenceM += e;
+        }
+      }
+    }
+    stats.fenceM = Math.round(fenceM);
+
     /* ---------- 글자판 아틀라스 ---------- */
     let textMesh = null;
     if (labels.length) {

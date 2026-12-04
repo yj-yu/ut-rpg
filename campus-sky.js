@@ -1,11 +1,11 @@
 /* campus-sky.js: 한 가지 색이던 하늘을 위로 갈수록 짙어지는 하늘 돔으로. 지평선은 안개 색(campus-clock.js가 시간 따라 바꾼다, 톤매핑 없이 예전 배경처럼)과
    같아서 먼 땅과 이어진다. 해 둘레는 따뜻하게 번지고, 밤에는 희미한 별과 달이 보인다. 구름은 천천히 흐르고 실제 날씨가 흐리면 많아진다. 구 하나(그리기 호출 1번), 계산은 셰이더에서.
-   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). 실제 날짜의 큰 유성우(쌍둥이자리 등, 극대 앞뒤 이틀)엔 별똥별이 잦고 복사점에서 뻗는다(?shower=gem 시험). API: KRPG.skyDome, KRPG.meteors {n, shower}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.milky(은하수 진하기 0..1, ?milky=on 시험), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름), planets(떠 있는 행성 이름)}, KRPG.planetsRaDec(J2000 뒤 날수), KRPG.moon {phase, illum, dir, alt, light} */
+   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). 실제 날짜의 큰 유성우(쌍둥이자리 등, 극대 앞뒤 이틀)엔 별똥별이 잦고 복사점에서 뻗는다(?shower=gem 시험). API: KRPG.skyDome, KRPG.meteors {n, shower}, KRPG.rainbow(0..1, ?bow=on 시험, 쌍무지개), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.milky(은하수 진하기 0..1, ?milky=on 시험), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름), planets(떠 있는 행성 이름)}, KRPG.planetsRaDec(J2000 뒤 날수), KRPG.moon {phase, illum, dir, alt, light} */
 (function () {
   "use strict";
   const K = window.KRPG;
   if (new URLSearchParams(location.search).get("sky") === "flat") return;
-  const MILKY = new URLSearchParams(location.search).get("milky"), HALO = new URLSearchParams(location.search).get("halo") === "on", RAYS = new URLSearchParams(location.search).get("rays") === "on", GLOW = new URLSearchParams(location.search).get("glow") === "on";
+  const BOW = new URLSearchParams(location.search).get("bow") === "on", MILKY = new URLSearchParams(location.search).get("milky"), HALO = new URLSearchParams(location.search).get("halo") === "on", RAYS = new URLSearchParams(location.search).get("rays") === "on", GLOW = new URLSearchParams(location.search).get("glow") === "on";
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
@@ -42,16 +42,20 @@
         "    lit = 0.035 + 0.965 * smoothstep(-0.06, 0.06, side - cos(6.2832 * ph) * sqrt(max(0.0, 1.0 - mvv * mvv))); }",
         "   float glow = (0.25 + 0.75 * (1.0 - cos(6.2832 * uPhase)) * 0.5) * smoothstep(-0.05, 0.1, uMoonDir.y);",
         // 은하수: 달빛이 약한 맑은 밤에만 하늘을 가로지르는 옅은 띠(별을 조금 더 촘촘히)
-        "   float gal = exp(-pow(dot(d, normalize(vec3(0.45, 0.35, -0.82))) / 0.16, 2.0)) * (1.0 - glow) * smoothstep(0.1, 0.4, y);",
+        "   float gal = exp(-pow(dot(d, uGal.xyz) / 0.16, 2.0)) * (1.0 - glow) * smoothstep(0.1, 0.4, y) * uGal.w;", // 은하수 띠 둘레 잔별(띠 자리는 아래 은하수와 같은 실제 은하 북극)
         "   if (gal > 0.01) { float gn = n2(d.xz * 18.0 + d.y * 7.0) * 0.6 + n2(d.zy * 41.0) * 0.4; c += vec3(0.08, 0.085, 0.115) * gal * gn * un; st = max(st, step(0.993, h(q)) * gal * un); }",
-        "   c += (vec3(0.92, 0.94, 1.0) * disk * lit * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18 * glow) * um; st *= 1.0 - disk;",
+        "   vec3 mcol = mix(vec3(1.0, 0.68, 0.38), vec3(0.92, 0.94, 1.0), smoothstep(0.02, 0.22, uMoonDir.y));", // 막 떠오르거나 질 때 달은 누렇게, 높이 오르면 희게
+        "   c += (mcol * disk * lit * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18 * glow) * um; st *= 1.0 - disk;",
         // 별똥별: 맑은 밤 가끔 하늘에 짧은 빛줄기가 긋는다(uMet.y가 0이면 건너뛴다). A에서 B로 가는 큰 원 위의 꼬리 달린 선분
         "   if (uMet.y > 0.0) { vec3 mn = normalize(cross(uMA, uMB)); vec3 mh = normalize(mix(uMA, uMB, uMet.x)), mt = normalize(mix(uMA, uMB, max(0.0, uMet.x - 0.3)));",
         "    float off = abs(dot(d, mn)); if (off < 0.004 && dot(cross(mt, d), mn) > 0.0 && dot(cross(d, mh), mn) > 0.0) { float a = acos(clamp(dot(mt, d), -1.0, 1.0)) / max(1e-4, acos(clamp(dot(mt, mh), -1.0, 1.0)));",
         "     c += vec3(0.9, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.004, off)) * a * a * uMet.y * un; } } }",
         // 무지개: 비가 막 그친 뒤 해가 있으면 해 반대쪽 42도 둘레에 옅은 일곱 빛 띠(uBow가 0이면 건너뛴다)
         "  if (uBow > 0.0) { float ba = acos(clamp(dot(d, -normalize(uSunDir)), -1.0, 1.0)); float bt = (ba - 0.69) / 0.045;",
-        "   if (bt > 0.0 && bt < 1.0) { vec3 bc = clamp(abs(fract(vec3(0.0, 0.667, 0.333) + (1.0 - bt) * 0.75) * 6.0 - 3.0) - 1.0, 0.0, 1.0); c = mix(c, c + bc * 0.32, uBow * sin(bt * 3.14159) * smoothstep(0.0, 0.15, y)); } }",
+        "   if (bt > 0.0 && bt < 1.0) { vec3 bc = clamp(abs(fract(vec3(0.0, 0.667, 0.333) + (1.0 - bt) * 0.75) * 6.0 - 3.0) - 1.0, 0.0, 1.0); c = mix(c, c + bc * 0.32, uBow * sin(bt * 3.14159) * smoothstep(0.0, 0.15, y)); }",
+        // 쌍무지개: 51도 둘레에 색 차례가 거꾸로인 옅은 둘째 무지개, 두 무지개 사이 하늘은 조금 어둡다(알렉산더의 띠)
+        "   float b2 = (ba - 0.875) / 0.06; if (b2 > 0.0 && b2 < 1.0) { vec3 bc2 = clamp(abs(fract(vec3(0.0, 0.667, 0.333) + b2 * 0.75) * 6.0 - 3.0) - 1.0, 0.0, 1.0); c = mix(c, c + bc2 * 0.16, uBow * sin(b2 * 3.14159) * smoothstep(0.0, 0.15, y)); }",
+        "   if (ba > 0.74 && ba < 0.875) c *= 1.0 - 0.07 * uBow * smoothstep(0.0, 0.15, y); }",
         // 지구 그림자와 비너스 띠: 해가 지평선 언저리일 때 해 반대쪽 지평선 위에 푸르스름한 그림자 띠, 그 위로 분홍 띠
         "  if (uGlow > 0.0) { float aw = pow(max(dot(normalize(d.xz + 1e-4), -normalize(uSunDir.xz + 1e-4)), 0.0), 2.0) * uGlow; float sh = 1.0 - smoothstep(0.03, 0.09, y), belt = smoothstep(0.05, 0.1, y) * (1.0 - smoothstep(0.12, 0.26, y));",
         "   c = mix(c, vec3(0.34, 0.38, 0.52), sh * aw * 0.45); c += vec3(0.26, 0.1, 0.15) * belt * aw * 0.6; }",
@@ -204,7 +208,7 @@
           g = alt > 1 ? Math.max(0, 1 - (alt - 1) / 7) : Math.max(0, 1 - (1 - alt) / 7); K.sunAlt = alt; }
         g *= wet ? .15 : 1 - Math.max(0, uni.uCover.value - .7) * 2.5; if (GLOW) g = 1;
         uni.uGlow.value += (Math.max(0, g) - uni.uGlow.value) * Math.min(1, dt * .5); K.glow = uni.uGlow.value; }
-      const sunUp = uni.uSunDir.value.y, bowWant = W.kind !== "rain" && W.kind !== "snow" && (W.wet || 0) > .25 && sunUp > .03 && sunUp < .6 && uni.uSun.value > .3 ? Math.min(1, ((W.wet || 0) - .25) * 3) : 0;
+      const sunUp = uni.uSunDir.value.y, bowWant = BOW ? 1 : W.kind !== "rain" && W.kind !== "snow" && (W.wet || 0) > .25 && sunUp > .03 && sunUp < .6 && uni.uSun.value > .3 ? Math.min(1, ((W.wet || 0) - .25) * 3) : 0;
       uni.uBow.value += (bowWant - uni.uBow.value) * Math.min(1, dt * .5); K.rainbow = uni.uBow.value;
       const S = K.sun; if (S) { uni.uSunDir.value.copy(S.position).sub(S.target ? S.target.position : new T.Vector3()).normalize(); uni.uSun.value = Math.min(1, S.intensity / 1.2) * (uni.uSunDir.value.y > -.05 ? 1 : 0); }
     });

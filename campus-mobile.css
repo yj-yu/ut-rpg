@@ -116,3 +116,6 @@ html body.mb-land #card{max-height:calc(100dvh - 16px)!important}
 body.mb-land #kaist-map{height:calc(100dvh - 16px);max-height:none;padding:8px 10px}
 body.mb-land #kaist-map canvas{height:calc(100% - 72px)}
 body.mb-land #kaist-map .mb-mapzoom{bottom:40px}
+/* 가로 화면: 놀거리 목록처럼 칸이 많은 카드는 넓혀 두 줄로, 목록 높이도 화면에 맞게 */
+body.mb-land #hud:has(#card:not([hidden])) #card:has(.pl-list){width:min(760px,calc(100vw - 32px))}
+body.mb-land #card .pl-list{max-height:calc(100dvh - 150px)}

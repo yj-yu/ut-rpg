@@ -9,8 +9,10 @@
    다른 모듈은 K.dock.assign(id, cat), K.dock.section(cat, 제목, fill), K.dock.open(cat)을 쓸 수 있다. */
 (function () {
   "use strict";
-  const K = window.KRPG, L = (a, b) => I18N.L(a, b), $ = id => document.getElementById(id);
-  if (!K) return;
+  // KRPG, I18N이 없는 따로 엔진(POSTECH 등)에서도 돌도록 자리만 채운다(전역은 건드리지 않음)
+  const I = window.I18N || { L: a => a, lang: "ko" };
+  const K = window.KRPG || { onBuilt: f => (document.readyState === "loading" ? addEventListener("DOMContentLoaded", f) : f()) };
+  const L = (a, b) => I.L(a, b), $ = id => document.getElementById(id);
   const S = window.SCHOOL || {}, UI = S.ui || {};
   const CATS = [
     ["play", "🎮", L("놀거리", "Play")],
@@ -135,7 +137,7 @@
     sections.settings.unshift([L("게임", "Game"), (g, mk) => {
       if ($("hx-more")) g.append(mk("dk-settings", "🛠️", L("설정 창", "Settings"), () => $("hx-more").click()));
       if ($("b-help")) g.append(mk("dk-help", "❓", L("조작법", "Controls"), () => $("b-help").click()));
-      if ($("b-lang")) g.append(mk("dk-lang", "🌏", I18N.lang === "en" ? "한국어" : "English", () => $("b-lang").click()));
+      if ($("b-lang")) g.append(mk("dk-lang", "🌏", I.lang === "en" ? "한국어" : "English", () => $("b-lang").click()));
     }]);
     // 놀거리 갈래: 놀거리 창(campus-funmenu.js)의 탭을 바로 여는 칸, 오늘 할 거리, 즐겨찾기
     if (K.fun) sections.play.unshift([L("놀거리 모음", "All games"), (g, mk) => {
@@ -154,7 +156,7 @@
       }
     }]);
     panel.addEventListener("click", e => { if (e.target.closest(".dk-grid button")) setTimeout(close, 0); });
-    ($("hud") || document.body).append(panel);
+    (bar.closest("#hud") || document.body).append(panel);
     document.addEventListener("pointerdown", e => { if (!panel.hidden && !panel.contains(e.target) && !e.target.closest(".dk-cat")) close(); }, true);
     addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { close(); e.stopPropagation(); } }, true);
     addEventListener("resize", close);
@@ -163,7 +165,7 @@
     for (const k in grids) mo.observe(grids[k], { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"] });
     // 상태판 머리: 학교 상징물
     const head2 = document.querySelector("#stat .gk-status-head");
-    if (head2 && S.mascot?.emoji && !head2.querySelector(".dk-masc")) { const m = document.createElement("span"); m.className = "dk-masc"; m.textContent = S.mascot.emoji; m.title = (S.mascot.name || [])[I18N.lang === "en" ? 1 : 0] || ""; head2.prepend(m); }
+    if (head2 && S.mascot?.emoji && !head2.querySelector(".dk-masc")) { const m = document.createElement("span"); m.className = "dk-masc"; m.textContent = S.mascot.emoji; m.title = (S.mascot.name || [])[I.lang === "en" ? 1 : 0] || ""; head2.prepend(m); }
     tidy();
     if (PIN.length) { let n = 0; const t = setInterval(() => { if (!pinFun() || ++n > 30) clearInterval(t); }, 1000); pinFun(); }
     return true;
@@ -175,5 +177,6 @@
     button: cat => catBtn[cat] || null
   };
   const wait = () => { if (!setup()) setTimeout(wait, 400); };
+  window.CampusDock = K.dock;
   K.onBuilt(() => setTimeout(wait, 0));
 })();

@@ -877,6 +877,35 @@
       }
       stats.shuttlePads = sp;
     }
+    // 안심 비상벨 기둥: 회색 기둥 위 CCTV 두 대와 경광등, 허리 높이 노란 비상벨 함(정문 정류장, 시작 마당, 정문 가까운 정류장과 주차장 입구)
+    {
+      const spots = [];
+      if (builtStops.length) spots.push([builtStops[0][0], builtStops[0][1], 5]);
+      if (stats.spawnPlaza) spots.push([SX, SZ, 9]);
+      for (const b of builtStops.slice(1)) spots.push([b[0], b[1], 5]);
+      for (const g of (K.parkingGates || [])) spots.push([g.x, g.z, 4]);
+      let eb = 0; const emax = LOW ? 4 : MOB ? 8 : 16, done = [];
+      for (const [cx, cz, rad] of spots) {
+        if (eb >= emax) break;
+        if (!near(cx, cz, LOW || MOB ? 300 : 600) || done.some(q => Math.hypot(q[0] - cx, q[1] - cz) < 40)) continue;
+        for (let k = 0; k < 8; k++) {
+          const a = k / 8 * 2 * PI + .4, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+          if (!free(x, z, .5) || onOther(x, z, null, .3) || bAt(x, z) || (K.noGrass || []).some(c => c[2] < 9 && Math.hypot(c[0] - x, c[1] - z) < c[2] - .4)) continue;
+          const nr = nearestRoad(x, z, 30); if (nr && nr.d < nr.half + .3) continue;
+          const fx = nr ? -nr.nx * nr.side : cx - x, fz = nr ? -nr.nz * nr.side : cz - z, W = [x, gY(x, z) + (onFoot(x, z) ? YS : FY), z, Math.atan2(fx, fz)];
+          put(box(.36, .12, .36), "#8e8b84", W, [0, .06, 0]);
+          put(cyl(.07, .09, 4.2, 8), "#9aa0a6", W, [0, 2.2, 0]);
+          put(box(.34, .62, .2), "#f2c230", W, [0, 1.25, .14]); put(box(.3, .1, .02), "#2a2b2e", W, [0, 1.48, .245]);
+          put(cyl(.07, .07, .04, 10), "#d8262c", W, [0, 1.2, .25], [PI / 2, 0, 0]); put(box(.26, .05, .02), "#ffffff", W, [0, 1.04, .245]);
+          put(cyl(.05, .07, .14, 8), "#e53a2f", W, [0, 1.63, .14]);
+          put(box(.06, .06, .7), "#9aa0a6", W, [0, 4.05, .3]); put(box(.06, .06, .7), "#9aa0a6", W, [0, 4.05, -.3]);
+          for (const dz of [.62, -.62]) { put(box(.14, .13, .3), "#eef0f0", W, [0, 3.95, dz]); put(cyl(.05, .05, .03, 8), "#1b1c1e", W, [0, 3.95, dz + Math.sign(dz) * .16], [PI / 2, 0, 0]); }
+          put(cyl(.09, .11, .16, 8), "#d23a2f", W, [0, 4.4, 0]); put(cyl(.06, .06, .05, 8), "#6a6e73", W, [0, 4.5, 0]);
+          eb++; done.push([cx, cz]); (K.streetBells = K.streetBells || []).push({ x, z, y: W[1] + 1.2, nx: Math.sin(W[3]), nz: Math.cos(W[3]) }); break;
+        }
+      }
+      stats.emergencyBells = eb;
+    }
 
     /* ---------- 14. 길안내 표지판: 캠퍼스 보행로 갈림목에 가까운 건물 셋(방향 화살표 + 이름) ---------- */
     {

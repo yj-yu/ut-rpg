@@ -1,7 +1,7 @@
 /* campus-dock.css: 갈래로 묶은 아래 행동 줄과 갈래 판(서울대 관악 RPG 겉모양). 학교 색은 --sc-main, --sc-accent */
 :root{--sc-main:#1a5fb4;--sc-accent:#f3c04f}
 body.dk-on #hud #hx-bar{border-top:2px solid color-mix(in srgb,var(--sc-main) 70%,#fff 0%)}
-body.dk-on #hud #hx-bar #hx-more,body.dk-on #hud #hx-bar #hx-mbmore{display:none!important}
+body.dk-on #hx-bar #hx-more,body.dk-on #hx-bar #hx-mbmore{display:none!important}
 #hx-bar .dk-cat{position:relative}
 #hx-bar .dk-cat::before{content:"";position:absolute;left:30%;right:30%;bottom:3px;height:3px;border-radius:3px;background:transparent;transition:background .15s}
 #hx-bar .dk-cat.on{background:#ffffff1a!important;border-color:#ffffff2e!important}

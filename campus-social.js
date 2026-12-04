@@ -240,6 +240,14 @@ window.KRPG.onBuilt(K => {
     for (const [id, p] of pings) {
       p.age += dt; p.m.material.opacity = .32 * Math.min(1, (60 - p.age) / 5) * (.8 + .2 * Math.sin(p.age * 4));
       if (p.age > 60) { removeBeam(p.m); pings.delete(id); continue; }
+      if (id === "me" && K.net && K.net.online && (p.chk = (p.chk || 0) + dt) > .5) { // 내가 부른 자리: 누가 왔는지 알려 주고, 다 모이면 단체 사진 권하기
+        p.chk = 0; p.came = p.came || new Set();
+        for (const [pid, q] of K.net.peers) if (q.position && !p.came.has(pid) && Math.hypot(q.position.x - p.x, q.position.z - p.z) < 10) {
+          p.came.add(pid); const all = K.net.peers.size, nm = String(q.name || "").slice(0, 20);
+          if (p.came.size < all) K.toast(L(`📍 ${nm}님이 왔어요 (${p.came.size}/${all})`, `📍 ${nm} is here (${p.came.size}/${all})`));
+          else { K.toast(L(`📍 다 모였어요! ${all + 1}명이 함께, 📸 단체 사진 어때요?`, `📍 Everyone's here! ${all + 1} of you, how about a 📸 group photo?`)); K.audio?.tune?.([[659, 0, .08], [784, 90, .08], [1047, 180, .2]]); }
+        }
+      }
       if (!p.reached && Math.hypot(P.x - p.x, P.z - p.z) < 8) {
         p.reached = true;
         if (save.day !== day()) { save.day = day(); save.meet = 0; }
@@ -332,6 +340,6 @@ window.KRPG.onBuilt(K => {
     if (!panel.hidden && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); emote(+e.code.slice(5) - 1); }
     else if (!panel.hidden && e.code === "Escape") close();
   });
-  K.social = { emote, ping, groupPhoto, five, get shooting() { return !!photoCount; }, follow: startFollow, stopFollow, open, close, get bubbles() { return bubbles.length; }, get made() { return made; }, get pings() { return pings.size; }, get guestsSeen() { return seenGuest.size; }, wave, EMOTES };
+  K.social = { emote, ping, groupPhoto, five, get shooting() { return !!photoCount; }, follow: startFollow, stopFollow, open, close, get bubbles() { return bubbles.length; }, get made() { return made; }, get pings() { return pings.size; }, get came() { const p = pings.get("me"); return p && p.came ? p.came.size : 0; }, get guestsSeen() { return seenGuest.size; }, wave, EMOTES };
   (K.helpLines = K.helpLines || []).push(L("V 또는 🙌: 감정표현(숫자 1~8), 같은 방 사람에게 📍 여기로 모여, 방 사람 찾아가기.", "V or 🙌: emotes (keys 1 to 8), 📍 gather here for your room, find a room member."));
 });

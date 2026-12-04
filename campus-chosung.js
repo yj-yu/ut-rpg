@@ -1,5 +1,5 @@
 /* campus-chosung.js: 초성 퀴즈. 우리 학교 건물 이름(K.buildings)과 캠퍼스 낱말의 초성(영어판은 첫 글자와 빈칸)을 보고 답을 쳐 넣는다. 다섯 문제, 문제마다 40초.
-   💡 힌트는 글자 하나를 연다(점수 깎임). 맞히면 남은 초 + 10점(힌트마다 -8). 띄어쓰기는 보지 않는다. 학교 건물이 적으면 캠퍼스 낱말로 채운다.
+   💡 힌트는 글자 하나를 연다(점수 깎임). 맞히면 남은 초 + 10점(힌트마다 -8), 힌트 없이 이어 맞히면 2연속부터 +5씩 더. 띄어쓰기는 보지 않는다. 학교 건물이 적으면 캠퍼스 낱말로 채운다.
    하루 첫 판 XP(최대 60), 다섯 문제 다 맞히면 하루 코인 1. DOM만 쓴다. 저장 "<학교id>.chosung" {best, day, coin} .
    API: K.chosung {start(seed), answer(s), hint(), skip(), cho(s), words(), game, state} . 이벤트 K.emit("chosung", {score, right}). */
 (function () {
@@ -28,7 +28,7 @@
     const a = ans(q); return [...a].map((c, k) => c === " " ? " " : G.open.has(k) ? c : en() ? (k === 0 || a[k - 1] === " " ? c : "_") : cho(c)).join("");
   }
   function next(ok) {
-    const q = G.qs[G.i]; if (ok) { const p = Math.max(5, G.left + 10 - G.hints * 8); G.score += p; G.right++; G.msg = L(`⭕ 정답! +${p}`, `⭕ Correct! +${p}`); K.audio?.blip?.(990, .04); } else { G.msg = L(`정답은 "${q[0]}"`, `It was "${q[1]}"`); K.audio?.blip?.(200, .04); }
+    const q = G.qs[G.i]; if (ok) { G.streak = G.hints ? 0 : (G.streak || 0) + 1; const sb = G.streak >= 2 ? (G.streak - 1) * 5 : 0, p = Math.max(5, G.left + 10 - G.hints * 8) + sb; G.score += p; G.right++; G.msg = L(`⭕ 정답! +${p}`, `⭕ Correct! +${p}`) + (sb ? L(` (힌트 없이 ${G.streak}연속 +${sb})`, ` (${G.streak} in a row, no hints +${sb})`) : ""); K.audio?.blip?.(990, .04); } else { G.streak = 0; G.msg = L(`정답은 "${q[0]}"`, `It was "${q[1]}"`); K.audio?.blip?.(200, .04); }
     G.i++; G.open = new Set(); G.hints = 0; G.left = TL; if (G.i >= G.qs.length) return finish(); draw();
   }
   function answer(s) { if (!G || G.over) return null; const ok = norm(s) === norm(ans(G.qs[G.i])); if (ok) next(true); else { G.msg = L("❌ 땡! 다시", "❌ Nope, try again"); K.audio?.blip?.(260, .02); paint(); } return ok; }

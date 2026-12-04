@@ -932,6 +932,34 @@
       }
       stats.scooters = ks;
     }
+    // 길가 현수막: 정문 둘레 차도 옆 풀밭이나 인도 끝에 기둥 둘과 천(동아리 모집, 축제 알림 느낌의 색 띠), 35m 남짓마다
+    {
+      let hb = 0; const hmax = LOW ? 4 : MOB ? 8 : 16, PAL = [["#ffffff", "#1f5fbf", "#e8b73a"], ["#fff4d6", "#d2452f", "#2b2d31"], ["#eaf6ee", "#2f8f57", "#1f3f6e"], ["#f6ecff", "#7a4fc2", "#e0733a"], [(S.colors && S.colors.main) || "#1e3f6e", "#ffffff", (S.colors && (S.colors.accent || S.colors.sub)) || "#e8b73a"]];
+      const sorted = roads.filter(o => o.w >= 6).map(o => ({ o, d: Math.min(...o.r.p.map(q => Math.hypot(q[0] - SX, q[1] - SZ))) })).sort((a, b) => a.d - b.d).slice(0, 6);
+      for (const { o } of sorted) {
+        const p = o.r.p; let acc = 17;
+        for (let i = 0; i < p.length - 1 && hb < hmax; i++) {
+          const a = p[i], c = p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < .1) continue;
+          const ux = dx / Lg, uz = dz / Lg;
+          for (let t = 0; t < Lg && hb < hmax; t += 1) {
+            if ((acc += 1) < 35) continue;
+            const mx = a[0] + ux * t, mz = a[1] + uz * t; if (!near(mx, mz, 260)) continue;
+            const sd = (hb + i) % 2 ? 1 : -1, off = o.w / 2 + (SIDEW[o.t] || 0) + 1.6, x = mx - uz * sd * off, z = mz + ux * sd * off;
+            const e1x = x + ux * 1.6, e1z = z + uz * 1.6, e2x = x - ux * 1.6, e2z = z - uz * 1.6;
+            if (!free(x, z, 1.2) || !free(e1x, e1z, .3) || !free(e2x, e2z, .3) || onOther(x, z, null, .4) || onOther(e1x, e1z, null, .2) || onOther(e2x, e2z, null, .2) || (K.noGrass || []).some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + 1) || [[x, z], [e1x, e1z], [e2x, e2z], [x + uz * sd * 1.5, z - ux * sd * 1.5]].some(q => onFoot(q[0], q[1]) || bAt(q[0], q[1]))) continue;
+            const W = [x, Math.min(gY(e1x, e1z), gY(e2x, e2z)), z, Math.atan2(uz * sd, -ux * sd)], pal = PAL[(hb * 3 + i) % PAL.length];
+            for (const px of [-1.6, 1.6]) put(cyl(.035, .04, 2.6, 6), "#7d8389", W, [px, 1.3, 0]);
+            put(box(3.1, .85, .02), pal[0], W, [0, 2.05, 0]);
+            put(box(3.1, .16, .025), pal[1], W, [0, 2.4, 0]); put(box(3.1, .06, .025), pal[2], W, [0, 1.7, 0]);
+            for (let k = 0; k < 5; k++) put(box(.32 + (k * 37 % 5) * .06, .16, .026), pal[1], W, [-1.1 + k * .55, 2.05, 0]);
+            put(box(1.6, .08, .026), pal[2], W, [-.4, 1.86, 0]);
+            for (const px of [-1.6, 1.6]) for (const py of [2.45, 1.65]) put(box(.08, .03, .03), "#e9e6df", W, [px * .985, py, 0]);
+            hb++; acc = 0; (K.streetBanners = K.streetBanners || []).push({ x, z, y: W[1] + 2, nx: Math.sin(W[3]), nz: Math.cos(W[3]) });
+          }
+        }
+      }
+      stats.banners = hb;
+    }
 
     /* ---------- 14. 길안내 표지판: 캠퍼스 보행로 갈림목에 가까운 건물 셋(방향 화살표 + 이름) ---------- */
     {

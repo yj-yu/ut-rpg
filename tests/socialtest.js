@@ -25,6 +25,9 @@ const { chromium } = require("playwright");
     await until(b.page, () => window.__g.social.made >= 1);
     await a.page.evaluate(() => window.__g.social.ping());
     await until(b.page, () => window.__g.social.pings >= 1);
+    await b.page.evaluate(() => { const P = window.__g.player.pos; P.x += 0.5; }); // 둘 다 시작 자리 가까이
+    await until(a.page, () => window.__g.social.came >= 1);
+    if (!/다 모였어요/.test(await a.page.evaluate(() => document.getElementById("toasts").innerText))) throw Error("다 모였어요 알림 없음");
     await a.page.evaluate(() => window.__g.chat.say("여기 분수대 앞!"));
     await until(b.page, () => window.__g.social.made >= 2);
     // 채팅 마음: b가 a의 말에 ❤️를 누르면 a에게 알림이 간다

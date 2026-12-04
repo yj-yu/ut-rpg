@@ -1,5 +1,5 @@
 /* campus-slidepuzzle.js: 풍경 밀기 퍼즐. 🎮 놀거리에서 열면 지금 보이는 캠퍼스 풍경을 한 장 찍어 3x3(쉬움) 또는 4x4(어려움) 조각으로 나누고
-   한 칸을 비운 채 섞는다. 빈칸 옆 조각을 눌러 밀어서 원래 그림으로 맞춘다. 맞추면 걸린 수와 시간, 하루 처음 맞추면 XP(3x3 30, 4x4 80).
+   한 칸을 비운 채 섞는다. 빈칸 옆 조각을 눌러 밀어서 원래 그림으로 맞춘다. 제자리에 온 조각은 초록 테두리, 🔢 단추로 조각 번호를 켜고 끈다(st.nums). 맞추면 걸린 수와 시간, 하루 처음 맞추면 XP(3x3 30, 4x4 80).
    그림은 WebGL 캔버스만 찍는다(화면 글자 없음). 저장 "<학교id>.slide" {best3, best4, day3, day4, n} . API: K.slidepuzzle {open(), start(n), move(i), solved(), game, state} . 이벤트 K.emit("slide", {n, moves}). */
 (function () {
   "use strict";
@@ -47,6 +47,7 @@
       card.innerHTML = `<h2>🧩 ${L("풍경 밀기 퍼즐", "Scenery slide puzzle")}</h2><div class="fact sp-st"></div><div class="sp-grid"></div><div class="row"></div>`;
       const row = card.querySelector(".row");
       const a = document.createElement("button"); a.type = "button"; a.className = "ghost"; a.textContent = L("🔀 새로 섞기", "🔀 Reshuffle"); a.onclick = () => { K.closeCard(); setTimeout(() => { start(G ? G.n : 3); card.hidden = false; }, 120); }; row.append(a);
+      const h = document.createElement("button"); h.type = "button"; h.className = "ghost sp-nb"; h.onclick = () => { st.nums = !st.nums; save(); render(); }; row.append(h);
       const x = document.createElement("button"); x.type = "button"; x.id = "c-close"; x.textContent = L("닫기", "Close"); x.onclick = () => { G = null; K.closeCard(); }; row.append(x);
     }
     const grid = card.querySelector(".sp-grid"); grid.style.gridTemplateColumns = `repeat(${n},1fr)`;
@@ -54,9 +55,11 @@
     G.tiles.forEach((t, i) => {
       const b = grid.children[i], blank = t === N - 1 && !G.done;
       b.style.backgroundImage = blank ? "none" : `url(${G.img})`; b.style.backgroundSize = `${n * 100}% ${n * 100}%`;
-      b.style.backgroundPosition = `${(t % n) / (n - 1) * 100}% ${Math.floor(t / n) / (n - 1) * 100}%`; b.classList.toggle("blank", blank);
+      b.style.backgroundPosition = `${(t % n) / (n - 1) * 100}% ${Math.floor(t / n) / (n - 1) * 100}%`; b.classList.toggle("blank", blank); b.classList.toggle("ok", !blank && !G.done && t === i); b.textContent = st.nums && !blank && !G.done ? String(t + 1) : "";
     });
-    card.querySelector(".sp-st").textContent = G.done ? L(`완성! ${G.moves}수`, `Done! ${G.moves} moves`) : L(`${G.moves}수째. 빈칸 옆 조각을 눌러 밀자.`, `Move ${G.moves}. Tap a piece next to the gap to slide it.`);
+    const nb = card.querySelector(".sp-nb"); if (nb) nb.textContent = st.nums ? L("🔢 번호 끄기", "🔢 Hide numbers") : L("🔢 번호 보기", "🔢 Show numbers");
+    const okN = G.tiles.filter((t, i) => t === i && t !== N - 1).length;
+    card.querySelector(".sp-st").textContent = G.done ? L(`완성! ${G.moves}수`, `Done! ${G.moves} moves`) : L(`${G.moves}수째, 제자리 ${okN}/${N - 1}. 빈칸 옆 조각을 눌러 밀자.`, `Move ${G.moves}, ${okN}/${N - 1} in place. Tap a piece next to the gap to slide it.`);
     card.hidden = false;
   }
   function open() {
@@ -68,7 +71,7 @@
     card.hidden = false;
   }
   K.onBuilt(() => {
-    const css = document.createElement("style"); css.textContent = ".sp-grid{display:grid;gap:2px;width:min(330px,100%);aspect-ratio:1;margin:8px auto;background:#101820;padding:2px;border-radius:8px}#hud #card .sp-t,.sp-t{min-height:0;padding:0;border:0;border-radius:3px;background-color:#22303e;box-shadow:none;aspect-ratio:1;cursor:pointer}#hud #card .sp-t.blank{background:#101820}"; document.head.append(css);
+    const css = document.createElement("style"); css.textContent = ".sp-t.ok{box-shadow:inset 0 0 0 2px #7ee08f}#hud #card .sp-t{color:#fff;font:700 18px/1 sans-serif;text-shadow:0 0 3px #000,0 0 6px #000}.sp-grid{display:grid;gap:2px;width:min(330px,100%);aspect-ratio:1;margin:8px auto;background:#101820;padding:2px;border-radius:8px}#hud #card .sp-t,.sp-t{min-height:0;padding:0;border:0;border-radius:3px;background-color:#22303e;box-shadow:none;aspect-ratio:1;cursor:pointer}#hud #card .sp-t.blank{background:#101820}"; document.head.append(css);
     if (K.fun) K.fun.add({ id: "slidepuzzle", icon: "🧩", cat: "mini", t: ["풍경 밀기 퍼즐", "Scenery slide puzzle"], d: ["지금 보이는 풍경을 섞어 맞추기", "Unscramble the view in front of you"], fn: open, badge: () => st.n ? `${st.n}` : "" });
   });
   K.slidepuzzle = { open, start, move, solved, get game() { return G; }, get state() { return st; } };

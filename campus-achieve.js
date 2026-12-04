@@ -96,6 +96,8 @@
     { id: "todaypuz3", icon: "🧠", t: ["퍼즐 세 날", "Three puzzle days"], d: ["오늘의 퍼즐 다섯 개를 다 푼 날 셋", "Solve all five daily puzzles on 3 days"], xp: 200, goal: 3, val: () => K.todaypuzzle ? K.todaypuzzle.state.allN || 0 : 0 },
     { id: "robovac7", icon: "🤖", t: ["청소기 포획반", "Vacuum wrangler"], d: ["60초에 로봇청소기 일곱 대 잡기", "Catch 7 robot vacuums in one run"], xp: 150, goal: 7, val: () => K.robovac ? K.robovac.state.best : 0 },
     { id: "peg1", icon: "⚪", t: ["외로운 한 알", "The last stone"], d: ["바둑알 뛰어넘기에서 한 알만 남기기", "Leave a single stone in Stone jump"], xp: 120, goal: 1, val: () => K.peg ? K.peg.state.one : 0 },
+    { id: "dots10", icon: "🟦", t: ["화이트보드 지배자", "Whiteboard ruler"], d: ["점 잇기 땅따먹기 열 판 이기기", "Win 10 Dots and boxes games"], xp: 150, goal: 10, val: () => K.dots ? K.dots.state.w : 0 },
+    { id: "runner800", icon: "🏃", t: ["9시 정각 착석", "Seated at 9 sharp"], d: ["등교 달리기 800m", "Run 800m in the Late-for-class dash"], xp: 150, goal: 800, val: () => K.runner ? K.runner.state.best : 0 },
     { id: "gold5", icon: "🥇", t: ["금메달 다섯 개", "Five golds"], d: ["내 기록장에서 금메달 다섯 개", "Earn 5 gold medals in My records"], xp: 200, goal: 5, val: () => K.records && K.records.golds ? K.records.golds() : 0 },
     { id: "postcard5", icon: "✉️", t: ["엽서 수집가", "Postcard collector"], d: ["서로 다른 건물 다섯 곳 앞에서 엽서 만들기", "Make postcards in front of 5 different buildings"], xp: 120, goal: 5, val: () => K.postcard ? K.postcard.state.places.length : 0 },
     { id: "hoops5", icon: "🏀", t: ["연속 다섯 골", "Five in a row"], d: ["농구 골대에 연속 다섯 골", "Sink five baskets in a row"], xp: 120, goal: 5, val: () => K.hoops ? K.hoops.state.best : 0 },

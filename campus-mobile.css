@@ -166,3 +166,13 @@ body.mb-land #card .wr-cv{width:auto;height:calc(100dvh - 170px)}
 body.mb-land #card .cx-cv,body.mb-land #card .cb-cv{width:auto;height:calc(100dvh - 150px);margin-left:8px}
 body.mb-land #card:has(.cx-cv,.cb-cv) .cx-pad,body.mb-land #card:has(.cb-cv) .cb-pad{position:absolute;right:18px;bottom:60px}
 body.mb-land #card:has(.nb-k,.wr-cv,.cx-cv,.cb-cv)>.fact{display:none}
+/* 가로 화면: 마감 막기, 지하 탈출, 사물함, 책탑, 리버시 판을 화면 높이 안에 */
+body.mb-land #card .dl-cv,body.mb-land #card .mz-cv{width:auto;height:calc(100dvh - 150px);margin-left:8px}
+body.mb-land #card .mz-cv{height:calc(100dvh - 190px)}
+body.mb-land #card:has(.mz-cv) .mz-pad{position:absolute;right:18px;bottom:60px}
+body.mb-land #card .tl-b{width:min(100%,calc((100dvh - 190px) * 13 / 15))}
+body.mb-land #card .tl-tray{position:absolute;right:16px;top:64px;width:34px;grid-template-columns:1fr;gap:2px;padding:2px;margin:0}
+body.mb-land #card:has(.tl-tray){width:min(520px,calc(100vw - 32px))}
+body.mb-land #card .rv-g{width:min(100%,calc(100dvh - 190px))}
+body.mb-land #card .hn-p{min-height:calc(100dvh - 300px)}
+body.mb-land #card:has(.dl-cv,.mz-cv,.tl-b,.rv-g,.hn-g)>.fact{display:none}

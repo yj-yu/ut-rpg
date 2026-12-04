@@ -7,7 +7,7 @@
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), items = [], TKEY = window.SCHOOL.id + ".funtab";
   const TABS = [["all", "전체", "All"], ["daily", "오늘", "Today"], ["mini", "미니게임", "Mini games"], ["puzzle", "퍼즐", "Puzzles"], ["out", "밖에서", "Outdoors"], ["grow", "키우기", "Collect"]];
   // 미니게임이 많아 머리 쓰는 것은 퍼즐 탭으로 나눈다(모듈은 cat "mini" 그대로 둬도 됨)
-  const PUZ = new Set(["peg", "reversi", "hanoi", "sokoban", "lightsout", "sudoku", "wires", "maze", "tiles", "nonogram", "slidepuzzle", "wordsearch", "numball", "chosung", "g2048", "sweeper", "memory", "spotdiff", "match3", "omok", "guess"]);
+  const PUZ = new Set(["dots", "peg", "reversi", "hanoi", "sokoban", "lightsout", "sudoku", "wires", "maze", "tiles", "nonogram", "slidepuzzle", "wordsearch", "numball", "chosung", "g2048", "sweeper", "memory", "spotdiff", "match3", "omok", "guess"]);
   const CAT = { advent: "daily", bingo: "daily", fortune: "daily", photohunt: "daily", quiz: "daily", race: "daily", riddle: "daily", plogging: "daily",
     arcade: "mini", band: "mini", sugang: "mini", fireworks: "out", fishing: "out", fourcut: "out", hoops: "out", kite: "out", plane: "out", cattreat: "grow", gacha: "grow", garden: "grow" };
   let tab = "all"; try { tab = localStorage.getItem(TKEY) || "all"; } catch (e) {}

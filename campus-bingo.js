@@ -76,6 +76,8 @@
     { id: "reversi", ev: "reversi", goal: 1, i: "🔄", t: ["리버시 한 판 두기", "Play a reversi game"] },
     { id: "robovac", ev: "robovac", goal: 1, i: "🤖", t: ["로봇청소기 쫓기 한 판", "Chase the robot vacuum once"] },
     { id: "peg", ev: "peg", goal: 1, i: "⚪", t: ["바둑알 뛰어넘기 한 판", "Finish a Stone jump game"] },
+    { id: "dots", ev: "dots", goal: 1, i: "🟦", t: ["점 잇기 땅따먹기 한 판", "Play a Dots and boxes game"] },
+    { id: "runner", ev: "runner", goal: 1, i: "🏃", t: ["등교 달리기 한 판", "Run the Late-for-class dash"] },
     { id: "postcard", ev: "postcard", goal: 1, i: "✉️", t: ["캠퍼스 엽서 한 장", "Make a campus postcard"] },
     { id: "hoop", ev: "hoop", goal: 3, i: "🏀", t: ["농구 골대에 세 골", "Sink three baskets"] },
     { id: "harvest", ev: "harvest", goal: 1, i: "🌱", t: ["텃밭에서 한 번 거두기", "Harvest from the garden"] },

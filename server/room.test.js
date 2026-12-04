@@ -371,7 +371,8 @@ test("word chain links last letters, allows initial sound rule, and ends after 2
   s.tick(900); b.send({ t: "social", kind: "wcSay", w: "스님" }); assert.equal(a.messages.findLast(m => m.kind === "wc").n, 1);
   s.tick(900); a.send({ t: "social", kind: "wcSay", w: "님비" }); s.tick(900); b.send({ t: "social", kind: "wcSay", w: "스님" });
   assert.equal(b.messages.findLast(m => m.kind === "wcNo").why, "used");
-  s.tick(19000); assert.ok(!a.messages.findLast(m => m.kind === "wc").done);
+  assert.equal(a.messages.findLast(m => m.kind === "wc").left, 19000); // 두 번째부터 0.5초씩 짧아진다
+  s.tick(18000); assert.ok(!a.messages.findLast(m => m.kind === "wc").done);
   s.tick(1500); const d = a.messages.findLast(m => m.kind === "wc");
   assert.ok(d.done); assert.equal(d.n, 2); assert.deepEqual(d.by, { 나: 1, 가: 1 });
 });
@@ -395,8 +396,21 @@ test("catch ball chains catches within the window and drops on a miss", () => {
   a.send({ t: "social", kind: "throw", to: b.member.id });
   assert.ok(b.messages.findLast(m => m.kind === "ball").throw);
   b.send({ t: "social", kind: "catch" }); assert.equal(s.room.ball.combo, 0); // 너무 일찍
-  s.tick(1000); b.send({ t: "social", kind: "catch" }); assert.equal(a.messages.findLast(m => m.kind === "ball").combo, 1);
+  s.tick(1000); b.send({ t: "social", kind: "catch" }); assert.equal(a.messages.findLast(m => m.kind === "ball").combo, 1); assert.equal(a.messages.findLast(m => m.kind === "ball").score, 3); // 10m는 1+2점
   b.send({ t: "social", kind: "throw", to: a.member.id }); s.tick(2700);
   const d = c.messages.findLast(m => m.kind === "ball");
   assert.ok(d.drop); assert.equal(d.combo, 1); assert.equal(d.name, "가"); assert.equal(s.room.ball, null);
+});
+
+test("golden bell OX series keeps the circles, knocks out wrong answers and ends after five", () => {
+  const s = scene(), a = s.enter("출제"), b = s.enter("비"), c = s.enter("씨"); a.pose(0, 0); b.pose(-7, 0); c.pose(7, 0);
+  const q = { t: "문장", en: "Line" }, ask = ok => a.send({ t: "social", kind: "oxStart", q, real: q, ok, series: true });
+  ask(true); assert.equal(c.messages.findLast(m => m.kind === "ox").round, 1);
+  s.tick(15100); let d = c.messages.findLast(m => m.kind === "ox");
+  assert.deepEqual(d.alive, ["비"]); assert.ok(!d.final);
+  a.pose(50, 50); s.tick(3000); ask(false); // 출제자가 움직여도 동그라미는 처음 자리
+  assert.equal(c.messages.findLast(m => m.kind === "ox").x, 0);
+  c.pose(-7, 0); s.tick(15100); d = c.messages.findLast(m => m.kind === "ox");
+  assert.deepEqual(d.alive, []); assert.ok(d.final); assert.equal(s.room.oxSet, null); // 비는 틀렸고 씨는 이미 탈락
+  ask(true); assert.equal(s.room.ox, null); // 끝난 뒤 바로 또 열 수 없다(45초)
 });

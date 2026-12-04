@@ -177,8 +177,8 @@ body.mb-land #card .rv-g{width:min(100%,calc(100dvh - 190px))}
 body.mb-land #card .hn-p{min-height:calc(100dvh - 300px)}
 body.mb-land #card:has(.dl-cv,.mz-cv,.tl-b,.rv-g,.hn-g)>.fact{display:none}
 /* 가로 화면: 물풍선, 카드 골프, 사목, 점 잇기, 의자, 음료, 낱말 맞히기 */
-body.mb-land #card .ws-g:has(.ws-c){width:100%!important;flex-wrap:nowrap;gap:6px}
-body.mb-land #hud:has(#card:not([hidden])) #card:has(.ws-c){width:min(600px,calc(100vw - 32px))}
+body.mb-land #card .wt-g{width:100%;flex-wrap:nowrap;gap:6px}
+body.mb-land #hud:has(#card:not([hidden])) #card:has(.wt-g){width:min(600px,calc(100vw - 32px))}
 body.mb-land #hud:has(#card:not([hidden])) #card:has(.bw2-g){width:min(700px,calc(100vw - 32px))}
 body.mb-land #card .bw2-g{display:inline-grid;vertical-align:top;width:min(calc(50% - 8px),calc(100dvh - 200px));margin:4px}
 body.mb-land #card:has(.bw2-g){text-align:center}
@@ -192,5 +192,5 @@ body.mb-land #hud:has(#card:not([hidden])) #card:has(.wd-g){width:min(700px,calc
 body.mb-land #card .wd-g{margin:4px 0 0 8px}
 body.mb-land #card .wd-t{width:30px;height:30px}
 body.mb-land #card .wd-kb{position:absolute;right:18px;top:120px;width:calc(100% - 300px);max-width:400px}
-body.mb-land #card:has(.bw2-g,.cg-t,.c4-g,.dt-g,.oc-g,.ws-c,.wd-g)>.fact{display:none}
+body.mb-land #card:has(.bw2-g,.cg-t,.c4-g,.dt-g,.oc-g,.wt-g,.wd-g)>.fact{display:none}
 body.mb-land #card:has(.bw2-g)>h2{text-align:left}

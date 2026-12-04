@@ -31,6 +31,8 @@
     let msg = L(`📣 ${n}단계까지 따라 했다`, `📣 You kept up for ${n} level${n === 1 ? "" : "s"}`);
     if (n > st.best) { st.best = n; if (n >= 3) msg += L(" (최고)", " (best)"); }
     if (st.day !== today && n >= 1) { st.day = today; const xp = Math.min(80, 10 + n * 8); K.rpg.addXP(xp, L("응원 따라하기", "Cheer along")); msg += ` +${xp} XP`; }
+    const CH = K.lore && K.lore.cheer, calls = CH && (CH.calls || []).filter(o => o && o.t);
+    if (n >= 3 && calls && calls.length) msg += `  ${calls[Math.floor(Math.random() * calls.length)].t}`;
     save(); K.toast(msg, n >= 8); K.emit("cheer", { n }); K.audio?.blip?.(180, .2); draw();
   }
   function stop() { if (G) { G.timers.forEach(clearTimeout); if (!G.over && G.seq.length > 1) end(); } G = null; }
@@ -39,7 +41,8 @@
   function draw() {
     const card = document.getElementById("card"); if (!card || !G) return;
     if (!css) { css = true; const s = document.createElement("style"); s.textContent = ".ch-st{text-align:center;font-size:15px;margin:4px 0;min-height:20px}.ch-g{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:8px;width:min(270px,72vw);aspect-ratio:1;margin:8px auto}#hud #card .ch-p,.ch-p{min-height:0;padding:0;border-radius:18px;font-size:34px;border:0;opacity:.55;transition:opacity .08s,transform .08s;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center}#hud #card .ch-p.on{opacity:1;transform:scale(1.08)}.ch-p small{font-size:10px;color:#fff}.ch-c{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:center;font-size:12.5px;text-align:center;opacity:.85}"; document.head.append(s); }
-    card.innerHTML = `<h2>📣 ${L("응원 따라하기", "Cheer along")}</h2><div class="ch-st"></div><div class="ch-g"></div><div class="row"></div>`;
+    const CH = K.lore && K.lore.cheer;
+    card.innerHTML = `<h2>📣 ${L("응원 따라하기", "Cheer along")}</h2>${CH && CH.n ? `<div class="fact" style="text-align:center;opacity:.85">${String(CH.n).replace(/[&<>]/g, "")}${CH.d ? `<br><small>${String(CH.d).replace(/[&<>]/g, "")}</small>` : ""}</div>` : ""}<div class="ch-st"></div><div class="ch-g"></div><div class="row"></div>`;
     const g = card.querySelector(".ch-g"), at = [[1, 2], [2, 1], [2, 3], [3, 2]];
     PADS.forEach((p, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "ch-p"; b.style.background = p[1]; b.style.gridRow = at[i][0]; b.style.gridColumn = at[i][1]; b.innerHTML = `${p[0]}<small></small>`; b.lastChild.textContent = L(p[2], p[3]); b.onpointerdown = e => { e.preventDefault(); press(i); }; b.onclick = e => { if (e.detail === 0) press(i); }; g.append(b); });
     const c = document.createElement("div"); c.className = "ch-c"; c.textContent = L(`최고 ${st.best}단계`, `Best: level ${st.best}`); g.append(c);

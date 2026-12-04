@@ -320,3 +320,15 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #hud #campus-ball[hidden]{display:none}
 #hud #campus-ball.cb-ready{background:#e9a52c;color:#1b1b1b;animation:cbpulse .5s ease-in-out infinite alternate}
 @keyframes cbpulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.08)}}
+/* campus-roomgames.js 🙌 창의 🎲 같이 놀기 접는 칸 */
+#campus-social .cs-games{margin-top:6px}
+#campus-social .cs-games-h{width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.1);color:#fff;font-weight:700;cursor:pointer;min-height:38px}
+#campus-social .cs-games-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#campus-social .cs-games-b[hidden]{display:none}
+#campus-social .cs-games-b button{flex:1;min-width:calc(33% - 6px);padding:8px;border-radius:10px;border:0;background:#2f6fd6;color:#fff;font-weight:600;cursor:pointer;min-height:40px}
+#campus-social .cs-row{flex-wrap:nowrap}#campus-social .cs-row button:not(.cs-x){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){#campus-social .cs-row button:not(.cs-x){font-size:13px;padding:8px 4px}}
+/* campus-again.js 한 판 더 카드 */
+#campus-again{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:8px;background:rgba(20,28,40,.95);color:#fff;border:1px solid #7ed957;border-radius:999px;padding:6px 8px 6px 14px;box-shadow:0 4px 16px rgba(0,0,0,.4);font-size:14px;max-width:calc(100vw - 24px)}
+#campus-again button{padding:7px 14px;border-radius:999px;border:0;background:#4caf50;color:#fff;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+#campus-again button.ag-no{background:rgba(255,255,255,.14);padding:7px 10px}

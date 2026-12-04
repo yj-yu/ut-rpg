@@ -31,7 +31,21 @@
     audio: "settings", season: "settings"
   };
   Object.assign(MAP, UI.cats || {});
-  const PIN = (UI.pin || []).slice(0, 2).map(id => "hx-" + id);
+  // 학교마다 줄에 바로 꺼내 두는 대표 놀이(그 학교다운 것). school.js의 SCHOOL.ui.pin이 있으면 그쪽이 먼저다.
+  const SIGNATURE = {
+    kyungpook: ["tales"], pnu: ["cheer"], chonnam: ["tales"], jbnu: ["cook"], chungnam: ["tales"], kangwon: ["fishing"],
+    gnu: ["fireworks"], cbnu: ["garden"], jejunu: ["kite"], uos: ["skyline"], seoultech: ["wires"], pknu: ["fishing"],
+    inu: ["skyline"], kmou: ["fishing", "yacht"], kongju: ["quiz"], changwon: ["tales"], kumoh: ["climb"], hanbat: ["robovac"],
+    gknu: ["tales"], kunsan: ["fishing"], mokpo: ["fishing"], sunchon: ["garden"], ut: ["arcade"], hknu: ["garden"],
+    mmu: ["fishing", "yacht"], knue: ["quiz"], knsu: ["race", "hoops"], gist: ["wires"], dgist: ["robovac"], unist: ["wires"]
+  };
+  // 줄에 꺼낸 놀이의 짧은 이름(줄 칸이 좁아서)
+  const SHORT = {
+    tales: ["이야기", "Stories"], yacht: ["요트", "Yacht"], cheer: ["응원", "Cheer"], cook: ["배식 알바", "Cafeteria"], fireworks: ["불꽃놀이", "Fireworks"],
+    garden: ["텃밭", "Garden"], kite: ["연날리기", "Kite"], skyline: ["스카이라인", "Skyline"], wires: ["전선 잇기", "Wires"], quiz: ["OX 퀴즈", "OX quiz"],
+    climb: ["계단", "Stairs"], robovac: ["로봇청소기", "Robovac"], arcade: ["셔틀 잡기", "Shuttle"], race: ["달리기", "Race"], hoops: ["농구", "Hoops"], fishing: ["낚시", "Fishing"]
+  };
+  const PIN = (UI.pin || SIGNATURE[S.id] || []).slice(0, 2).map(id => "hx-" + id);
   const sections = { play: [], together: [], me: [], settings: [] };
 
   /* 학교 색 입히기 */
@@ -63,6 +77,7 @@
     for (const k in catBtn) { const on = k === cat; catBtn[k].classList.toggle("on", on); catBtn[k].setAttribute("aria-expanded", String(on)); }
     const [, icon, label] = CATS.find(c => c[0] === cat);
     panel.querySelector(".dk-ti").textContent = icon + " " + label;
+    mascotLine();
     for (const k in grids) grids[k].hidden = k !== cat;
     // 갈래에 딸린 덧붙임 칸(휴대폰 설정 같은 것)은 열 때마다 새로 채운다
     const extra = panel.querySelector(".dk-extra"); extra.replaceChildren();
@@ -80,6 +95,15 @@
     panel.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
     panel.style.setProperty("--tail", Math.max(14, Math.min(w - 14, r.left + r.width / 2 - parseFloat(panel.style.left))) + "px");
   }
+  function mascotLine() {
+    const foot = panel.querySelector(".dk-foot"), M = S.mascot, lines = (M && M.lines) || [];
+    if (!M || !M.emoji || !lines.length) { foot.hidden = true; return; }
+    const ln = lines[Math.floor(Math.random() * lines.length)], nm = (M.name || [])[I.lang === "en" ? 1 : 0] || "";
+    foot.replaceChildren();
+    const e = document.createElement("span"); e.className = "dk-fe"; e.textContent = M.emoji;
+    const t = document.createElement("span"); t.textContent = (nm ? nm + ": " : "") + (Array.isArray(ln) ? ln[I.lang === "en" ? 1 : 0] || ln[0] : ln);
+    foot.append(e, t); foot.hidden = false;
+  }
   function badges() {
     for (const [k] of CATS) {
       const g = grids[k]; if (!g) continue;
@@ -94,7 +118,7 @@
       if ($(hid)) continue;
       const it = K.fun?.items.find(x => "hx-" + x.id === hid);
       if (!it) { left = true; continue; }
-      const b = mk(hid, it.icon, L(it.t[0], it.t[1]).replace(/\s*\(.*\)$/, "").slice(0, 6), () => it.fn()); b.title = L(it.t[0], it.t[1]);
+      const sh = SHORT[it.id], b = mk(hid, it.icon, sh ? L(sh[0], sh[1]) : L(it.t[0], it.t[1]).replace(/\s*\(.*\)$/, "").split(" ").pop(), () => it.fn()); b.title = L(it.t[0], it.t[1]);
       bar.insertBefore(b, catBtn.play || null);
     }
     return left;
@@ -133,6 +157,20 @@
     for (const [k] of CATS) { const g = document.createElement("div"); g.className = "dk-grid"; g.dataset.cat = k; g.hidden = true; grids[k] = g; panel.append(g); }
     const empty = document.createElement("p"); empty.className = "dk-empty"; empty.textContent = L("아직 여기 기능이 없어요", "Nothing here yet"); panel.append(empty);
     const extra = document.createElement("div"); extra.className = "dk-extra"; panel.append(extra);
+    // 판 아래 학교 상징물 한마디(학교마다 다른 말, 열 때마다 바뀜)
+    const foot = document.createElement("div"); foot.className = "dk-foot"; foot.hidden = true; panel.append(foot);
+    // 학교 이름 표: 판 머리 오른쪽
+    if (S.short) { const tag = document.createElement("span"); tag.className = "dk-school"; tag.textContent = (I.lang === "en" ? S.short[1] : S.short[0]) || ""; head.insertBefore(tag, x); }
+    // 내 생활 갈래 맨 앞: 우리 학교(이야기 길, 상징물)
+    sections.me.unshift([L("우리 학교", "Our campus"), (g, mk) => {
+      if (K.tales?.open) g.append(mk("dk-tales", "📜", L("우리 학교 이야기", "Campus stories"), () => K.tales.open()));
+      const M = S.mascot;
+      if (M && M.emoji) {
+        const nm = (M.name || [])[I.lang === "en" ? 1 : 0] || L("상징물", "Mascot"), met = K.mascots?.met?.(), tot = K.mascots?.total;
+        g.append(mk("dk-mascot", M.emoji, nm + (tot ? " " + (met || 0) + "/" + tot : ""), () => K.toast?.(M.emoji + " " + ((M.about || [])[I.lang === "en" ? 1 : 0] || nm), true)));
+      }
+      if (K.travel?.open) g.append(mk("dk-passport", "🛂", L("다른 학교로 여행", "Visit other campuses"), () => K.travel.open()));
+    }]);
     // 설정 갈래 기본 칸: 설정 창, 조작법, 언어
     sections.settings.unshift([L("게임", "Game"), (g, mk) => {
       if ($("hx-more")) g.append(mk("dk-settings", "🛠️", L("설정 창", "Settings"), () => $("hx-more").click()));

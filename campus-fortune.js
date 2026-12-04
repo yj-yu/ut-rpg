@@ -30,14 +30,17 @@
     const d = dkey(); if (cache && cache.d === d) return cache;
     if (st.day !== d) { st.day = d; st.seen = 0; st.lucky = 0; save(); }
     const r = seeded(hash(SID + ":fortune:" + d)), inb = K.buildings.filter(B => B.b.in && B.b.n);
-    cache = { d, stars: 3 + Math.floor(r() * 3), line: LINES[Math.floor(r() * LINES.length)], item: ITEMS[Math.floor(r() * ITEMS.length)], B: inb.length ? inb[Math.floor(r() * inb.length)] : null, num: 1 + Math.floor(r() * 9) };
+    // 학교 운세(content/lore.json fortune)가 있으면 절반쯤은 학교 문장, 학교 물건
+    const FL = (K.lore && K.lore.fortune) || {}, sl = (FL.lines || []).filter(o => o && o.t).map(o => [o.t, o.t]), si = (FL.items || []).filter(o => o && o.n).map(o => [o.i || "🎁", o.n, o.n, 1]);
+    const lp = sl.length && r() < .5 ? sl : LINES, ip = si.length && r() < .5 ? si : ITEMS;
+    cache = { d, stars: 3 + Math.floor(r() * 3), line: lp[Math.floor(r() * lp.length)], item: ip[Math.floor(r() * ip.length)], B: inb.length ? inb[Math.floor(r() * inb.length)] : null, num: 1 + Math.floor(r() * 9) };
     return cache;
   }
   function open() {
     const card = document.getElementById("card"); if (!card) return;
     const f = today(); if (!st.seen) { st.seen = 1; st.n++; save(); }
     const bn = f.B ? L(f.B.b.n, f.B.b.en || f.B.b.n) : "";
-    card.innerHTML = `<h2>🥠 ${L("오늘의 캠퍼스 운세", "Today's campus fortune")}</h2><div class="fact" style="text-align:center;font-size:22px;letter-spacing:3px">${"★".repeat(f.stars)}${"☆".repeat(5 - f.stars)}</div><div class="fact ft-line"></div><div class="fact ft-b"></div><div class="fact">${f.item[0]} ${L(`행운의 물건: ${f.item[1]}, 행운의 숫자 ${f.num}`, `Lucky item: ${f.item[2].toLowerCase()}, lucky number ${f.num}`)}</div><div class="fact"><small>${L("같은 날 이 캠퍼스 사람들은 모두 같은 운세를 받는다.", "Everyone on this campus gets the same fortune today.")}</small></div><div class="row"></div>`;
+    card.innerHTML = `<h2>🥠 ${L("오늘의 캠퍼스 운세", "Today's campus fortune")}</h2><div class="fact" style="text-align:center;font-size:22px;letter-spacing:3px">${"★".repeat(f.stars)}${"☆".repeat(5 - f.stars)}</div><div class="fact ft-line"></div><div class="fact ft-b"></div><div class="fact">${f.item[0]} ${L(`행운의 물건: ${f.item[1]}, 행운의 숫자 ${f.num}`, `Lucky item: ${(f.item[3] ? f.item[2] : f.item[2].toLowerCase())}, lucky number ${f.num}`)}</div><div class="fact"><small>${L("같은 날 이 캠퍼스 사람들은 모두 같은 운세를 받는다.", "Everyone on this campus gets the same fortune today.")}</small></div><div class="row"></div>`;
     card.querySelector(".ft-line").textContent = "📜 " + L(f.line[0], f.line[1]);
     card.querySelector(".ft-b").textContent = f.B ? "🏛️ " + (st.lucky ? L(`행운의 건물 ${bn}: 오늘 기운을 받았다 ✔`, `Lucky building ${bn}: luck collected ✔`) : L(`행운의 건물: ${bn}. 가까이 가면 기운을 받는다.`, `Lucky building: ${bn}. Walk up to it to collect the luck.`)) : "";
     const c = document.createElement("button"); c.type = "button"; c.id = "c-close"; c.textContent = L("닫기", "Close"); c.onclick = () => K.closeCard(); card.querySelector(".row").append(c);

@@ -35,8 +35,8 @@ const { chromium } = require("playwright");
     await a.page.keyboard.press("KeyC");
     await until(b.page, () => window.__g.catchball.combo === 2); await until(a.page, () => window.__g.catchball.combo === 2);
     await a.page.evaluate(ib => window.__g.catchball.throwTo(ib), ib); // b는 안 잡는다
-    await until(a.page, () => document.getElementById("toasts").innerText.includes("2번 이었어요"), null, 10000).catch(async e => { console.log("a toasts:", await a.page.evaluate(() => document.getElementById("toasts").innerText.replace(/\n/g, " / ")), await a.page.evaluate(() => JSON.stringify([window.__g.catchball.holder, window.__g.net.id]))); throw e; });
-    console.log("ok: combo 2 then drop");
+    await until(a.page, () => document.getElementById("toasts").innerText.includes("다 같이 2번"), null, 10000).catch(async e => { console.log("a toasts:", await a.page.evaluate(() => document.getElementById("toasts").innerText.replace(/\n/g, " / ")), await a.page.evaluate(() => JSON.stringify([window.__g.catchball.holder, window.__g.net.id]))); throw e; });
+    console.log("ok: combo 2 then drop", (await a.page.evaluate(() => document.getElementById("toasts").innerText)).split("\n").filter(x => x.includes("점")).slice(-1)[0]);
     if (a.errors.length || b.errors.length) throw Error(a.errors.concat(b.errors).join("\n"));
     ok = true; console.log("PASS catchballtest");
   } catch (e) { console.log("FAIL catchballtest", e); }

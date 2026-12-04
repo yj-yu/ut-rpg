@@ -1,6 +1,6 @@
 /* campus-catchball.js: 같은 방 캐치볼. 🙌 창 사람 줄의 ⚾(20m 안 사람에게만)로 공을 던지면 공이 포물선을 그리며 날아간다.
    받는 사람은 공이 도착하면 화면 가운데 "🧤 잡기" 단추나 C 키로 잡는다(던지고 0.9~2.6초 사이). 잡으면 그 사람이 다음 사람에게 던질 수 있고, 몇 번 이어졌는지 센다.
-   놓치면 끝. 5번 넘게 이으면 함께한 사람 모두 8XP(하루 3번). 공 메시 하나(처음 쓸 때 만든다).
+   잡을 때마다 1점 + 던진 거리 5m마다 1점(서버가 잰다). 놓치면 끝. 5번 넘게 잇거나 12점이 넘으면 함께한 사람 모두 8XP(하루 3번). 공 메시 하나(처음 쓸 때 만든다).
    서버: room.js social throw {to}, catch → kind "ball" {throw|caught|drop}. 시험: tests/catchballtest.js */
 window.KRPG.onBuilt(K => {
   "use strict";
@@ -10,7 +10,7 @@ window.KRPG.onBuilt(K => {
   const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
   const net = () => (K.net && K.net.online ? K.net : null), me = () => net() && net().id;
   const gy = (x, z) => (K.walkHeightAt ? K.walkHeightAt(x, z) : 0) || 0;
-  const B = { holder: "", to: "", fly: null, combo: 0, sent: 0 };
+  const B = { holder: "", to: "", fly: null, combo: 0, score: 0, sent: 0 };
   let ball = null;
   function mesh() {
     if (ball) return ball;
@@ -36,20 +36,22 @@ window.KRPG.onBuilt(K => {
       return;
     }
     if (m.caught) {
-      B.fly = null; B.to = ""; B.holder = String(m.by || ""); B.combo = Number(m.combo) || 0; chip.hidden = true;
+      B.fly = null; B.to = ""; B.holder = String(m.by || ""); B.combo = Number(m.combo) || 0; B.score = Number(m.score) || 0; chip.hidden = true;
+      const far = Number(m.d) >= 15 ? L(` 🎯 ${Math.round(m.d)}m 장거리!`, ` 🎯 ${Math.round(m.d)} m long throw!`) : "";
       K.audio?.blip(m.by === me() ? 1100 : 800, .05, "square", .04, 0);
-      if (m.by === me()) K.toast(L(`🧤 잡았다! ${B.combo}번째. 🙌 창에서 다음 사람에게 ⚾`, `🧤 Caught! That's ${B.combo}. Throw to someone next with ⚾ in the 🙌 panel`));
-      else if (B.combo >= 3) K.toast(L(`⚾ ${String(m.name || "").slice(0, 20)}님이 잡았어요 (${B.combo}번째)`, `⚾ ${String(m.name || "").slice(0, 20)} caught it (${B.combo})`));
+      if (m.by === me()) K.toast(L(`🧤 잡았다! ${B.combo}번째, ${B.score}점.${far} 멀리 던질수록 점수가 커요`, `🧤 Caught! ${B.combo} in a row, ${B.score} points.${far} Longer throws score more`));
+      else if (B.combo >= 3 || far) K.toast(L(`⚾ ${String(m.name || "").slice(0, 20)}님이 잡았어요 (${B.combo}번째, ${B.score}점)${far}`, `⚾ ${String(m.name || "").slice(0, 20)} caught it (${B.combo}, ${B.score} pts)${far}`));
       return;
     }
     if (m.drop) {
-      const combo = Number(m.combo) || 0, was = !!(B.fly || B.holder);
-      Object.assign(B, { holder: "", to: "", fly: null, combo: 0 }); chip.hidden = true; if (ball) ball.visible = false;
+      const combo = Number(m.combo) || 0, score = Number(m.score) || 0, was = !!(B.fly || B.holder);
+      Object.assign(B, { holder: "", to: "", fly: null, combo: 0, score: 0 }); chip.hidden = true; if (ball) ball.visible = false;
       if (!was) return;
-      if (Array.isArray(m.ids) && m.ids.includes(me())) { const o = load(); o.best = Math.max(o.best, combo); if (combo >= 5 && o.n < 3) { o.n++; K.rpg && K.rpg.addXP(8, L("캐치볼", "Catch ball")); } save(o); }
+      let rec = false;
+      if (Array.isArray(m.ids) && m.ids.includes(me())) { const o = load(); rec = score >= 5 && score > (o.bestScore || 0); o.best = Math.max(o.best, combo); o.bestScore = Math.max(o.bestScore || 0, score); if ((combo >= 5 || score >= 12) && o.n < 3) { o.n++; K.rpg && K.rpg.addXP(8, L("캐치볼", "Catch ball")); } save(o); }
       const who = String(m.name || "").slice(0, 20);
       const msg = m.why === "idle" ? L(`⚾ 공이 한참 멈춰서 캐치볼을 끝냈어요. ${combo}번 이었어요`, `⚾ The ball sat still too long, so catch ended. ${combo} in a row`)
-        : L(`⚾ ${who}님 쪽에서 공이 떨어졌어요. 다 같이 ${combo}번 이었어요`, `⚾ The ball dropped near ${who}. ${combo} catches in a row together`);
+        : L(`⚾ ${who}님 쪽에서 공이 떨어졌어요. 다 같이 ${combo}번, ${score}점`, `⚾ The ball dropped near ${who}. ${combo} catches, ${score} points together`) + (rec ? L(" 🎉 내 최고 점수!", " 🎉 My best score!") : "");
       K.toast(msg); if (combo >= 3) K.chat?.sys?.(msg);
     }
   });
@@ -77,10 +79,11 @@ window.KRPG.onBuilt(K => {
   (K.peerActions = K.peerActions || []).push((row, id, peer) => {
     if (!peer || !peer.position || Math.hypot(peer.position.x - K.player.pos.x, peer.position.z - K.player.pos.z) > 20) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "cs-ball"; b.textContent = "⚾";
-    b.title = L("공 던지기(캐치볼)", "Throw the ball (catch)");
+    const dd = Math.round(Math.hypot(peer.position.x - K.player.pos.x, peer.position.z - K.player.pos.z)); b.textContent = `⚾ ${dd}m`;
+    b.title = L("공 던지기(캐치볼). 멀리 던질수록 점수가 크다", "Throw the ball (catch). Longer throws score more");
     b.onclick = e => { e.stopPropagation(); throwTo(id); K.social && K.social.close && K.social.close(); };
     row.append(b);
   });
-  K.catchball = { throwTo, catchNow, get combo() { return B.combo; }, get holder() { return B.holder; }, get incoming() { return B.to === me() && !!B.fly; } };
+  K.catchball = { throwTo, catchNow, get combo() { return B.combo; }, get score() { return B.score; }, get holder() { return B.holder; }, get incoming() { return B.to === me() && !!B.fly; } };
   (K.helpLines = K.helpLines || []).push(L("🙌 창 사람 줄의 ⚾로 20m 안 사람에게 공을 던진다. 받는 사람은 공이 오면 🧤 잡기나 C. 몇 번 이어지는지 함께 센다.", "⚾ in a person's row in the 🙌 panel throws them the ball (within 20 m). Catch with 🧤 or C when it lands and see how long you can keep it going."));
 });

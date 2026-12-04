@@ -70,28 +70,28 @@
   }
   function paint() {
     const card = document.getElementById("card"); if (!G || !card) return;
-    card.querySelectorAll(".ws-c").forEach((el, i) => {
+    card.querySelectorAll(".wt-c").forEach((el, i) => {
       const c = G.cups[i], full = c.length === CAP && run(c) === CAP;
-      el.className = "ws-c" + (G.sel === i ? " sel" : "") + (full ? " done" : "") + (G.hi && (G.hi[0] === i || G.hi[1] === i) ? (G.hi[0] === i ? " hf" : " ht") : "");
+      el.className = "wt-c" + (G.sel === i ? " sel" : "") + (full ? " done" : "") + (G.hi && (G.hi[0] === i || G.hi[1] === i) ? (G.hi[0] === i ? " hf" : " ht") : "");
       el.innerHTML = c.map(v => `<i style="background:${COL[v]}"></i>`).reverse().join("");
       el.setAttribute("aria-label", L(`${i + 1}번 컵: `, `Cup ${i + 1}: `) + (c.length ? c.slice().reverse().map(v => L(NAME[v][0], NAME[v][1])).join(", ") : L("빈 컵", "empty")));
     });
-    const s = card.querySelector(".ws-s"); if (s) s.textContent = G.over ? L(`다 나눴다! ${G.moves}번`, `All sorted! ${G.moves} pours`) : L(`부은 수 ${G.moves}`, `Pours ${G.moves}`);
-    const h = card.querySelector(".ws-h"); if (h) { h.textContent = `💡 ${G.hints}`; h.disabled = G.over || !G.hints; }
-    const u = card.querySelector(".ws-u"); if (u) u.disabled = G.over || !G.hist.length;
+    const s = card.querySelector(".wt-s"); if (s) s.textContent = G.over ? L(`다 나눴다! ${G.moves}번`, `All sorted! ${G.moves} pours`) : L(`부은 수 ${G.moves}`, `Pours ${G.moves}`);
+    const h = card.querySelector(".wt-h"); if (h) { h.textContent = `💡 ${G.hints}`; h.disabled = G.over || !G.hints; }
+    const u = card.querySelector(".wt-u"); if (u) u.disabled = G.over || !G.hist.length;
   }
-  function onKey(e) { if (G && document.querySelector("#card .ws-g") && (e.key === "z" || e.key === "Z")) { undo(); e.preventDefault(); e.stopPropagation(); } }
+  function onKey(e) { if (G && document.querySelector("#card .wt-g") && (e.key === "z" || e.key === "Z")) { undo(); e.preventDefault(); e.stopPropagation(); } }
   function draw() {
     const card = document.getElementById("card"); if (!card || !G) return;
-    if (!css) { css = true; const s = document.createElement("style"); s.textContent = ".ws-g{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 8px;width:min(330px,90vw);margin:6px auto;padding-top:12px}#hud #card .ws-c{width:44px;height:122px;min-height:0;padding:3px 3px 4px;display:flex;flex-direction:column;justify-content:flex-end;gap:0;border:2px solid #cfe3f0;border-top:0;border-radius:0 0 14px 14px;background:rgba(255,255,255,.08);box-shadow:none;transition:transform .1s;overflow:hidden}#hud #card .ws-c.sel{transform:translateY(-10px);border-color:#ffd447}#hud #card .ws-c.done{border-color:#7fdc9a}#hud #card .ws-c.hf{border-color:#6cf;transform:translateY(-6px)}#hud #card .ws-c.ht{border-color:#6cf;border-style:dashed}.ws-c i{display:block;height:27px;flex:none}.ws-c i:last-child{border-radius:0 0 10px 10px}.ws-s{text-align:center;font-size:13px;min-height:18px}.ws-lv{display:flex;gap:4px;justify-content:center}#hud #card .ws-lv button{min-height:30px;padding:2px 10px}#hud #card .ws-lv button.sel{background:#ffd447;color:#222}"; document.head.append(s); }
+    if (!css) { css = true; const s = document.createElement("style"); s.textContent = ".wt-g{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 8px;width:min(330px,90vw);margin:6px auto;padding-top:12px}#hud #card .wt-c{width:44px;height:122px;min-height:0;padding:3px 3px 4px;display:flex;flex-direction:column;justify-content:flex-end;gap:0;border:2px solid #cfe3f0;border-top:0;border-radius:0 0 14px 14px;background:rgba(255,255,255,.08);box-shadow:none;transition:transform .1s;overflow:hidden}#hud #card .wt-c.sel{transform:translateY(-10px);border-color:#ffd447}#hud #card .wt-c.done{border-color:#7fdc9a}#hud #card .wt-c.hf{border-color:#6cf;transform:translateY(-6px)}#hud #card .wt-c.ht{border-color:#6cf;border-style:dashed}.wt-c i{display:block;height:27px;flex:none}.wt-c i:last-child{border-radius:0 0 10px 10px}.wt-s{text-align:center;font-size:13px;min-height:18px}.wt-lv{display:flex;gap:4px;justify-content:center}#hud #card .wt-lv button{min-height:30px;padding:2px 10px}#hud #card .wt-lv button.sel{background:#ffd447;color:#222}"; document.head.append(s); }
     if (!keyOn) { keyOn = true; addEventListener("keydown", onKey, true); }
-    card.innerHTML = `<h2>🥤 ${L("카페 알바 음료 나누기", "Cafe drink sort")}</h2><div class="fact"><small>${L("컵을 누르고 다른 컵을 누르면 맨 위 음료를 붓는다. 빈 컵이나 같은 음료 위에만. 컵마다 한 가지로 채우면 끝.", "Tap a cup, then another to pour the top drink. Only onto an empty cup or the same drink. Fill each cup with one kind.")}</small></div><div class="ws-lv"></div><div class="ws-s"></div><div class="ws-g"></div><div class="row"></div>`;
-    const lvb = card.querySelector(".ws-lv");
+    card.innerHTML = `<h2>🥤 ${L("카페 알바 음료 나누기", "Cafe drink sort")}</h2><div class="fact"><small>${L("컵을 누르고 다른 컵을 누르면 맨 위 음료를 붓는다. 빈 컵이나 같은 음료 위에만. 컵마다 한 가지로 채우면 끝.", "Tap a cup, then another to pour the top drink. Only onto an empty cup or the same drink. Fill each cup with one kind.")}</small></div><div class="wt-lv"></div><div class="wt-s"></div><div class="wt-g"></div><div class="row"></div>`;
+    const lvb = card.querySelector(".wt-lv");
     [L("쉬움", "Easy"), L("보통", "Normal"), L("어려움", "Hard")].forEach((t, k) => { const b = document.createElement("button"); b.type = "button"; b.className = "ghost" + (k === G.lv ? " sel" : ""); b.textContent = t; b.onclick = () => start({ lv: k }); lvb.append(b); });
-    const g = card.querySelector(".ws-g"); G.cups.forEach((_, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "ws-c"; b.onclick = () => tap(i); g.append(b); });
+    const g = card.querySelector(".wt-g"); G.cups.forEach((_, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "wt-c"; b.onclick = () => tap(i); g.append(b); });
     const row = card.querySelector(".row");
-    const u = document.createElement("button"); u.type = "button"; u.className = "ghost ws-u"; u.textContent = L("↩ 되돌리기", "↩ Undo"); u.onclick = undo; row.append(u);
-    const h = document.createElement("button"); h.type = "button"; h.className = "ghost ws-h"; h.title = L("도움말", "Hint"); h.onclick = hint; row.append(h);
+    const u = document.createElement("button"); u.type = "button"; u.className = "ghost wt-u"; u.textContent = L("↩ 되돌리기", "↩ Undo"); u.onclick = undo; row.append(u);
+    const h = document.createElement("button"); h.type = "button"; h.className = "ghost wt-h"; h.title = L("도움말", "Hint"); h.onclick = hint; row.append(h);
     const n = document.createElement("button"); n.type = "button"; n.textContent = L("새 판", "New"); n.onclick = () => start({ lv: G.lv }); row.append(n);
     const x = document.createElement("button"); x.type = "button"; x.id = "c-close"; x.textContent = L("닫기", "Close"); x.onclick = () => { G = null; K.closeCard(); }; row.append(x);
     paint(); card.hidden = false;

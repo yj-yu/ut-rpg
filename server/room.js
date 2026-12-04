@@ -112,7 +112,7 @@ export class Room {
   ballDrop(why) {
     const b = this.ball; this.ball = null;
     const t = this.peers.get(b.to);
-    this.broadcast({ t: "social", kind: "ball", drop: true, by: b.to, name: t ? t.name : "", combo: b.combo, why, ids: [...b.ids].slice(0, 30) });
+    this.broadcast({ t: "social", kind: "ball", drop: true, by: b.to, name: t ? t.name : "", combo: b.combo, score: b.score, why, ids: [...b.ids].slice(0, 30) });
   }
   pollEnd() {
     const o = this.poll; this.poll = null;
@@ -126,7 +126,7 @@ export class Room {
   }
   oxOn(now) { return !!this.ox && now < this.ox.until; }
   oxMsg(now, extra = {}) { const o = this.ox; return { t: "social", kind: "ox", by: o.by, name: o.name, q: o.q, x: o.x, z: o.z, left: Math.max(0, o.until - now), ...extra }; }
-  oxJudge() {
+  oxJudge(now) {
     // 다 같이 OX: 끝나는 순간 각자 선 자리로 가른다. O 동그라미(출제자 왼쪽 7m)와 X 동그라미(오른쪽 7m), 반지름 5m. 출제자는 빠진다.
     const o = this.ox; this.ox = null; const right = [], wrong = [], ids = [];
     for (const p of this.peers.values()) {
@@ -135,7 +135,17 @@ export class Room {
       if (!inO && !inX) continue;
       if (inO === o.ok) { right.push(p.name); ids.push(p.id); } else wrong.push(p.name);
     }
-    this.broadcast({ t: "social", kind: "ox", done: true, ok: o.ok, real: o.real, by: o.by, right: right.slice(0, 20), wrong: wrong.slice(0, 20), ids, left: 0 });
+    const extra = {}, set = this.oxSet;
+    if (set && o.set) {
+      // 골든벨: 첫 문제를 맞힌 사람이 살아남고, 그 뒤로 한 번이라도 틀리거나 동그라미 밖이면 탈락. 다섯 문제 또는 모두 탈락하면 끝.
+      set.round++;
+      set.alive = new Set((set.round === 1 ? ids : ids.filter(id => set.alive.has(id))));
+      for (const id of ids) { const q = this.peers.get(id); if (q) set.names.set(id, q.name); }
+      const final = set.round >= set.of || !set.alive.size;
+      Object.assign(extra, { series: true, round: set.round, of: set.of, alive: [...set.alive].map(id => set.names.get(id) || "?").slice(0, 20), aliveIds: [...set.alive].slice(0, 30), final });
+      if (final) this.oxSet = null; else set.wait = now + 20000;
+    }
+    this.broadcast({ t: "social", kind: "ox", done: true, ok: o.ok, real: o.real, by: o.by, right: right.slice(0, 20), wrong: wrong.slice(0, 20), ids, left: 0, ...extra });
   }
   treasureOn(now) { return !!this.treasure && now < this.treasure.until; }
   balloonOn(now) { return !!this.balloon && now < this.balloon.until && this.balloon.popped.some(x => !x); }
@@ -209,7 +219,8 @@ export class Room {
   }
   tick(now) {
     this.prune(now);
-    if (this.ox && now >= this.ox.until) this.oxJudge();
+    if (this.ox && now >= this.ox.until) this.oxJudge(now);
+    if (this.oxSet && !this.ox && now >= this.oxSet.wait) { const set = this.oxSet; this.oxSet = null; this.broadcast({ t: "social", kind: "ox", seriesEnd: true, round: set.round, of: set.of, alive: [...(set.alive || [])].map(id => set.names.get(id) || "?").slice(0, 20) }); }
     if (this.wc && now >= this.wc.until) this.wcEnd();
     if (this.poll && now >= this.poll.until) this.pollEnd();
     if (this.ball && this.ball.to && now >= this.ball.at + 2600) this.ballDrop("miss");
@@ -369,14 +380,14 @@ export class Room {
         const t = this.peers.get(m.to);
         if (!t.pose || t.pose.vehicle || Math.hypot(t.pose.x - p.pose.x, t.pose.z - p.pose.z) > 20) return;
         p.nextThrow = now + 1000;
-        const b = this.ball || { combo: 0, ids: new Set() }; b.ids.add(p.id);
-        Object.assign(b, { holder: null, from: p.id, to: t.id, at: now }); this.ball = b;
+        const b = this.ball || { combo: 0, score: 0, ids: new Set() }; b.ids.add(p.id);
+        Object.assign(b, { holder: null, from: p.id, to: t.id, at: now, d: Math.hypot(t.pose.x - p.pose.x, t.pose.z - p.pose.z) }); this.ball = b;
         this.broadcast({ t: "social", kind: "ball", throw: true, from: p.id, fromName: p.name, to: t.id, toName: t.name, fx: p.pose.x, fz: p.pose.z, tx: t.pose.x, tz: t.pose.z, combo: b.combo });
       } else if (m.kind === "catch" && this.ball && this.ball.to === p.id) {
         const b = this.ball, dt = now - b.at;
         if (dt < 900) return; // 아직 날아오는 중
-        b.combo++; b.ids.add(p.id); b.holder = p.id; b.to = null; b.at = now;
-        this.broadcast({ t: "social", kind: "ball", caught: true, by: p.id, name: p.name, combo: b.combo });
+        b.combo++; b.score += 1 + Math.floor(b.d / 5); b.ids.add(p.id); b.holder = p.id; b.to = null; b.at = now; // 멀리 던진 공일수록 점수가 크다(5m마다 1점 더)
+        this.broadcast({ t: "social", kind: "ball", caught: true, by: p.id, name: p.name, combo: b.combo, score: b.score, d: Math.round(b.d) });
       } else if (m.kind === "pollStart" && !this.poll && now >= (p.nextPoll || 0) && this.players().length >= 2 && Array.isArray(m.opts) && m.opts.length >= 2 && m.opts.length <= 4
         && m.opts.every(o => o && typeof o.n === "string" && o.n.length && o.n.length <= 40 && typeof o.en === "string" && o.en.length <= 60 && onMap(o.x, o.z))) {
         // 어디로 갈까 투표: 20초 동안 한 사람 한 표(바꿀 수 있다). 끝나면 가장 많은 곳(같으면 제비뽑기)을 모두에게.
@@ -397,15 +408,20 @@ export class Room {
         p.nextSay = now + 800;
         const w = wcWord(m.w), why = !w ? "bad" : this.wc.used.has(w) ? "used" : !wcHeads(this.wc.last).has(w[0]) ? "head" : "";
         if (why) { p.send({ t: "social", kind: "wcNo", w: typeof m.w === "string" ? m.w.slice(0, 14) : "", why }); return; }
-        const c = this.wc; c.used.add(w); c.last = w; c.n++; c.by[p.name] = (c.by[p.name] || 0) + 1; c.ids.add(p.id); c.until = now + 20000;
+        const c = this.wc; c.used.add(w); c.last = w; c.n++; c.by[p.name] = (c.by[p.name] || 0) + 1; c.ids.add(p.id);
+        const span = Math.max(10000, 20000 - c.n * 500); c.until = now + span; // 길어질수록 1개에 0.5초씩 빨라진다(10초까지)
         if (c.used.size > 300) return this.wcEnd();
-        this.broadcast({ t: "social", kind: "wc", w, id: p.id, name: p.name, n: c.n, left: 20000 });
-      } else if (m.kind === "oxStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.ox && now >= (p.nextOx || 0) && this.players().length >= 2
+        this.broadcast({ t: "social", kind: "wc", w, id: p.id, name: p.name, n: c.n, left: span });
+      } else if (m.kind === "oxStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.ox && this.players().length >= 2
+        && (this.oxSet ? this.oxSet.by === p.id && m.series : now >= (p.nextOx || 0))
         && typeof m.ok === "boolean" && m.q && m.real && [m.q.t, m.q.en, m.real.t, m.real.en].every(v => typeof v === "string" && v.length > 0 && v.length <= 300)) {
         // 다 같이 OX 퀴즈: 출제자 둘레에 O, X 동그라미. 15초 뒤 선 자리로 채점. 답은 끝날 때만 보낸다.
+        // series면 골든벨(다섯 문제): 동그라미 자리는 첫 문제 자리 그대로, 다음 문제는 출제자만 20초 안에 낸다(45초 간격 없이).
         p.nextOx = now + 45000;
-        this.ox = { by: p.id, name: p.name, x: p.pose.x, z: p.pose.z, ok: m.ok, q: { t: m.q.t, en: m.q.en }, real: { t: m.real.t, en: m.real.en }, until: now + 15000 };
-        this.broadcast(this.oxMsg(now, { start: true }));
+        if (m.series && !this.oxSet) this.oxSet = { by: p.id, x: p.pose.x, z: p.pose.z, round: 0, of: 5, alive: null, names: new Map(), wait: now + 20000 };
+        const set = m.series ? this.oxSet : null;
+        this.ox = { by: p.id, name: p.name, x: set ? set.x : p.pose.x, z: set ? set.z : p.pose.z, ok: m.ok, q: { t: m.q.t, en: m.q.en }, real: { t: m.real.t, en: m.real.en }, until: now + 15000, set: !!set };
+        this.broadcast(this.oxMsg(now, { start: true, ...(set ? { series: true, round: set.round + 1, of: set.of, alive: set.alive ? [...set.alive].map(id => set.names.get(id) || "?").slice(0, 20) : null, aliveIds: set.alive ? [...set.alive].slice(0, 30) : null } : {}) }));
       } else if (m.kind === "hideStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.treasureOn(now) && now >= (p.nextTreasure || 0) && this.players().length >= 2) {
         // 보물 숨기기: 숨긴 사람이 지금 선 자리. 자리는 서버만 알고, 찾는 사람에게는 거리 단계(뜨거움, 따뜻함...)만 알려 준다. 2분.
         p.nextTreasure = now + 60000;

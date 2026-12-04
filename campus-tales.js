@@ -2,14 +2,16 @@
    tales.json: {
      "trails": [{ "id", "icon", "n", "intro", "xp", "steps": [{ "at": 자리, "n": 장소 이름, "t": 도착하면 나오는 이야기 }],
                   "quiz": { "q", "o": [보기], "a": 정답 번호(0부터) }, "en": { "n", "intro" } }],
-     "finds":  [{ "id", "icon", "n", "d": 설명, "at": 자리, "en": { "n", "d" } }],
+     "finds":  [{ "id", "icon", "n", "d": 설명, "at": 자리, "h": 못 찾았을 때 도감에 뜨는 단서(선택, 없으면 "OO관 근처"), "en": { "n", "d", "h" } }],
      "clubs":  [밴드, 농구, 사진, 보드게임, 과학, 요리 순서로 {"n","d","en":{"n","d"}} 또는 null]  동아리 박람회 천막에 이 학교 실제 동아리 이름을 입힌다.
      "folks":  [{ "id", "icon", "n": 이름, "role": 한 줄 소개, "at": 자리, "lines": [대사 3~5줄], "trail": 이어 줄 이야기 길 id(선택), "find": 귀띔할 명물 id(선택),
-                  "en": { "n", "role", "lines" } }]   이야기 사람: 그 자리에 서 있는 지어낸 인물(실존 인물 금지). 가까이 가면 말을 건다.
+                  "after": [그 길을 다 걷고 다시 오면 들려줄 뒷얘기 1~3줄](선택, 없으면 기본 한 줄), "en": { "n", "role", "lines", "after" } }]   이야기 사람: 그 자리에 서 있는 지어낸 인물(실존 인물 금지). 가까이 가면 말을 건다.
    }
    자리(at): {"near":"건물 이름 정규식"} | {"area":"OSM 면 이름 정규식"} | {"poi":"OSM 점 이름 정규식"} | {"spot":"roles.json 명소 id"} | {"c":[x,z]}. 여러 개를 주면 앞에서부터 찾는다.
+   이야기 사람은 이어진 길을 걷는 중이면 다음 장소 방향을, 다 걸었으면 뒷얘기를 들려준다(할 말이 생기면 머리 위 노란 점이 다시 뜬다).
+   명물은 25m 안에 오면 방향을 알려 주고, 도감의 🧭 단추가 가장 가까운 것의 방향과 거리를 준다. 다시 걷는 길은 XP 절반, 업적은 처음만 센다.
    못 찾은 자리는 건너뛴다(지도가 바뀌어도 깨지지 않게). 이야기 길은 한 번에 하나, 다음 장소에 빛기둥과 미니맵 별(보라). 명물은 작은 보석으로 떠 있고 가까이 가면 줍는다.
-   🎮 놀거리 창 칸 "우리 학교 이야기"(K.fun). 저장 "<학교id>.tales.v1" {step:{id:n}, done:{id:1}, act, found:{id:1}}.
+   🎮 놀거리 창 칸 "우리 학교 이야기"(K.fun). 저장 "<학교id>.tales.v1" {step:{id:n}, done:{id:1}, act, found:{id:1}, met:{id:t}, heard:{id:t}}.
    API: K.tales {data, state, open(), start(id), places()} . 이벤트 K.emit("tale", {id}) , K.emit("talefind", {id}) .
    campus-funlazy.js가 첫 화면 뒤에 받는다. */
 (function () {
@@ -17,10 +19,10 @@
   const K = window.KRPG; if (!K) return;
   const L = (a, b) => I18N.L(a, b), SID = window.SCHOOL.id, KEY = SID + ".tales.v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let S = { step: {}, done: {}, act: null, found: {}, met: {} };
+  let S = { step: {}, done: {}, act: null, found: {}, met: {}, heard: {} };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  let DATA = null, TR = [], FD = [], FK = [], beam = null, gems = null, gemList = [], folkMesh = [], tick = 0, busy = false, lastFolk = null;
+  let near = {}, DATA = null, TR = [], FD = [], FK = [], beam = null, gems = null, gemList = [], folkMesh = [], tick = 0, busy = false, lastFolk = null;
   const card = () => document.getElementById("card");
 
   // 자리 찾기
@@ -65,6 +67,15 @@
     }
     return [p.x, p.z];
   }
+  // 명물 단서: 가장 가까운 이름 있는 건물(60m 안)
+  function nearName(c) {
+    let b = null, bd = 60;
+    for (const B of K.buildings || []) { if (!B.b || !B.b.n || !B.c) continue; const d = Math.hypot(B.c[0] - c[0], B.c[1] - c[1]); if (d < bd) { bd = d; b = B; } }
+    return b ? L(b.b.n, b.b.en || b.b.n) : "";
+  }
+  const DIRS = [["북", "north"], ["북동", "northeast"], ["동", "east"], ["남동", "southeast"], ["남", "south"], ["남서", "southwest"], ["서", "west"], ["북서", "northwest"]];
+  // 지도 좌표: +x 동, +z 남
+  function dirTo(x, z) { const a = Math.atan2(x, -z), k = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; return L(DIRS[k][0], DIRS[k][1]); }
   const gy = (x, z) => (K.groundY ? K.groundY(x, z) : K.hAt ? K.hAt(x, z) : 0);
 
   function load() {
@@ -73,8 +84,9 @@
       DATA = I18N.data(j);
       TR = (DATA.trails || []).map(t => Object.assign({}, t, { pts: (t.steps || []).map(s => Object.assign({ p: place(s.at, t.id) }, s)).filter(s => s.p) })).filter(t => t.pts.length);
       FD = (DATA.finds || []).map(f => Object.assign({}, f, { c: findSpot(f) })).filter(f => f.c);
+      FD.forEach(f => { f.near = nearName(f.c); });
       FK = (DATA.folks || []).filter(f => f.id && Array.isArray(f.lines) && f.lines.length).map(f => Object.assign({}, f, { c: findSpot(Object.assign({}, f, { id: "folk-" + f.id })) })).filter(f => f.c);
-      S.met = S.met || {};
+      S.met = S.met || {}; S.heard = S.heard || {};
       build(); hook(); clubs(j.clubs);
     }).catch(e => console.warn("tales", e));
   }
@@ -134,12 +146,27 @@
   function placeMarks(t) {
     const mark = folkMesh[3]; if (!mark) return;
     const T = window.THREE, m = new T.Matrix4(), q = new T.Quaternion();
-    FK.forEach((f, i) => { const s = S.met[f.id] ? 0.001 : 1; m.compose(new T.Vector3(f.c[0], f.y + 2.15 + Math.sin(t * 2.5 + i) * .1, f.c[1]), q, new T.Vector3(s, s, s)); mark.setMatrixAt(i, m); });
+    FK.forEach((f, i) => { const s = news(f) ? 1 : 0.001; m.compose(new T.Vector3(f.c[0], f.y + 2.15 + Math.sin(t * 2.5 + i) * .1, f.c[1]), q, new T.Vector3(s, s, s)); mark.setMatrixAt(i, m); });
     mark.instanceMatrix.needsUpdate = true;
   }
+  // 이야기 사람이 할 말이 새로 생겼나: 처음 만남, 또는 이어진 이야기 길을 다 걷고 아직 뒷얘기를 못 들음
+  const news = f => !S.met[f.id] || !!(f.trail && S.done[f.trail] && !S.heard[f.id]);
   function talkFolk(f) {
     busy = true; let k = 0;
-    const first = !S.met[f.id];
+    const first = !S.met[f.id], tl = f.trail && trail(f.trail);
+    // 이어진 길을 다 걸었으면 뒷얘기(after)를 먼저, 걷는 중이면 다음 장소 귀띔을 덧붙인다
+    if (!first && tl && S.done[tl.id] && !S.heard[f.id]) {
+      const af = Array.isArray(f.after) ? f.after : f.after ? [f.after] : [L(`"${tl.n}" 다 걸었다면서요? 그 길 끝에서 본 풍경, 오래 기억날 거예요.`, `I hear you walked all of "${tl.n}". You'll remember the view at the end for a long time.`)];
+      S.heard[f.id] = Date.now(); save(); placeMarks(performance.now() / 1000);
+      K.rpg && K.rpg.addXP(20, f.n);
+      let j = 0;
+      const nx = () => show(`${f.icon || "🙂"} ${f.n}`, esc(af[j]), j < af.length - 1 ? [[L("다음", "Next"), () => { j++; nx(); }]] : [[L("고마워요", "Thanks"), () => { busy = false; K.closeCard(); }]]);
+      return nx();
+    }
+    if (!first && tl && S.act === tl.id) {
+      const c = cur();
+      if (c && c.s) return show(`${f.icon || "🙂"} ${f.n}`, esc(L(`"${tl.n}" 걷는 중이군요. 다음은 ${c.s.n || ""}, 여기서 ${dirTo(c.s.p.x - f.c[0], c.s.p.z - f.c[1])}쪽으로 ${Math.round(Math.hypot(c.s.p.x - f.c[0], c.s.p.z - f.c[1]) / 10) * 10}m쯤이에요.`, `Walking "${tl.n}"? Next is ${c.s.n || ""}, about ${Math.round(Math.hypot(c.s.p.x - f.c[0], c.s.p.z - f.c[1]) / 10) * 10} m ${dirTo(c.s.p.x - f.c[0], c.s.p.z - f.c[1])} of here.`)), [[L("고마워요", "Thanks"), () => { busy = false; K.closeCard(); }]]);
+    }
     const step = () => {
       const last = k >= f.lines.length - 1, btns = [];
       if (!last) btns.push([L("다음", "Next"), () => { k++; step(); }]);
@@ -189,12 +216,15 @@
   function finish(t) {
     busy = true;
     const end = bonus => {
-      busy = false; S.done[t.id] = 1; S.act = null; save();
-      const xp = (t.xp || 60) + bonus;
+      const again = !!S.done[t.id];
+      busy = false; S.done[t.id] = 1; S.act = null; save(); placeMarks(performance.now() / 1000);
+      // 다시 걷기는 XP 절반, 업적은 처음 걸은 길만 센다
+      const xp = again ? Math.round(((t.xp || 60) + bonus) / 2) : (t.xp || 60) + bonus;
       K.rpg && K.rpg.addXP(xp, t.n);
       K.emit("tale", { id: t.id });
-      if (K.achieve && K.achieve.count) try { K.achieve.count("tale", 1); } catch (e) {}
-      show(`🏅 ${t.n}`, esc(L(`이야기 길을 다 걸었어요. +${xp} XP`, `You walked the whole trail. +${xp} XP`)) + `\n\n${esc(L("이야기 도장", "Story stamps"))}: ${Object.keys(S.done).filter(id => trail(id)).length}/${TR.length}`, [[L("이야기 목록", "All trails"), open], [L("닫기", "Close"), null]]);
+      if (!again && K.achieve && K.achieve.count) try { K.achieve.count("tale", 1); } catch (e) {}
+      const fk = FK.find(f => f.trail === t.id && S.met[f.id] && !S.heard[f.id]);
+      show(`🏅 ${t.n}`, esc(L(`이야기 길을 다 걸었어요. +${xp} XP`, `You walked the whole trail. +${xp} XP`)) + `\n\n${esc(L("이야기 도장", "Story stamps"))}: ${Object.keys(S.done).filter(id => trail(id)).length}/${TR.length}` + (fk ? `\n\n🗣️ ${esc(L(`${fk.n}에게 돌아가면 뒷얘기를 들려준대요.`, `Go back to ${fk.n} for the rest of the story.`))}` : ""), [[L("이야기 목록", "All trails"), open], [L("닫기", "Close"), null]]);
     };
     const qz = t.quiz;
     if (!qz || !qz.q || !Array.isArray(qz.o)) return end(0);
@@ -233,8 +263,9 @@
     h += `<div style="font-weight:600;margin:8px 0 4px">${esc(L("이야기 길", "Story trails"))} ${nd}/${TR.length}</div><div class="tl-list" style="display:flex;flex-direction:column;gap:6px"></div>`;
     if (FD.length) {
       h += `<div style="font-weight:600;margin:10px 0 4px">${esc(L("학교 명물 도감", "Campus finds"))} ${nf}/${FD.length}</div><div style="display:flex;flex-wrap:wrap;gap:6px">`;
-      for (const f of FD) h += S.found[f.id] ? `<span title="${esc(f.d || "")}" style="padding:3px 8px;border-radius:10px;background:rgba(180,140,255,.18)">${esc((f.icon || "💎") + " " + f.n)}</span>` : `<span style="padding:3px 8px;border-radius:10px;background:rgba(127,127,127,.15);opacity:.7">❔ ${esc(L("반짝이는 걸 찾아보세요", "Look for a sparkle"))}</span>`;
+      for (const f of FD) h += S.found[f.id] ? `<span title="${esc(f.d || "")}" style="padding:3px 8px;border-radius:10px;background:rgba(180,140,255,.18)">${esc((f.icon || "💎") + " " + f.n)}</span>` : `<span style="padding:3px 8px;border-radius:10px;background:rgba(127,127,127,.15);opacity:.8">❔ ${esc(f.h || (f.near ? L(`${f.near} 근처`, `Near ${f.near}`) : L("반짝이는 걸 찾아보세요", "Look for a sparkle")))}</span>`;
       h += `</div>`;
+      if (nf < FD.length) h += `<div class="row" style="margin-top:6px"><button type="button" id="tl-hint">🧭 ${esc(L("가장 가까운 명물 방향", "Nearest find"))}</button></div>`;
     }
     if (FK.length) {
       const nm = FK.filter(f => S.met[f.id]).length;
@@ -253,6 +284,14 @@
       list.append(b);
     }
     c.querySelector("#tl-close").onclick = K.closeCard;
+    const hb = c.querySelector("#tl-hint");
+    if (hb) hb.onclick = () => {
+      const P = K.player && K.player.pos; if (!P) return;
+      let b = null, bd = 1e9; for (const f of FD) if (!S.found[f.id]) { const d = Math.hypot(f.c[0] - P.x, f.c[1] - P.z); if (d < bd) { bd = d; b = f; } }
+      if (!b) return;
+      const m = Math.round(bd / 10) * 10;
+      hb.textContent = "🧭 " + L(`${dirTo(b.c[0] - P.x, b.c[1] - P.z)}쪽 ${m}m` + (b.near ? `, ${b.near} 근처` : ""), `${m} m ${dirTo(b.c[0] - P.x, b.c[1] - P.z)}` + (b.near ? `, near ${b.near}` : ""));
+    };
     c.hidden = false;
   }
 
@@ -278,7 +317,11 @@
           const p = c.s.p, d = p.B && K.distToBuilding ? Math.min(K.distToBuilding(p.B, P.pos.x, P.pos.z), Math.hypot(P.pos.x - p.x, P.pos.z - p.z)) : Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
           if (d < p.r) arrive(c);
         } else if (c && !c.s && !busy && cd && cd.hidden) finish(c.t);
-        for (const f of gemList) if (Math.hypot(P.pos.x - f.c[0], P.pos.z - f.c[1]) < 2.6) { pick(f); break; }
+        for (const f of gemList) {
+          const d = Math.hypot(P.pos.x - f.c[0], P.pos.z - f.c[1]);
+          if (d < 2.6) { pick(f); break; }
+          if (d < 25 && !near[f.id] && cd && cd.hidden) { near[f.id] = 1; K.toast(L(`✨ 가까이에서 무언가 반짝여요 (${dirTo(f.c[0] - P.pos.x, f.c[1] - P.pos.z)}쪽)`, `✨ Something sparkles nearby (to the ${dirTo(f.c[0] - P.pos.x, f.c[1] - P.pos.z)})`)); }
+        }
         // 이야기 사람: 가까이(3m) 오면 말을 건다. 한 번 얘기한 사람은 10m 멀어졌다 오면 다시
         if (lastFolk && Math.hypot(P.pos.x - lastFolk.c[0], P.pos.z - lastFolk.c[1]) > 10) lastFolk = null;
         if (!busy && !lastFolk && cd && cd.hidden && !(K.vehicles && K.vehicles.active)) for (const f of FK) if (Math.hypot(P.pos.x - f.c[0], P.pos.z - f.c[1]) < 3) { lastFolk = f; talkFolk(f); break; }

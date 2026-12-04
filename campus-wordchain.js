@@ -1,5 +1,5 @@
 /* campus-wordchain.js: 같은 방 끝말잇기. 🙌 창의 "🔤 끝말잇기"를 누르면 첫 낱말이 나오고, 방 사람 누구나(차례 없이) 앞 낱말 끝 글자로 시작하는 낱말을 넣는다.
-   한글은 두음법칙(ㄹ→ㄴ,ㅇ / ㄴ→ㅇ)도 된다. 영어판은 끝 알파벳으로 잇는다. 20초 동안 아무도 못 이으면 끝나고 "다 같이 몇 개 이었는지"만 남긴다(순위 없음).
+   한글은 두음법칙(ㄹ→ㄴ,ㅇ / ㄴ→ㅇ)도 된다. 영어판은 끝 알파벳으로 잇는다. 20초 동안(길어질수록 한 개에 0.5초씩 줄어 10초까지) 아무도 못 이으면 끝나고 "다 같이 몇 개 이었는지"만 남긴다(순위 없음).
    한 개라도 이은 사람 8XP(하루 3번). 사전 검사는 없으니 서로 웃으며 봐 주기. 서버: room.js social wcStart, wcSay → kind "wc", "wcNo". 시험: tests/wordchaintest.js */
 window.KRPG.onBuilt(K => {
   "use strict";
@@ -29,7 +29,8 @@ window.KRPG.onBuilt(K => {
   function draw() {
     box.hidden = !G.on; if (!G.on) return;
     const s = Math.max(0, Math.ceil((G.ends - performance.now()) / 1000));
-    top.textContent = L(`🔤 끝말잇기  ${G.n}개째  ${s}초`, `🔤 Word chain  ${G.n} linked  ${s}s`) + "\n" + L(`"${G.last}" 다음은 ${ends(G.last)} 자로 시작`, `"${G.last}" → starts with ${ends(G.last)}`);
+    const best = load().best || 0, rec = best && G.n > best ? L("  🎉 새 기록!", "  🎉 New record!") : best ? L(`  기록 ${best}개`, `  best ${best}`) : "";
+    top.textContent = L(`🔤 끝말잇기  ${G.n}개째  ${s}초`, `🔤 Word chain  ${G.n} linked  ${s}s`) + rec + "\n" + L(`"${G.last}" 다음은 ${ends(G.last)} 자로 시작`, `"${G.last}" → starts with ${ends(G.last)}`);
     top.classList.toggle("wc-hurry", s <= 5);
   }
   function addLog(t) { G.log.push(t); if (G.log.length > 4) G.log.shift(); log.textContent = G.log.join("\n"); }
@@ -49,10 +50,11 @@ window.KRPG.onBuilt(K => {
     if (m.done) {
       if (!G.on) return;
       const mine = Array.isArray(m.ids) && m.ids.includes(me()), n = Number(m.n) || 0;
+      const prev = load().best || 0, rec = n > prev && n >= 5;
       if (mine) { const o = load(); o.best = Math.max(o.best, n); if (o.n < 3) { o.n++; K.rpg && K.rpg.addXP(8, L("끝말잇기", "Word chain")); } save(o); }
       const by = m.by && typeof m.by === "object" ? Object.keys(m.by).slice(0, 12).map(x => String(x).slice(0, 20)).join(", ") : "";
       K.audio?.tune?.([[659, 0, .08], [784, 90, .08], [988, 180, .2]]);
-      stop(n ? L(`🔤 끝말잇기 끝! 다 같이 ${n}개를 이었어요. 마지막 "${String(m.last || "").slice(0, 14)}". 함께한 사람: ${by}`, `🔤 Word chain over! Together you linked ${n} words. Last one "${String(m.last || "").slice(0, 14)}". With ${by}`)
+      stop(n ? (rec ? L(`🎉 새 기록! `, `🎉 New record! `) : "") + L(`🔤 끝말잇기 끝! 다 같이 ${n}개를 이었어요. 마지막 "${String(m.last || "").slice(0, 14)}". 함께한 사람: ${by}`, `🔤 Word chain over! Together you linked ${n} words. Last one "${String(m.last || "").slice(0, 14)}". With ${by}`)
         : L("🔤 끝말잇기 끝. 첫 낱말에서 막혔어요, 다음엔 같이 이어 봐요", "🔤 Word chain over. Stuck on the first word, try again together"));
       return;
     }
@@ -65,7 +67,10 @@ window.KRPG.onBuilt(K => {
       addLog(L(`${who}: ${G.last} (첫 낱말)`, `${who}: ${G.last} (first word)`));
       K.toast(m.id === me() ? L("🔤 끝말잇기를 열었어요! 아래 칸에 이어 말해요", "🔤 Word chain started! Type the next word below") : L(`🔤 ${who}님이 끝말잇기를 열었어요!`, `🔤 ${who} started a word chain!`));
       K.audio?.blip(600, .1, "triangle", .05, 900);
-    } else if (!m.late) { addLog(`${who}: ${G.last}`); K.audio?.blip(m.id === me() ? 1200 : 900, .05, "sine", .04, 0); }
+    } else if (!m.late) {
+      addLog(`${who}: ${G.last}`); K.audio?.blip(m.id === me() ? 1200 : 900, .05, "sine", .04, 0);
+      if (G.n && G.n % 10 === 0) { K.toast(L(`🔤 ${G.n}개째! 이제 ${Math.round(m.left / 1000)}초 안에 이어야 해요`, `🔤 ${G.n} linked! Now you have ${Math.round(m.left / 1000)}s per word`)); K.audio?.tune?.([[659, 0, .06], [880, 70, .12]]); }
+    }
     draw();
   });
   K.on("netStatus", st => { if (st && st.state !== "online" && G.on) stop(); });

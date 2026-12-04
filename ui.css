@@ -315,3 +315,8 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 @media (max-width:700px){#hud #campus-poll{left:8px;transform:none;top:240px;width:calc(100vw - 150px);font-size:12px}}
 #hud #campus-ox .ox-go{pointer-events:auto;align-self:flex-start;padding:5px 12px;border-radius:8px;border:0;background:#2d7fe0;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 #hud #campus-ox .ox-go[hidden]{display:none}
+/* campus-catchball.js 공 잡기 단추(내게 공이 올 때만) */
+#hud #campus-ball{position:fixed;left:50%;top:58%;transform:translateX(-50%);z-index:12;padding:12px 22px;border-radius:999px;border:0;background:rgba(18,26,38,.92);color:#fff;font:inherit;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer}
+#hud #campus-ball[hidden]{display:none}
+#hud #campus-ball.cb-ready{background:#e9a52c;color:#1b1b1b;animation:cbpulse .5s ease-in-out infinite alternate}
+@keyframes cbpulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.08)}}

@@ -832,7 +832,12 @@
     }
     // 시작 자리가 잔디 한가운데(차도, 보행로에서 먼 곳)면 둥근 포장 마당과 가까운 차도까지 이어지는 길을 깐다
     {
-      const nrS = nearestRoad(SX, SZ, 30), foot = onFoot(SX, SZ), gap = nrS ? nrS.d - nrS.half - (SIDEW[nrS.o.t] || 0) - .6 : 99, rr = Math.min(8, gap);
+      const nrS = nearestRoad(SX, SZ, 30), foot = onFoot(SX, SZ), gap = nrS ? nrS.d - nrS.half - (SIDEW[nrS.o.t] || 0) - .6 : 99;
+      // 주차장, 운동장 면에 걸치지 않게 반지름을 줄인다
+      const hard = (D.a || []).filter(a => /parking|pitch|track|stadium|water|basin/.test(a.t) && a.p && a.p.length > 2);
+      let rr = Math.min(8, gap);
+      const hitHard = r0 => { for (let k = 0; k < 16; k++) { const a1 = k / 16 * 2 * PI, x = SX + Math.cos(a1) * r0, z = SZ + Math.sin(a1) * r0; if (hard.some(a => pip(x, z, a.p))) return true; } return hard.some(a => pip(SX, SZ, a.p)); };
+      while (rr >= 4.5 && hitHard(rr)) rr -= .5;
       if (rr >= 4.5 && !foot && !bAt(SX, SZ)) {
         const ring = []; for (let k = 0; k < 24; k++) { const a1 = k / 24 * 2 * PI; ring.push([SX + Math.cos(a1) * rr, SZ + Math.sin(a1) * rr]); }
         if (!ring.some(q => bAt(q[0], q[1]))) {

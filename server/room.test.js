@@ -388,3 +388,15 @@ test("where-to-go poll counts one vote per person and picks the top place", () =
   const d = c.messages.findLast(m => m.kind === "poll");
   assert.ok(d.done); assert.equal(d.win, 1); assert.equal(s.room.poll, null);
 });
+
+test("catch ball chains catches within the window and drops on a miss", () => {
+  const s = scene(), a = s.enter("가"), b = s.enter("나"), c = s.enter("다"); a.pose(0, 0); b.pose(10, 0); c.pose(60, 0);
+  a.send({ t: "social", kind: "throw", to: c.member.id }); assert.equal(s.room.ball, undefined); // 너무 멀다
+  a.send({ t: "social", kind: "throw", to: b.member.id });
+  assert.ok(b.messages.findLast(m => m.kind === "ball").throw);
+  b.send({ t: "social", kind: "catch" }); assert.equal(s.room.ball.combo, 0); // 너무 일찍
+  s.tick(1000); b.send({ t: "social", kind: "catch" }); assert.equal(a.messages.findLast(m => m.kind === "ball").combo, 1);
+  b.send({ t: "social", kind: "throw", to: a.member.id }); s.tick(2700);
+  const d = c.messages.findLast(m => m.kind === "ball");
+  assert.ok(d.drop); assert.equal(d.combo, 1); assert.equal(d.name, "가"); assert.equal(s.room.ball, null);
+});

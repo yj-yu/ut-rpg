@@ -109,6 +109,11 @@ export class Room {
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
   dashOn(now) { return !!this.dash && now < this.dash.until; }
+  ballDrop(why) {
+    const b = this.ball; this.ball = null;
+    const t = this.peers.get(b.to);
+    this.broadcast({ t: "social", kind: "ball", drop: true, by: b.to, name: t ? t.name : "", combo: b.combo, why, ids: [...b.ids].slice(0, 30) });
+  }
   pollEnd() {
     const o = this.poll; this.poll = null;
     const counts = o.opts.map((_, i) => [...o.votes.values()].filter(v => v === i).length), top = Math.max(...counts);
@@ -207,6 +212,8 @@ export class Room {
     if (this.ox && now >= this.ox.until) this.oxJudge();
     if (this.wc && now >= this.wc.until) this.wcEnd();
     if (this.poll && now >= this.poll.until) this.pollEnd();
+    if (this.ball && this.ball.to && now >= this.ball.at + 2600) this.ballDrop("miss");
+    if (this.ball && !this.ball.to && now >= this.ball.at + 30000) this.ballDrop("idle");
     for (const p of this.peers.values()) {
       if (p.respawnRequested && now >= p.respawnAt) {
         p.hp = 100; p.respawnRequested = false; p.pose = null;
@@ -356,6 +363,20 @@ export class Room {
           p.nextRps = now + 3000; p.rps = { to: t.id, c: m.c, until: now + 20000 };
           t.send({ t: "social", kind: "rps", ask: true, id: p.id, name: p.name });
         }
+      } else if (m.kind === "throw" && typeof m.to === "string" && m.to !== p.id && this.peers.has(m.to) && p.pose && !p.pose.vehicle && now >= (p.nextThrow || 0)
+        && (!this.ball || (!this.ball.to && this.ball.holder === p.id))) {
+        // 캐치볼: 공을 가진 사람(처음엔 아무나)이 20m 안 사람에게 던지고, 받는 사람이 날아온 뒤(0.9~2.6초) 잡으면 이어진다. 놓치면 끝.
+        const t = this.peers.get(m.to);
+        if (!t.pose || t.pose.vehicle || Math.hypot(t.pose.x - p.pose.x, t.pose.z - p.pose.z) > 20) return;
+        p.nextThrow = now + 1000;
+        const b = this.ball || { combo: 0, ids: new Set() }; b.ids.add(p.id);
+        Object.assign(b, { holder: null, from: p.id, to: t.id, at: now }); this.ball = b;
+        this.broadcast({ t: "social", kind: "ball", throw: true, from: p.id, fromName: p.name, to: t.id, toName: t.name, fx: p.pose.x, fz: p.pose.z, tx: t.pose.x, tz: t.pose.z, combo: b.combo });
+      } else if (m.kind === "catch" && this.ball && this.ball.to === p.id) {
+        const b = this.ball, dt = now - b.at;
+        if (dt < 900) return; // 아직 날아오는 중
+        b.combo++; b.ids.add(p.id); b.holder = p.id; b.to = null; b.at = now;
+        this.broadcast({ t: "social", kind: "ball", caught: true, by: p.id, name: p.name, combo: b.combo });
       } else if (m.kind === "pollStart" && !this.poll && now >= (p.nextPoll || 0) && this.players().length >= 2 && Array.isArray(m.opts) && m.opts.length >= 2 && m.opts.length <= 4
         && m.opts.every(o => o && typeof o.n === "string" && o.n.length && o.n.length <= 40 && typeof o.en === "string" && o.en.length <= 60 && onMap(o.x, o.z))) {
         // 어디로 갈까 투표: 20초 동안 한 사람 한 표(바꿀 수 있다). 끝나면 가장 많은 곳(같으면 제비뽑기)을 모두에게.

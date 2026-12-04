@@ -412,9 +412,10 @@
         : m >= 9 && m <= 11 ? [[.92, .6, .72], [.0, 0, .95], [.13, .85, .55], [.85, .5, .55], [.04, .75, .5]] : null;
       return P ? P[Math.floor(r * P.length) % P.length] : null;
     }
+    const noG = (x, z) => !!K.noGrass && K.noGrass.some(c => (x - c[0]) * (x - c[0]) + (z - c[1]) * (z - c[1]) < c[2] * c[2]);
     function placeFlowers(m) {
       let n = 0;
-      flowers.forEach(f => { const c = flowerColor(m, f.r); if (!c) return; M.compose(V.set(f.x, hAt(f.x, f.z) - .02, f.z), Q.setFromAxisAngle(UP, f.yaw), S.set(f.s, f.s, f.s)); flowerM.setMatrixAt(n, M); C.setHSL(c[0], c[1], c[2]); flowerM.setColorAt(n, C); n++; });
+      flowers.forEach(f => { const c = flowerColor(m, f.r); if (!c || noG(f.x, f.z)) return; M.compose(V.set(f.x, hAt(f.x, f.z) - .02, f.z), Q.setFromAxisAngle(UP, f.yaw), S.set(f.s, f.s, f.s)); flowerM.setMatrixAt(n, M); C.setHSL(c[0], c[1], c[2]); flowerM.setColorAt(n, C); n++; });
       flowerM.count = n; flowerM.instanceMatrix.needsUpdate = true; if (flowerM.instanceColor) flowerM.instanceColor.needsUpdate = true;
     }
 
@@ -697,7 +698,16 @@
         waterU.uIce.value += (want - waterU.uIce.value) * Math.min(1, dt * .3); waterU.uSnowI.value = Math.min(1, (K.weather?.snow || 0) * 1.2); api.ice = waterU.uIce.value; }
       const cam = K.camera, P = K.player, px = P ? P.pos.x : cam.position.x, pz = P ? P.pos.z : cam.position.z;
       if (mtn) mtn.position.set(CX + (cam.position.x - CX) * .5, 0, CZ + (cam.position.z - CZ) * .5);
-      if (K.grassDirty) { K.grassDirty = false; tuftCX = 1e9; } // 다른 모듈이 K.noGrass를 늘렸을 때 다시 심기
+      if (K.grassDirty) { // 다른 모듈(campus-street.js 포장 마당)이 K.noGrass를 늘렸을 때: 풀은 다시 심고, 그 안의 떨기나무와 꽃은 치운다
+        K.grassDirty = false; tuftCX = 1e9;
+        let snap = false;
+        for (const m of [shrubM, flowerM, rockM]) {
+          const u = m.userData, arr = u.mm || m.instanceMatrix.array, cnt = u.mm ? u.mn : m.count; let hit = 0;
+          for (let i = 0; i < cnt; i++) if (noG(arr[i * 16 + 12], arr[i * 16 + 14])) { for (let k = 0; k < 11; k++) arr[i * 16 + k] = 0; hit++; }
+          if (hit) { if (u.mm) snap = true; else m.instanceMatrix.needsUpdate = true; }
+        }
+        if (snap) vcApply(vcX, vcZ, vcFX, vcFZ);
+      }
       if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);
       if (VC_ON && (vcN = (vcN + 1) % 3) === 0) { // 세 프레임에 한 번 카메라를 보고, 많이 움직였거나 돌았으면 다시 고른다
         const f = vcView(), c = cam.position, turned = f[0] * vcFX + f[1] * vcFZ < .97 || (f[0] === 0) !== (vcFX === 0);

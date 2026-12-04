@@ -62,6 +62,14 @@
     else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: "hide" }); p?.catch?.(() => {}); }
   }
 
+  /* 배터리 아끼기: 화면을 초당 30번만 그려 휴대폰이 덜 뜨겁고 오래 간다(설정은 기기마다 univ.eco) */
+  function setEco(on, quiet) {
+    K.maxFps = on ? 30 : 0;
+    try { localStorage.setItem("univ.eco", on ? "1" : "0"); } catch (e) {}
+    if (!quiet) K.toast?.(on ? L("배터리 아끼기: 화면을 초당 30번 그려요", "Battery saver: drawing 30 frames a second") : L("배터리 아끼기를 껐어요", "Battery saver off"));
+  }
+  try { if (localStorage.getItem("univ.eco") === "1") setEco(true, true); } catch (e) {}
+
   /* 아래 행동 줄 정리 */
   const PRIMARY = ["hx-menu", "hx-map", "hx-quest", "hx-chat", "hx-mbmore"];
   let sheet = null, more = null, extras = null;
@@ -83,6 +91,8 @@
     extras.append(mkBtn("mb-settings", "⚙️", L("설정", "Settings"), () => { openSheet(false); $("hx-more")?.click(); }));
     extras.append(mkBtn("mb-help", "❓", L("조작법", "Controls"), () => { openSheet(false); $("b-help")?.click(); }));
     extras.append(mkBtn("mb-tips", "👆", L("손가락 안내", "Touch tips"), () => { openSheet(false); coach(true); }));
+    const eco = !!K.maxFps;
+    extras.append(mkBtn("mb-eco", eco ? "🔋" : "🪫", eco ? L("배터리 아끼는 중", "Battery saver on") : L("배터리 아끼기", "Battery saver"), () => { openSheet(false); setEco(!K.maxFps); }));
     if (canFull()) extras.append(mkBtn("mb-full", "⛶", L("전체 화면", "Fullscreen"), () => { openSheet(false); toggleFull(); }));
     if (installEvt) extras.append(mkBtn("mb-install", "📲", L("앱으로 설치", "Install app"), async () => {
       openSheet(false); const e = installEvt; installEvt = null; try { await e.prompt(); } catch (_) {} refreshExtras();

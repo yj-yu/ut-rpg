@@ -17,7 +17,7 @@
   K.trafficRange = startRange();
   if (MODE === "off") return;
 
-  const target = () => lite() ? 30 : 45;
+  const target = () => Math.min(lite() ? 30 : 45, K.maxFps || 99); // 배터리 아끼기(K.maxFps)로 일부러 낮춘 것은 버거운 걸로 치지 않는다
   let level = 0, base = 1, frames = 0, t0 = 0, fps = 60, calm = 0, told = false;
   function apply() {
     const R = K.renderer; if (!R) return;

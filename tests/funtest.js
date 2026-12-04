@@ -65,9 +65,14 @@ module.exports = async ({ browser, base, out }) => {
     { const it = K.plogging.items[0]; o.plogN = K.plogging.items.length; if (it) { P.x = it.x; P.z = it.z; await wait(600); o.plogHold = K.plogging.state.hold.length; o.plogOk = K.plogging.drop(K.plogging.KINDS[K.plogging.state.hold[0]][3]) ? 1 : 0; } }
     { K.sugang.start({ fast: true }); let k = 0; while (K.sugang.game.phase !== 'open' && k++ < 40) await wait(100); await wait(200); K.sugang.game.list.forEach((x, i) => { if (x.wish) K.sugang.pick(i); }); o.sugang = K.sugang.game.got; o.sgGrid = document.querySelectorAll('#card .sg-c').length; K.sugang.finish(false); K.closeCard(); }
     { K.fortune.open(); o.ftLine = (document.querySelector('#card .ft-line') || {}).textContent || ''; K.closeCard(); const B = K.fortune.today().B; if (B) { P.x = B.c[0]; P.z = B.c[1]; await wait(1500); } o.fortune = K.fortune.state.lucky; }
+    { const url = await K.fourcut.start({ fast: true }); o.fourcut = url ? url.length : 0; o.fcImg = document.querySelectorAll('#card .fc-wrap img').length; o.fcCam = Math.abs(K.player.cam.dist - 2.4) > .01 ? 1 : 0; K.closeCard(); }
+    { const [gx, gz] = K.garden.pos; P.x = gx + 2; P.z = gz; await wait(200); K.gacha.give(3); o.gdPlant = K.garden.plant(0, 'lettuce') ? 1 : 0; o.gdWater = K.garden.water(0) ? 1 : 0; K.garden.age(0, 36e5); o.gdHarvest = K.garden.harvest(0) ? 1 : 0; K.garden.open(); o.gdGrid = document.querySelectorAll('#card .gd-t').length; K.closeCard(); K.garden.plant(1, 'sunflower'); K.garden.age(1, 6 * 36e5); }
+    { K.collection.open(); o.clSecs = document.querySelectorAll('#card .cl-sec').length; o.clCells = document.querySelectorAll('#card .cl-c').length; o.clPct = K.collection.total().pct; K.closeCard(); }
+    { const url = await K.idcard.make(); o.idcard = url ? url.length : 0; K.closeCard(); }
+    { K.slidepuzzle.start(3, { steps: 1 }); o.spTiles = document.querySelectorAll('#card .sp-t').length; o.spMove = K.slidepuzzle.move(8) ? 1 : 0; o.spSolved = K.slidepuzzle.solved() ? 1 : 0; K.closeCard(); }
     o.advent = -1; if (K.advent.active) { const T = K.advent.tree; P.x = T.position.x + 3; P.z = T.position.z; await wait(300); o.advent = K.advent.openDoor(K.advent.today) ? 1 : 0; }
     K.coins.state.total += 20; const g0 = K.gacha.wallet(); o.gacha = !!K.gacha.pull() && K.gacha.wallet() === g0 - 8 && Object.keys(K.gacha.state.got).length === 1; K.gacha.open(); o.gcGrid = document.querySelectorAll("#card .gc").length; K.closeCard();
-    o.buttons = ["b-funmenu", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length; K.fun.open(); o.funItems = document.querySelectorAll("#card .pl-it").length; K.closeCard();
+    o.buttons = ["b-funmenu", "b-achieve", "b-style"].filter(id => document.getElementById(id)).length; K.fun.open(); o.funItems = document.querySelectorAll("#card .pl-it").length; K.closeCard(); K.fun.open("mini"); o.funMini = document.querySelectorAll("#card .pl-it").length; o.funTabs = document.querySelectorAll("#card .pl-tab").length; K.fun.open("all"); K.closeCard();
     K.achieve.open(); o.rows = document.querySelectorAll(".ach-row").length;
     return o;
   });
@@ -81,7 +86,13 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(600); await page.screenshot({ path: `${out}/fun-buddy.png` });
   await page.evaluate(() => { window.__g.bingo.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-bingo.png` });
-  await page.evaluate(() => { window.__g.closeCard(); window.__g.fun.open(); });
+  await page.evaluate(() => { const K = window.__g; K.closeCard(); K.player.cam.yaw += 1.2; });
+  await page.waitForTimeout(300); await page.evaluate(() => window.__g.slidepuzzle.start(3)); await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-slide.png` });
+  await page.evaluate(async () => { const K = window.__g; K.closeCard(); await K.idcard.make(); });
+  await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-idcard.png` });
+  await page.evaluate(() => { window.__g.closeCard(); window.__g.collection.open(); });
+  await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-collection.png` });
+  await page.evaluate(() => { window.__g.closeCard(); window.__g.fun.open("daily"); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-menu.png` });
   await page.evaluate(() => { window.__g.closeCard(); window.__g.quiz.state.done = 0; window.__g.quiz.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-quiz.png` });
@@ -101,6 +112,10 @@ module.exports = async ({ browser, base, out }) => {
   await page.waitForTimeout(400); await page.screenshot({ path: `${out}/fun-plog.png` }); await page.evaluate(() => window.__g.closeCard());
   await page.evaluate(async () => { const K = window.__g; K.sugang.start({ fast: true }); for (let k = 0; k < 40 && K.sugang.game.phase !== 'open'; k++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1200)); const g = K.sugang.game, i = g.list.findIndex(x => x.wish); K.sugang.pick(i); });
   await page.waitForTimeout(150); await page.screenshot({ path: `${out}/fun-sugang.png` }); await page.evaluate(() => { window.__g.sugang.finish(true); window.__g.closeCard(); });
+  await page.evaluate(() => { const K = window.__g, [gx, gz] = K.garden.pos; K.player.pos.x = gx + 4.5; K.player.pos.z = gz + 2; K.player.cam.yaw = Math.atan2(4.5, 2); K.player.cam.pitch = .5; K.player.cam.dist = 5; });
+  await page.waitForTimeout(600); await page.screenshot({ path: `${out}/fun-garden.png` });
+  await page.evaluate(async () => { const K = window.__g, T = K.advent && K.advent.tree; if (T) { K.player.pos.x = T.position.x + 4; K.player.pos.z = T.position.z + 4; K.player.yaw = Math.PI / 4; } await K.fourcut.start({ fast: true }); });
+  await page.waitForTimeout(300); await page.screenshot({ path: `${out}/fun-fourcut.png` }); await page.evaluate(() => window.__g.closeCard());
   await page.evaluate(() => { const K = window.__g, P = K.player.pos, f = new THREE.Vector3(); K.camera.getWorldDirection(f); const y = Math.atan2(f.x, f.z); K.player.cam.dist = 8; K.player.cam.pitch = -0.35; K.clock.setTime && K.clock.setTime(21); for (let i = 0; i < 3; i++) K.fireworks.launch(P.x + Math.sin(y) * 30 + (i - 1) * 14, P.z + Math.cos(y) * 30, true); });
   await page.evaluate(() => { const K = window.__g; K.player.cam.pitch = -0.25; K.player.cam.dist = 7; const W = K.wind || { dx: 1, dz: 0 }; K.player.cam.yaw = Math.atan2(-W.dx, -W.dz); });
   await page.waitForTimeout(400); await page.screenshot({ path: `${out}/fun-kite.png` });
@@ -114,7 +129,7 @@ module.exports = async ({ browser, base, out }) => {
   if (car.on && car.parts !== 3) throw Error("carstyle parts " + JSON.stringify(car));
   await page.evaluate(() => { const K = window.__g; K.closeCard(); K.photohunt.open(); });
   await page.waitForTimeout(200); await page.screenshot({ path: `${out}/fun-photohunt.png` });
-  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || r.funItems < 10 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.goal === 0 || r.fw !== 1 || !r.kiteOn || r.kite < 4 || r.riddle !== 1 || r.advent === 0 || r.vend === 0 || r.fortune !== 1 || r.ftLine.length < 5 || r.sugang < 3 || r.sgGrid !== 8 || r.plogN < 8 || r.plogHold < 1 || r.plogOk !== 1 || r.arcade !== 1 || r.arcadeLen !== 4 || r.arcadeOff !== 1 || r.treat !== 1 || r.ctShelf !== 10 || r.planeT !== 1 || r.plane < 3 || r.planeFly || (r.vend === 1 && (r.vendNear !== 1 || r.vendSpeed < 1.19 || r.vendGrid !== 6)) || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
+  if (!r.coins || r.picked < 3 || r.combo < 2 || !r.course || !r.runs || !r.ach || r.buttons !== 3 || r.funItems < 10 || r.funMini !== 4 || r.funTabs !== 5 || !r.hide || !r.treasure || r.trChest < 1 || !r.gacha || r.gcGrid !== 20 || r.fish === 0 || r.quiz !== 5 || r.bingo < 1 || r.band !== 1 || r.snowman !== 1 || r.goal === 0 || r.fw !== 1 || !r.kiteOn || r.kite < 4 || r.riddle !== 1 || r.advent === 0 || r.vend === 0 || r.spTiles !== 9 || r.spMove !== 1 || r.spSolved !== 1 || r.idcard < 20000 || r.clSecs < 5 || r.clCells < 40 || r.gdPlant !== 1 || r.gdWater !== 1 || r.gdHarvest !== 1 || r.gdGrid !== 4 || r.fourcut < 20000 || r.fcImg !== 1 || r.fortune !== 1 || r.ftLine.length < 5 || r.sugang < 3 || r.sgGrid !== 8 || r.plogN < 8 || r.plogHold < 1 || r.plogOk !== 1 || r.arcade !== 1 || r.arcadeLen !== 4 || r.arcadeOff !== 1 || r.treat !== 1 || r.ctShelf !== 10 || r.planeT !== 1 || r.plane < 3 || r.planeFly || (r.vend === 1 && (r.vendNear !== 1 || r.vendSpeed < 1.19 || r.vendGrid !== 6)) || r.bgGrid < 4 || !r.buddy || r.buddyWalk < 5 || r.fishGrid < 10 || r.phImg < 2000 || !r.ph || r.weekly !== 3 || !r.chest || !r.weeklyEl || !r.rushOn || r.rushN < 1 || !r.rushRuns || r.worn !== 1 || !r.rows) throw Error("fun check failed " + JSON.stringify(r));
   if (errs.length) throw Error("errors: " + errs.join(" | "));
   await page.close();
 };

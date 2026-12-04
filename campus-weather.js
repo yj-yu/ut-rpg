@@ -2,7 +2,7 @@
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
    끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
-   API: KRPG.weather {code, temp, kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), soon(두 시간 안 비, 눈 소식 {kind, inH, prob}), haze(0..1 미세먼지, 황사), pm10, dust, label()} */
+   API: KRPG.weather {code, temp, feels(체감 기온), alert("cold" 한파, "heat" 폭염, ""), kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), soon(두 시간 안 비, 눈 소식 {kind, inH, prob}), haze(0..1 미세먼지, 황사), pm10, dust, label()} */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b);
@@ -22,12 +22,13 @@
     let soonKey = "";
     async function refresh() {
       try {
-        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m", hourly: "precipitation_probability,weather_code", forecast_hours: "3", timezone: "Asia/Seoul" });
+        const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,apparent_temperature,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m", hourly: "precipitation_probability,weather_code", forecast_hours: "3", timezone: "Asia/Seoul" });
         const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(10000) });
         if (!r.ok) return;
         const js = await r.json(), c = js.current || {};
         if (!Number.isFinite(c.weather_code)) return;
         W.code = c.weather_code; W.temp = Number.isFinite(c.temperature_2m) ? c.temperature_2m : null; W.at = Date.now();
+        W.feels = Number.isFinite(c.apparent_temperature) ? c.apparent_temperature : null;
         W.cloud = Math.max(0, Math.min(1, (c.cloud_cover || 0) / 100));
         // 바람(km/h, 불어오는 방위각). 세기와 방향은 campus-wind.js가 KRPG.wind로 넘긴다
         W.windKmh = Number.isFinite(c.wind_speed_10m) ? c.wind_speed_10m : null; W.windDir = Number.isFinite(c.wind_direction_10m) ? c.wind_direction_10m : null;
@@ -39,6 +40,10 @@
           const k = SNOW.includes(hc[i]) ? "snow" : RAIN.includes(hc[i]) ? "rain" : ""; if (k && hp[i] >= 60) { W.soon = { kind: k, inH: i, prob: hp[i] }; break; } }
         if (W.soon) { const key = W.soon.kind + new Date().getHours(); if (soonKey !== key) { soonKey = key; const s = W.soon;
           K.toast?.(s.kind === "snow" ? L(`❄️ ${s.inH}시간 안에 눈 소식(${s.prob}%)`, `❄️ Snow likely within ${s.inH}h (${s.prob}%)`) : L(`☂️ ${s.inH}시간 안에 비 소식(${s.prob}%), 우산 챙겨요`, `☂️ Rain likely within ${s.inH}h (${s.prob}%), grab an umbrella`)); } }
+        // 한파와 폭염(기상청 주의보 기준을 빌림: 기온 -12°C 이하, 체감 33°C 이상): 하루 한 번 알림
+        W.alert = W.temp != null && W.temp <= -12 ? "cold" : W.feels != null && W.feels >= 33 ? "heat" : "";
+        if (W.alert) { const key = (window.SCHOOL?.id || "campus") + ".wxalert", day = W.alert + new Date().toDateString(); let last = ""; try { last = localStorage.getItem(key) || ""; } catch (e) {}
+          if (last !== day) { try { localStorage.setItem(key, day); } catch (e) {} K.toast?.(W.alert === "cold" ? L(`🥶 한파예요(${Math.round(W.temp)}°C). 건물 안에서 잠깐씩 몸 녹이며 다녀요`, `🥶 Cold wave (${Math.round(W.temp)}°C). Duck into buildings now and then to warm up`) : L(`🥵 폭염이에요(체감 ${Math.round(W.feels)}°C). 그늘로 다니고 물 자주 마셔요`, `🥵 Heat wave (feels like ${Math.round(W.feels)}°C). Stay in the shade and drink water often`)); } }
         K.emit("weather", W);
         badge();
       } catch (e) { /* 날씨를 못 받으면 맑은 하늘 그대로 */ }
@@ -53,7 +58,7 @@
         tag.title = L("지금 이 도시의 실제 날씨(Open-Meteo)", "Real weather in this city right now (Open-Meteo)");
         p.appendChild(tag);
       }
-      const parts = [W.label(), W.windKmh >= 9 ? L(`바람 ${Math.round(W.windKmh / 3.6)}m/s`, `wind ${Math.round(W.windKmh / 3.6)} m/s`) : "",
+      const parts = [W.label(), W.feels != null && W.temp != null && Math.abs(W.feels - W.temp) >= 3 ? L(`체감 ${Math.round(W.feels)}°C`, `feels like ${Math.round(W.feels)}°C`) : "", W.windKmh >= 9 ? L(`바람 ${Math.round(W.windKmh / 3.6)}m/s`, `wind ${Math.round(W.windKmh / 3.6)} m/s`) : "",
         W.pm10 > 150 || W.dust > 150 ? (W.yellow ? L("황사 매우 짙음", "heavy yellow dust") : L("미세먼지 매우 나쁨", "very poor air")) : W.pm10 > 80 || W.dust > 80 ? (W.yellow ? L("황사", "yellow dust") : L("미세먼지 나쁨", "poor air")) : "",
         W.soon ? (W.soon.kind === "snow" ? L(`${W.soon.inH}시간 안에 눈 ${W.soon.prob}%`, `snow within ${W.soon.inH}h ${W.soon.prob}%`) : L(`${W.soon.inH}시간 안에 비 ${W.soon.prob}%`, `rain within ${W.soon.inH}h ${W.soon.prob}%`)) : ""].filter(Boolean);
       tag.textContent = parts.length ? L("지금 바깥: ", "Outside now: ") + parts.join(", ") : "";

@@ -1,6 +1,6 @@
 /* campus-puddles.js: 비로 땅이 젖으면(KRPG.weather.wet) 길 위에 웅덩이가 생긴다. 웅덩이는 하늘 색(안개 색)을 비춰
    반짝이고(영하면 살얼음), 비가 오는 동안엔 빗방울 동심원이 퍼지며, 마르면 다시 사라진다. 자리는 길을 따라 처음 한 번만 정하고, 내 둘레 것만 그린다(50m 넘게 움직이면 다시 고른다). 모양이 조금씩 다른 납작한 원판 InstancedMesh 하나
-   (그리기 호출 1번). 땅이 마르면 숨긴다. API: KRPG.puddles {mesh, count, spots} */
+   (그리기 호출 1번). 땅이 마르면 숨긴다. API: KRPG.puddles {mesh, count, spots, vis(그리는 웅덩이 [x, z, 너비, 길쭉함, 방향]), ice(언 웅덩이가 보임)} */
 (function () {
   "use strict";
   const K = window.KRPG;
@@ -48,13 +48,14 @@
     const mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, MAX);
     const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
     mesh.name = "puddles"; mesh.renderOrder = 1; mesh.visible = false; mesh.frustumCulled = false; mesh.count = 0;
-    K.scene.add(mesh); const state = K.puddles = { mesh, count: 0, spots: all.length };
+    K.scene.add(mesh); const state = K.puddles = { mesh, count: 0, spots: all.length, vis: [], ice: false };
     let cx = 1e9, cz = 1e9;
     function place(px, pz) {
-      cx = px; cz = pz; let n = 0;
+      cx = px; cz = pz; let n = 0; state.vis = [];
       for (const [x, z, w, a, yaw] of all) {
         if (n >= MAX) break;
         if (Math.abs(x - px) > 170 || Math.abs(z - pz) > 170) continue;
+        state.vis.push([x, z, w, a, yaw]);
         Q.setFromAxisAngle(UP, yaw); P.set(x, K.hAt(x, z) + .1, z); M.compose(P, Q, S.set(w, 1, w * a)); mesh.setMatrixAt(n++, M);
       }
       mesh.count = state.count = n; mesh.instanceMatrix.needsUpdate = true;
@@ -63,7 +64,7 @@
     let acc = 0;
     K.onFrame(function (dt) {
       // 영하면 웅덩이가 살얼음으로 얼어 희뿌옇고 빗방울 동심원도 없다
-      const tp = K.weather?.temp, ice = Number.isFinite(tp) && tp <= 0;
+      const tp = K.weather?.temp, ice = Number.isFinite(tp) && tp <= 0; state.ice = ice && mesh.visible;
       rip.uPT.value += dt; rip.uRain.value = K.weather?.kind === "rain" && !ice ? 1 : 0;
       if ((acc += dt) < .25) return; acc = 0;
       const wet = K.weather?.wet || 0;

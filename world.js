@@ -260,6 +260,8 @@
     function frame(now) {
       requestAnimationFrame(frame);
       if (document.hidden) return;
+      // K.maxFps(예: 휴대폰 배터리 아끼기 30)가 있으면 그보다 빨리 온 화면 갱신은 건너뛴다
+      if (K.maxFps && lastFrame != null && now - lastFrame < 1000 / K.maxFps - 4) return;
       const elapsed = lastFrame == null ? 0 : (now - lastFrame) / 1000;
       lastFrame = now;
       if (elapsed > 0) {

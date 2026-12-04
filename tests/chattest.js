@@ -23,6 +23,13 @@ const { chromium } = require("playwright");
     await b.page.screenshot({ path: "/tmp/chat.png" });
     console.log("shown:", JSON.stringify(shown), "room tab:", JSON.stringify(roomTab.slice(0, 40)));
     if (!shown.includes("안녕 모든 캠퍼스!") || roomTab.includes("안녕 모든 캠퍼스!")) throw Error("chat mismatch");
+    // 내 이름이 불리면 강조와 알림
+    for (const [pg, nm] of [[a.page, "가람"], [b.page, "나래"]]) await pg.evaluate(nm => { document.getElementById("mp-name").value = nm; window.__g.chat.send({ t: "hello", name: nm }); }, nm);
+    await b.page.evaluate(() => { window.__g.chat.toggle(false); window.__g.chat.setTab("all"); }); await new Promise(r => setTimeout(r, 1700));
+    await a.page.evaluate(() => window.__g.chat.say("나래 학식 같이 가요"));
+    await b.page.waitForFunction(() => document.getElementById("toasts").innerText.includes("나를 불렀어요"), null, { timeout: 10000 });
+    await b.page.evaluate(() => window.__g.chat.toggle(true));
+    if (!(await b.page.evaluate(() => !!document.querySelector("#campus-chat .cc-at")))) throw Error("mention not highlighted");
     if (a.errors.length || b.errors.length) throw Error(a.errors.concat(b.errors).join("\n"));
     ok = true; console.log("PASS chattest");
   } catch (e) { console.log("FAIL chattest", e); }

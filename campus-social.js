@@ -271,6 +271,7 @@ window.KRPG.onBuilt(K => {
       go.onclick = () => { if (follow && follow.id === id) { stopFollow(); renderList(); } else startFollow(id); };
       row.append(nm);
       if (d <= 4) { const hf = document.createElement("button"); hf.type = "button"; hf.className = "cs-five"; hf.textContent = "🙌"; hf.title = L("하이파이브", "High five"); hf.onclick = () => five(id); row.append(hf); }
+      for (const f of K.peerActions || []) { try { f(row, id, peer); } catch (e) { console.warn(e); } } // 다른 모듈이 줄에 단추를 더한다(예: 👫 친구 신청)
       row.append(go); list.append(row);
     }
   }

@@ -36,9 +36,13 @@
   }
   function later() { retry = Math.min(retry + 1, 6); setStatus(L("채팅 다시 연결하는 중...", "Reconnecting chat...")); retryTimer = setTimeout(connect, 1000 * 2 ** retry); }
   const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  // 내 이름이 불린 말: 줄을 강조하고, 창이 닫혀 있으면 알림(10초에 한 번)
+  let lastAt = 0;
+  const callsMe = m => { const me = myName(); if (!m || !m.text || [...me].length < 2 || m.name === me) return false; return String(m.text).toLowerCase().includes(me.toLowerCase()); };
   function receive(m) {
     if (m.t === "history") { list = m.list || []; render(); }
-    else if (m.t === "chat") { K.emit("chatMsg", m); list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
+    else if (m.t === "chat") { K.emit("chatMsg", m);
+      if (callsMe(m) && visible(m) && Date.now() - lastAt > 10000) { lastAt = Date.now(); if (panel.hidden) K.toast(L(`💬 ${String(m.name).slice(0, 20)}님이 나를 불렀어요: ${String(m.text).slice(0, 40)}`, `💬 ${String(m.name).slice(0, 20)} mentioned you: ${String(m.text).slice(0, 40)}`)); K.audio?.blip(1050, .08, "sine", .05, 1400); } list.push(m); if (list.length > 120) list.shift(); if (panel.hidden && visible(m)) { unread++; showBadge(); } render(); if (!panel.hidden || m.school === S.id) K.audio?.blip(1300, .05, "sine", .04); }
     else if (m.t === "who") { who = m; renderTabs(); }
     else if (m.t === "where") K.emit("friendsWhere", Array.isArray(m.list) ? m.list : []);
     else if (m.t === "dm") K.emit("friendDm", m);
@@ -69,7 +73,7 @@
     if (!shown.length) { const p = document.createElement("div"); p.className = "cc-empty"; p.textContent = tab === "room" && !myRoom() ? L("멀티 방에 들어가면 방 사람들 말만 따로 볼 수 있어요.", "Join a room to see just your room's messages.") : L("아직 조용해요. 먼저 인사해 보세요!", "Quiet so far. Say hi!"); box.append(p); }
     for (const m of shown) {
       if (m.sys) { const r = document.createElement("div"); r.className = "cc-m cc-sys"; r.textContent = m.text; box.append(r); continue; } // 이 화면에만 남는 방 놀이 소식
-      const row = document.createElement("div"); row.className = "cc-m" + (m.school === S.id ? " mine" : "");
+      const row = document.createElement("div"); row.className = "cc-m" + (m.school === S.id ? " mine" : "") + (callsMe(m) ? " cc-at" : "");
       const tag = document.createElement("span"); tag.className = "cc-s"; tag.textContent = sname(m.school) + (m.room && m.school === S.id ? " #" + m.room : "");
       const nm = document.createElement("b"); nm.textContent = m.name; nm.style.color = /^#[0-9a-f]{6}$/i.test(m.color || "") ? m.color : "";
       const tx = document.createElement("span"); tx.textContent = " " + m.text;
@@ -84,7 +88,9 @@
         hide.onclick = () => { muted.add(m.k); saveMuted(); menuFor = 0; render(); };
         const rep = document.createElement("button"); rep.type = "button"; rep.textContent = L("🚩 신고", "🚩 Report");
         rep.onclick = () => { send({ t: "report", id: m.id }); muted.add(m.k); saveMuted(); menuFor = 0; render(); };
-        act.append(hide, rep); box.append(act);
+        const re = document.createElement("button"); re.type = "button"; re.textContent = L("↩ 답하기", "↩ Reply");
+        re.onclick = () => { input.value = "@" + String(m.name).slice(0, 20) + " " + input.value.replace(/^@\S+\s*/, ""); menuFor = 0; render(); input.focus(); };
+        act.append(re, hide, rep); box.append(act);
       }
     }
     if (atEnd || !panel.hidden) box.scrollTop = box.scrollHeight;

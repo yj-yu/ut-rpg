@@ -41,6 +41,13 @@ const { chromium } = require("playwright");
     const aid = await a.page.evaluate(() => window.__g.travel.passport().id);
     const bid = await b.page.evaluate(() => window.__g.travel.passport().id);
     if (aid !== bid) {
+      // 같은 방 친구 신청: a가 🙌 창 사람 줄의 👫를 누르고 b가 카드에서 좋아요
+      await a.page.evaluate(() => { window.__g.social.open(); document.querySelector("#campus-social .cs-friend").click(); });
+      await b.page.waitForSelector("#cf-invite", { timeout: 10000 }); console.log("ask:", await b.page.textContent("#cf-invite p"));
+      await b.page.click("#cf-invite button");
+      await until(a.page, id => window.__g.friends.list.some(f => f.pid === id), bid);
+      await until(b.page, id => window.__g.friends.list.some(f => f.pid === id), aid);
+      await a.page.evaluate(() => window.__g.social.close());
       await b.page.evaluate(id => window.__g.friends.add(id, "가람"), aid);
       await until(b.page, id => window.__g.friends.where.has(id), aid);
       // 쪽지: a도 b를 친구로 둬야 간다

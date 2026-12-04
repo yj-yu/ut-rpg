@@ -262,7 +262,7 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #cf-invite button{margin-right:6px;padding:5px 12px;border-radius:6px;border:0;background:#2d7fe0;color:#fff;font:inherit;cursor:pointer}
 #cf-invite button+button{background:#4a5566}
 /* 휴대폰: 술래, 깃발 띠는 왼쪽 위 상태 창 아래 빈 자리에 작게(시계, 미니맵, 채팅 창을 가리지 않게) */
-@media (max-width:700px){#hud #campus-tag,#hud #campus-dash{left:8px;transform:none;font-size:12px;padding:5px 10px;max-width:calc(100vw - 150px)}#hud #campus-tag{top:128px}#hud #campus-dash{top:160px}}
+@media (max-width:700px){#hud #campus-tag,#hud #campus-dash{left:8px;transform:none;font-size:12px;padding:4px 10px;max-width:calc(100vw - 150px)}#hud #campus-tag{top:128px}#hud #campus-dash{top:156px}}
 /* 쪽지 답글 */
 #campus-note .cn-re{margin:4px 0 2px;padding:4px 0 0;border-top:1px dashed rgba(0,0,0,.2);font-size:13px;max-height:110px;overflow:auto}
 #campus-note .cn-re[hidden]{display:none}
@@ -274,3 +274,8 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #campus-note .cn-reform input{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:#fffbe6;color:#2a2410}
 #campus-note .cn-reform button{border:0;border-radius:8px;padding:6px 10px;background:#2a2410;color:#fff;cursor:pointer}
 #hud #campus-note,#hud #campus-note-write{pointer-events:auto}
+/* campus-balloon.js 풍선 모으기 띠 */
+#hud #campus-balloon{position:fixed;left:50%;top:180px;transform:translateX(-50%);z-index:9;padding:7px 14px;border-radius:999px;background:rgba(120,40,140,.92);color:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#hud #campus-balloon[hidden]{display:none}
+@media (max-width:700px){#hud #campus-balloon{left:8px;transform:none;font-size:12px;padding:4px 10px;max-width:calc(100vw - 150px);top:184px}}
+#campus-chat .cc-m.cc-at{background:rgba(243,192,79,.18);border-left:3px solid #f3c04f;padding-left:4px;border-radius:4px}

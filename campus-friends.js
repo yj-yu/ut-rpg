@@ -24,13 +24,13 @@ window.KRPG.onBuilt(K => {
   }
   const schoolName = id => { const g = games && games.find(x => x.id === id); return id === S.id ? L(S.short[0], S.short[1]) : g ? (I18N.lang === "en" ? (g.en && g.en.short) || id : (g.ko && g.ko.short) || id) : id; };
 
-  function add(pid, name) {
+  function add(pid, name, quiet) {
     pid = String(pid || "").trim().toLowerCase();
     if (!PID.test(pid)) { K.toast(L("친구 코드가 맞지 않아요", "That friend code doesn't look right")); return false; }
     if (pid === me().id) { K.toast(L("내 코드예요. 친구에게 보내 주세요!", "That's your own code. Send it to a friend!")); return false; }
     const f = friends.find(x => x.pid === pid);
     if (f) { if (name) f.name = clean(name); } else { if (friends.length >= 40) friends.shift(); friends.push({ pid, name: clean(name) || L("친구", "Friend"), at: Date.now() }); }
-    save(); K.toast(L("친구를 더했어요. 내 코드도 보내 주면 서로 보여요", "Friend added. Send yours back so you see each other")); return true;
+    save(); if (!quiet) K.toast(L("친구를 더했어요. 내 코드도 보내 주면 서로 보여요", "Friend added. Send yours back so you see each other")); return true;
   }
   function remove(pid) { friends = friends.filter(f => f.pid !== pid); where.delete(pid); save(); }
   function go(pid) {
@@ -143,6 +143,39 @@ window.KRPG.onBuilt(K => {
     pushDm(m.to, { me: true, text: String(m.text || "").slice(0, 200), at: Date.now(), ok: !!m.ok });
     if (!m.ok) K.toast(L("쪽지가 가지 않았어요. 친구가 접속해 있고 나를 친구로 더해 뒀는지 확인해 보세요", "Not delivered. Your friend must be online and have you added too"));
     render();
+  });
+  // 같은 방 사람에게 바로 친구 신청(코드 몰라도 된다): 🙌 창 사람 줄의 👫. 받는 쪽 카드에서 좋아요를 누르면 서로 친구가 된다.
+  const asked = new Set(), paired = new Set(); // 이번 접속에서 신청한 사람, 친구가 된 사람(방 안 id)
+  (K.peerActions = K.peerActions || []).push((row, id, peer) => {
+    if (!me().id || paired.has(id)) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "cs-friend";
+    b.textContent = asked.has(id) ? L("👫 보냄", "👫 Sent") : "👫"; b.disabled = asked.has(id); b.title = L("친구 신청", "Add as friend");
+    b.onclick = () => {
+      const n = K.net && K.net.online ? K.net : null; if (!n) return;
+      n.social({ kind: "friendAsk", to: id, pid: me().id }); asked.add(id); b.textContent = L("👫 보냄", "👫 Sent"); b.disabled = true;
+      K.toast(L(`👫 ${peer.name}님에게 친구 신청을 보냈어요`, `👫 Friend request sent to ${peer.name}`));
+    };
+    row.append(b);
+  });
+  function askCard(m) {
+    card?.remove(); clearTimeout(cardT);
+    const name = clean(m.name) || L("누군가", "Someone");
+    card = document.createElement("div"); card.id = "cf-invite"; card.setAttribute("role", "alertdialog");
+    const p = document.createElement("p"); p.textContent = L(`👫 ${name}님이 친구 하자고 해요`, `👫 ${name} wants to be friends`);
+    const yes = document.createElement("button"); yes.type = "button"; yes.textContent = L("좋아요", "Sure");
+    const no = document.createElement("button"); no.type = "button"; no.textContent = L("괜찮아요", "No thanks");
+    const close = () => { card?.remove(); card = null; clearTimeout(cardT); };
+    yes.onclick = () => {
+      close(); const n = K.net && K.net.online ? K.net : null;
+      if (add(m.pid, name, true)) { paired.add(m.id); n && me().id && n.social({ kind: "friendOk", to: m.id, pid: me().id }); K.toast(L(`👫 ${name}님과 친구가 됐어요. 🙌 창 아래 친구 목록에서 어디 있는지 보여요`, `👫 You and ${name} are friends now. See where they are in the 🙌 panel`)); }
+    };
+    no.onclick = close;
+    card.append(p, yes, no); document.body.append(card); cardT = setTimeout(close, 30000);
+  }
+  K.on("netSocial", m => {
+    if (!m || !PID.test(m.pid || "") || typeof m.id !== "string") return;
+    if (m.kind === "friendAsk") { if (friends.some(f => f.pid === m.pid)) { const n = K.net && K.net.online ? K.net : null; n && me().id && n.social({ kind: "friendOk", to: m.id, pid: me().id }); return; } askCard(m); K.audio?.blip(990, .08, "sine", .05, 1320); }
+    else if (m.kind === "friendOk" && asked.has(m.id)) { asked.delete(m.id); const nm = clean(m.name) || L("친구", "Friend"); if (add(m.pid, nm, true)) { paired.add(m.id); K.toast(L(`👫 ${nm}님이 친구 신청을 받았어요!`, `👫 ${nm} accepted your friend request!`)); K.audio?.blip(1320, .1, "sine", .05, 1760); } }
   });
   K.on("chatOpen", share);
   K.on("netStatus", () => render()); // 내가 방에 들어가거나 나오면 📨 부르기 버튼이 바뀐다

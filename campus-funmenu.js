@@ -1,16 +1,29 @@
 /* campus-funmenu.js: 🎮 놀거리 모음. 놀이 모듈이 아래 단추 줄에 하나씩 단추를 달면 휴대폰에서 줄이 너무 길어져서,
    놀이 단추는 여기 한 창에 모은다. 창에는 아이콘, 이름, 한 줄 설명, 오늘 상태(있으면)가 보인다.
-   다른 모듈보다 먼저 읽는다(index.html에서 campus-coins.js 앞). API: K.fun {add({id, icon, t, d, fn, badge}), open(), items} */
+   다른 모듈보다 먼저 읽는다(index.html에서 campus-coins.js 앞). API: K.fun {add({id, icon, t, d, fn, badge, ok, cat}), open(tab), items} .
+   위에 갈래 탭(전체, 오늘, 미니게임, 밖에서, 키우기). 모듈이 cat을 안 주면 아래 CAT 표를 따른다. 고른 탭은 "<학교id>.funtab"에 기억. */
 (function () {
   "use strict";
-  const K = window.KRPG, L = (a, b) => I18N.L(a, b), items = [];
+  const K = window.KRPG, L = (a, b) => I18N.L(a, b), items = [], TKEY = window.SCHOOL.id + ".funtab";
+  const TABS = [["all", "전체", "All"], ["daily", "오늘", "Today"], ["mini", "미니게임", "Mini games"], ["out", "밖에서", "Outdoors"], ["grow", "키우기", "Collect"]];
+  const CAT = { advent: "daily", bingo: "daily", fortune: "daily", photohunt: "daily", quiz: "daily", race: "daily", riddle: "daily", plogging: "daily",
+    arcade: "mini", band: "mini", sugang: "mini", fireworks: "out", fishing: "out", fourcut: "out", kite: "out", plane: "out", cattreat: "grow", gacha: "grow", garden: "grow" };
+  let tab = "all"; try { tab = localStorage.getItem(TKEY) || "all"; } catch (e) {}
   function add(it) { if (!it || !it.id || items.some(x => x.id === it.id)) return; items.push(it); }
-  function open() {
+  function open(t) {
     const card = document.getElementById("card"); if (!card) return;
-    card.innerHTML = `<h2>🎮 ${L("놀거리", "Things to do")}</h2><div class="pl-list"></div><div class="row"></div>`;
+    if (t && TABS.some(x => x[0] === t)) { tab = t; try { localStorage.setItem(TKEY, t); } catch (e) {} }
+    card.innerHTML = `<h2>🎮 ${L("놀거리", "Things to do")}</h2><div class="pl-tabs" role="tablist"></div><div class="pl-list"></div><div class="row"></div>`;
+    const tabs = card.querySelector(".pl-tabs"), shown = items.filter(it => !(it.ok && !it.ok()));
+    const catOf = it => it.cat || CAT[it.id] || "out"; if (tab !== "all" && !shown.some(it => catOf(it) === tab)) tab = "all";
+    for (const [id, ko, en] of TABS) {
+      const n = id === "all" ? shown.length : shown.filter(it => catOf(it) === id).length; if (!n) continue;
+      const b = document.createElement("button"); b.type = "button"; b.className = "pl-tab" + (id === tab ? " on" : ""); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", id === tab ? "true" : "false");
+      b.textContent = `${L(ko, en)} ${n}`; b.onclick = () => open(id); tabs.append(b);
+    }
     const list = card.querySelector(".pl-list");
-    for (const it of items) {
-      if (it.ok && !it.ok()) continue;
+    for (const it of shown) {
+      if (tab !== "all" && catOf(it) !== tab) continue;
       const b = document.createElement("button"); b.type = "button"; b.className = "pl-it";
       const i = document.createElement("span"); i.className = "pl-i"; i.textContent = it.icon;
       const tx = document.createElement("span"); tx.className = "pl-tx";
@@ -27,7 +40,7 @@
   }
   K.onBuilt(() => {
     const css = document.createElement("style");
-    css.textContent = ".pl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin:8px 0;max-height:58vh;overflow:auto}#hud #card .pl-it,.pl-it{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:inherit;font:inherit;cursor:pointer;box-shadow:none}#hud #card .pl-it:hover{background:rgba(255,255,255,.15)}.pl-i{font-size:24px;line-height:1;flex:none}.pl-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.pl-tx b{font-size:14px}.pl-tx small{font-size:11.5px;opacity:.8;line-height:1.3}.pl-b{font-style:normal;font-size:11px;padding:2px 7px;border-radius:999px;background:#ffd447;color:#1a1a1a;font-weight:700;flex:none}";
+    css.textContent = ".pl-tabs{display:flex;gap:6px;overflow-x:auto;margin:6px 0 2px;scrollbar-width:none}#hud #card .pl-tab,.pl-tab{flex:none;min-height:0;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;font-size:12.5px;box-shadow:none}#hud #card .pl-tab.on{background:#ffd447;color:#1a1a1a;border-color:#ffd447;font-weight:700}.pl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin:8px 0;max-height:58vh;overflow:auto}#hud #card .pl-it,.pl-it{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:inherit;font:inherit;cursor:pointer;box-shadow:none}#hud #card .pl-it:hover{background:rgba(255,255,255,.15)}.pl-i{font-size:24px;line-height:1;flex:none}.pl-tx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.pl-tx b{font-size:14px}.pl-tx small{font-size:11.5px;opacity:.8;line-height:1.3}.pl-b{font-style:normal;font-size:11px;padding:2px 7px;border-radius:999px;background:#ffd447;color:#1a1a1a;font-weight:700;flex:none}";
     document.head.append(css);
     if (K.addButton) K.addButton("funmenu", "🎮", L("놀거리", "Play"), open);
   });

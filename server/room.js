@@ -97,6 +97,8 @@ export class Room {
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
   dashOn(now) { return !!this.dash && now < this.dash.until; }
+  balloonOn(now) { return !!this.balloon && now < this.balloon.until && this.balloon.popped.some(x => !x); }
+  balloonMsg(now, extra = {}) { const b = this.balloon; return { t: "social", kind: "balloons", pts: b.pts, popped: b.popped.map(x => x ? 1 : 0), left: Math.max(0, b.until - now), ...extra }; }
   broadcast(message, except = null) {
     for (const p of this.peers.values()) if (p !== except) p.send(message);
   }
@@ -132,6 +134,7 @@ export class Room {
     send({ ...this.state(), t: "welcome", id: p.id, token: p.token, hp: p.hp, world: this.world });
     if (this.tagOn(now)) { const it = this.peers.get(this.tag.it); send({ t: "social", kind: "tag", it: this.tag.it, name: it ? it.name : "", left: this.tag.until - now }); }
     if (this.dashOn(now)) send({ t: "social", kind: "dash", id: "", name: "", x: this.dash.x, z: this.dash.z, label: this.dash.label, left: this.dash.until - now, late: true });
+    if (this.balloonOn(now)) send(this.balloonMsg(now, { late: true }));
     this.broadcast(this.state(), p);
     return p;
   }
@@ -259,6 +262,10 @@ export class Room {
         p.nextSocial = now + 700; this.broadcast({ t: "social", kind: "emote", id: p.id, e: m.e }, p);
       } else if (m.kind === "five" && typeof m.to === "string" && this.peers.has(m.to) && m.to !== p.id && now >= (p.nextSocial || 0)) { // 하이파이브 청하기
         p.nextSocial = now + 700; this.peers.get(m.to).send({ t: "social", kind: "five", id: p.id, name: p.name });
+      } else if ((m.kind === "friendAsk" || m.kind === "friendOk") && typeof m.to === "string" && this.peers.has(m.to) && m.to !== p.id && /^[a-z0-9]{6,24}$/.test(m.pid || "") && now >= (p.nextFriend || 0)) {
+        // 같은 방 친구 신청: 상대 한 명에게만 내 친구 코드(여권 id)를 건넨다. 받는 쪽이 좋다고 하면 friendOk로 자기 코드를 돌려준다.
+        p.nextFriend = now + (m.kind === "friendAsk" ? 8000 : 500);
+        this.peers.get(m.to).send({ t: "social", kind: m.kind, id: p.id, name: p.name, pid: m.pid });
       } else if (m.kind === "photo" && onMap(m.x, m.z) && now >= (p.nextPhoto || 0)) { // 단체 사진 3초 세기, 15초에 한 번
         p.nextPhoto = now + 15000;
         this.broadcast({ t: "social", kind: "photo", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);
@@ -282,6 +289,20 @@ export class Room {
         if (Math.hypot(p.pose.x - this.dash.x, p.pose.z - this.dash.z) > 8) return;
         this.dash.done.push(p.id);
         this.broadcast({ t: "social", kind: "dashRank", id: p.id, name: p.name, n: this.dash.done.length, left: this.dash.until - now });
+      } else if (m.kind === "balloons" && p.pose && Array.isArray(m.pts) && !this.balloonOn(now) && now >= (p.nextBalloon || 0)) {
+        // 풍선 모으기(협동): 부른 사람 둘레 150m 안에 풍선 4~8개, 3분 안에 방 사람 모두가 힘을 합쳐 다 터뜨리기
+        const pts = m.pts.slice(0, 8).filter(q => Array.isArray(q) && onMap(q[0], q[1]) && Math.hypot(q[0] - p.pose.x, q[1] - p.pose.z) < 150).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]);
+        if (pts.length < 4) return;
+        p.nextBalloon = now + 60000;
+        this.balloon = { pts, popped: pts.map(() => null), until: now + 180000 };
+        this.broadcast(this.balloonMsg(now, { start: true, id: p.id, name: p.name }));
+      } else if (m.kind === "pop" && this.balloon && now < this.balloon.until && p.pose && Number.isInteger(m.i) && this.balloon.pts[m.i] && !this.balloon.popped[m.i]) {
+        const q = this.balloon.pts[m.i]; if (Math.hypot(p.pose.x - q[0], p.pose.z - q[1]) > 5) return;
+        this.balloon.popped[m.i] = p.id;
+        const all = this.balloon.popped.every(x => x);
+        const by = {}; for (const id of this.balloon.popped) if (id) { const who = this.peers.get(id); const nm = who ? who.name : "?"; by[nm] = (by[nm] || 0) + 1; }
+        this.broadcast(this.balloonMsg(now, { pop: m.i, id: p.id, name: p.name, done: all, by: all ? by : undefined }));
+        if (all) this.balloon = null;
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
         p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);

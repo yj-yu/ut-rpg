@@ -9,12 +9,12 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uPl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1, 0, 0)) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uCirrus: { value: 0 }, uPl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1, 0, 0)) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uPl[4]; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uPl[4]; uniform float uCirrus; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -52,9 +52,14 @@
         // 무지개: 비가 막 그친 뒤 해가 있으면 해 반대쪽 42도 둘레에 옅은 일곱 빛 띠(uBow가 0이면 건너뛴다)
         "  if (uBow > 0.0) { float ba = acos(clamp(dot(d, -normalize(uSunDir)), -1.0, 1.0)); float bt = (ba - 0.69) / 0.045;",
         "   if (bt > 0.0 && bt < 1.0) { vec3 bc = clamp(abs(fract(vec3(0.0, 0.667, 0.333) + (1.0 - bt) * 0.75) * 6.0 - 3.0) - 1.0, 0.0, 1.0); c = mix(c, c + bc * 0.32, uBow * sin(bt * 3.14159) * smoothstep(0.0, 0.15, y)); } }",
+        // 지구 그림자와 비너스 띠: 해가 지평선 언저리일 때 해 반대쪽 지평선 위에 푸르스름한 그림자 띠, 그 위로 분홍 띠
+        "  if (uGlow > 0.0) { float aw = pow(max(dot(normalize(d.xz + 1e-4), -normalize(uSunDir.xz + 1e-4)), 0.0), 2.0) * uGlow; float sh = 1.0 - smoothstep(0.03, 0.09, y), belt = smoothstep(0.05, 0.1, y) * (1.0 - smoothstep(0.12, 0.26, y));",
+        "   c = mix(c, vec3(0.34, 0.38, 0.52), sh * aw * 0.45); c += vec3(0.26, 0.1, 0.15) * belt * aw * 0.6; }",
         // 구름: 하늘을 위쪽 평면에 펼쳐 놓고 잡음을 깐다. 지평선 가까이는 안개에 묻히게 흐린다
         "  vec2 uv = d.xz / (y + 0.12) * 1.6 + uCOff;",
         "  float th = 0.66 - uCover * 0.36; float cl = smoothstep(th, th + 0.2, fbm(uv)) * smoothstep(0.0, 0.25, y);",
+        // 털구름(권운, 권층운): 실제 높은 구름 양(KRPG.weather.cloudHigh)만큼 하늘 높이 가늘고 길게 늘어진 흰 결. 낮은 구름 뒤에 있다
+        "  if (uCirrus > 0.0) { vec2 cu = d.xz / (y + 0.3) * 0.9 + uCOff * 0.4; cu = vec2(cu.x * 0.35 + cu.y * 0.5, cu.y * 3.2 - cu.x * 2.0); float ci = smoothstep(0.5, 0.82, n2(cu * 1.3) * 0.65 + n2(cu * 3.7 + 7.0) * 0.35) * smoothstep(0.05, 0.4, y) * uCirrus; c = mix(c, uCloudCol * 1.02 + vec3(1.0, 0.75, 0.55) * pow(s, 4.0) * 0.3 * uSun, ci * 0.42); }",
         "  vec3 cc = uCloudCol * (0.82 + 0.18 * n2(uv * 3.4 + 3.0)) + vec3(1.0, 0.8, 0.6) * pow(s, 6.0) * 0.35 * uSun;",
         // 달빛 구름: 밝은 달 둘레 구름은 은빛으로 밝아진다(보름에 가까울수록)
         "  if (uNight > 0.0 && uMoonDir.y > 0.0) { float mk = max(dot(d, uMoonDir), 0.0); cc += vec3(0.55, 0.6, 0.72) * (pow(mk, 24.0) * 0.35 + pow(mk, 4.0) * 0.06) * uNight * (1.0 - cos(6.2832 * uPhase)) * 0.5; }",
@@ -184,10 +189,12 @@
       }
       if (met.t >= 0) { met.t += dt / .7; uni.uMet.value.set(Math.min(1, met.t), met.t < 1 ? Math.sin(Math.min(1, met.t) * Math.PI) : 0); if (met.t >= 1) { met.t = -1; uni.uMet.value.y = 0; } }
       // 무지개: 땅이 아직 젖어 있고(비 그친 뒤) 비는 그쳤으며, 해가 낮게 떠 있을 때(해 높이 42도 아래) 몇 분 동안
-      // 무리: 구름이 옅게 덮인(구름 양 .45~.8) 마른 날, 그런 날 셋에 하루꼴(날짜로 정함). ?halo=on 이면 늘
+      // 무리: 실제 높은 구름이 끼고 낮은 구름이 적은 마른 날(구름 층을 모르면 옅게 덮인 날 셋에 하루꼴). ?halo=on 이면 늘
       { const dd = Math.floor(Date.now() / 864e5), lucky = ((dd * 2654435761) >>> 0) % 3 === 0, cv = uni.uCover.value;
-        const want = HALO || (lucky && !wet && W.kind !== "fog" && cv > .45 && cv < .8) ? 1 : 0;
+        // 실제 구름 층을 알면: 높은 구름(권층운) 4할 넘고 낮은 구름 4할 아래인 마른 날. 모르면 날짜 셋에 하루꼴
+        const real = W.cloudHigh != null && W.cloudLow != null, want = HALO || (!wet && W.kind !== "fog" && (real ? W.cloudHigh >= .4 && W.cloudLow < .4 : lucky && cv > .45 && cv < .8)) ? 1 : 0;
         uni.uHalo.value += (want - uni.uHalo.value) * Math.min(1, dt * .2); K.halo = uni.uHalo.value; }
+      { const cw = HALO ? .65 : W.cloudHigh != null && W.kind !== "rain" && W.kind !== "snow" ? Math.max(0, W.cloudHigh - .1) / .9 : 0; uni.uCirrus.value += (cw - uni.uCirrus.value) * Math.min(1, dt * .2); }
       // 빛내림: 해가 낮을 때(해 높이 17도 아래) 구름이 듬성한(.25~.75) 마른 날. ?rays=on 이면 늘
       { const sy = uni.uSunDir.value.y, cv = uni.uCover.value, want = (RAYS || (!wet && W.kind !== "fog" && cv > .25 && cv < .75 && sy > -.02 && sy < .3)) && uni.uSun.value > .1 ? 1 : 0;
         uni.uRays.value += (want - uni.uRays.value) * Math.min(1, dt * .3); K.rays = uni.uRays.value; }

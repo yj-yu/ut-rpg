@@ -54,6 +54,7 @@
     { id: "sugangall", icon: "📝", t: ["올클", "Clean sweep"], d: ["수강신청 다섯 과목 모두 잡기", "Secure all five courses in registration"], xp: 150, goal: 1, val: () => K.sugang ? K.sugang.state.all : 0 },
     { id: "memory10", icon: "🍱", t: ["눈썰미 학식왕", "Sharp-eyed foodie"], d: ["학식 짝맞추기를 뒤집기 10번 안에", "Clear the cafeteria match in 10 turns or fewer"], xp: 120, goal: 1, val: () => K.memory && K.memory.state.best && K.memory.state.best <= 10 ? 1 : 0 },
     { id: "aplus", icon: "📚", t: ["A+ 받았다", "Straight A+"], d: ["학점 쌓기에서 A+ 칸 만들기", "Make an A+ tile in Grade stack"], xp: 150, goal: 1, val: () => K.g2048 && K.g2048.state.top >= 512 ? 1 : 0 },
+    { id: "capsule1", icon: "⏳", t: ["일주일 전의 나", "Past me says hi"], d: ["타임캡슐 하나 열기", "Dig up a time capsule"], xp: 100, goal: 1, val: () => K.capsule ? K.capsule.state.opened : 0 },
     { id: "hoops5", icon: "🏀", t: ["연속 다섯 골", "Five in a row"], d: ["농구 골대에 연속 다섯 골", "Sink five baskets in a row"], xp: 120, goal: 5, val: () => K.hoops ? K.hoops.state.best : 0 },
     { id: "farmer10", icon: "🌱", t: ["캠퍼스 농부", "Campus farmer"], d: ["텃밭에서 열 번 거두기", "Harvest the garden 10 times"], xp: 150, goal: 10, val: () => K.garden ? K.garden.state.harvest : 0 },
     { id: "advent5", icon: "🎄", t: ["메리 캠퍼스", "Merry campus"], d: ["어드벤트 달력 다섯 칸 열기", "Open 5 advent calendar doors"], xp: 100, goal: 5, val: () => K.advent ? K.advent.state.open.length : 0, hidden: 1 },

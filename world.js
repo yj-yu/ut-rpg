@@ -102,107 +102,122 @@
     far.rotation.x = -Math.PI / 2; far.position.set((X0 + X1) / 2, -2, (Z0 + Z1) / 2); scene.add(far);
 
     /* 건물: 벽 한 메시 + 지붕 한 메시(그리기 호출 2번). 정점 색으로 건물마다 색을 다르게 */
-    const facade = (() => { // 창문 무늬(가로 3m, 세로 한 층 3.8m 가 한 칸): 창틀, 창턱, 창 위 그늘, 층마다 띠. 유리 자리는 밤 창문 발광 맵과 같다
-      const N = TIER === "low" ? 128 : 256, c = document.createElement("canvas"); c.width = c.height = N; const x = c.getContext("2d"), k = N / 256;
-      x.scale(k, k);
-      x.fillStyle = "#f4f1ea"; x.fillRect(0, 0, 256, 256);
-      let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 900; i++) { const v = rn() < .5 ? "0,0,0" : "255,255,255"; x.fillStyle = `rgba(${v},${.025 + rn() * .03})`; x.fillRect(rn() * 256, rn() * 256, 1 + rn() * 3, 1 + rn() * 3); }
-      // 층 띠(슬래브 끝): 위는 밝게, 아래는 그늘
-      x.fillStyle = "#e6e1d6"; x.fillRect(0, 232, 256, 18); x.fillStyle = "#ffffff55"; x.fillRect(0, 232, 256, 3); x.fillStyle = "#0000001f"; x.fillRect(0, 250, 256, 6);
-      // 창 둘레 움푹 들어간 자리와 위쪽 그늘
-      x.fillStyle = "#56636f"; x.fillRect(28, 59, 200, 126);
-      const sh = x.createLinearGradient(0, 59, 0, 80); sh.addColorStop(0, "#00000055"); sh.addColorStop(1, "#00000000"); x.fillStyle = sh; x.fillRect(28, 59, 200, 21);
-      // 알루미늄 창틀과 유리 두 장(밤 발광 맵 창 자리: 가로 .14~.48, .52~.86, 세로 위에서 .27~.69)
-      x.fillStyle = "#c8ccd0"; x.fillRect(32, 64, 192, 118);
-      for (const [gx, gw] of [[36, 87], [133, 87]]) {
-        const gr = x.createLinearGradient(0, 69, 0, 177); gr.addColorStop(0, "#a9c4dd"); gr.addColorStop(.55, "#7f9fc0"); gr.addColorStop(1, "#6a8bad"); x.fillStyle = gr; x.fillRect(gx, 69, gw, 108);
-        x.fillStyle = "rgba(255,255,255,.16)"; x.beginPath(); x.moveTo(gx + gw * .15, 69); x.lineTo(gx + gw * .45, 69); x.lineTo(gx + gw * .1, 177); x.lineTo(gx, 177); x.lineTo(gx, 150); x.closePath(); x.fill();
-        x.fillStyle = "#c8ccd0"; x.fillRect(gx, 108, gw, 4); // 가로 창살(위 환기창)
-      }
-      x.fillStyle = "#b4b9be"; x.fillRect(123, 64, 10, 118);
-      // 창턱: 창보다 조금 넓은 밝은 돌, 밑에 그늘
-      x.fillStyle = "#e9e6df"; x.fillRect(22, 184, 212, 8); x.fillStyle = "#00000026"; x.fillRect(24, 192, 208, 5);
-      const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = TIER === "low" ? 2 : 8; return t;
-    })();
+    // 외벽 무늬와 종류 고르기는 campus-facades.js(KRPG.facadeKit)
+    const FK = K.facadeKit, facade = FK.atlas(TIER);
     // OSM building:colour 의 이름 색(red, gray...)은 원색이라 실제 외벽 재료 색으로 바꾼다
     const MATC = { red: "#a5523e", maroon: "#7d3f33", brown: "#7b5a44", gray: "#9a9890", grey: "#9a9890", silver: "#c4c6c8", white: "#e8e4da", black: "#3e3e3e", yellow: "#d9c27a", orange: "#c98250", beige: "#d8c8a8", tan: "#c9b08a", blue: "#6d86a0", green: "#7f9a7a", pink: "#d4a6a0" };
     const matCol = c => MATC[String(c).toLowerCase()] || c;
-    const PAL = { lecture: ["#d9d2c5", "#cfc6b6", "#e2dccf"], lab: ["#cfd3d6", "#c3c8cc", "#d8dadb"], dorm: ["#e6d9c4", "#d8c3a6", "#eadfcd"], food: ["#e9d4b8", "#dcc7a9"], library: ["#c9b9a0", "#bba98f"], club: ["#d6d9df", "#e0e3e8"], admin: ["#e8e4da", "#dcd6c8"], other: ["#d0ccc4", "#c6c1b8"] };
     const ROOFC = ["#8a8f93", "#7d8a7b", "#9a9488", "#6f7c86"];
-    const wp = [], wn = [], wu = [], wc = [], rp = [], rn = [], rc = [];
+    // 캠퍼스 밖 평지붕: 한국 동네 옥상은 초록 방수 페인트가 많다. 경사 지붕은 기와와 슬레이트 색
+    const ROOF_OUT = (window.SCHOOL?.facades?.roof === "gray") ? ["#8a8f93", "#9a9488", "#7f8487"] : ["#5f8f6a", "#6a9a72", "#58866a", "#8a8f93", "#5f8f6a", "#9a9488"];
+    const PITCH = ["#4f5a66", "#3f5d7a", "#8a4a3a", "#6b4b3e", "#4a6650", "#5c6168", "#2f4f6f"];
+    const wp = [], wn = [], wu = [], wc = [], wf = [], rp = [], rn = [], rc = [];
     const blds = []; K.buildings = blds;
     const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
-    const col = new T.Color();
+    const col = new T.Color(), tcol = new T.Color();
+    // 큰길(차 다니는 길)까지 거리: 상가, 빌라 고르기에 쓴다. 30m 격자에 길 점을 넣어 둔다
+    const RG = new Map(), RCELL = 30, rkey = (i, j) => i * 100000 + j;
+    for (const r of D.r) if (/primary|secondary|tertiary|trunk|residential|unclassified/.test(r.t) && !r.tu) {
+      const big = /primary|secondary|tertiary|trunk/.test(r.t);
+      for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], c = r.p[i], L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(L / 8));
+        for (let k = 0; k <= n; k++) { const x = a[0] + (c[0] - a[0]) * k / n, z = a[1] + (c[1] - a[1]) * k / n, kk = rkey(Math.floor(x / RCELL), Math.floor(z / RCELL)); if (!RG.has(kk)) RG.set(kk, []); RG.get(kk).push(x, z, big ? 0 : 6); } }
+    }
+    const roadD = (x, z) => { let m = 99; const i0 = Math.floor(x / RCELL), j0 = Math.floor(z / RCELL); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const a = RG.get(rkey(i, j)); if (a) for (let k = 0; k < a.length; k += 3) m = Math.min(m, Math.hypot(a[k] - x, a[k + 1] - z) + a[k + 2]); } return m; };
+    // 가장 작은 둘레 직사각형(변 방향 중에서): 경사 지붕과 길쭉함 판단
+    const obb = p => { let best = null; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < .5) continue;
+        const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L; let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+        for (const q of p) { const u = q[0] * ux + q[1] * uz, v = -q[0] * uz + q[1] * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+        const A = (u1 - u0) * (v1 - v0); if (!best || A < best.A) best = { A, ux, uz, u0, u1, v0, v1 }; } return best; };
+    const count = {};
+    const pushW = (x, y, z, nx, nz, u, v, r, g, b, st, seed) => { wp.push(x, y, z); wn.push(nx, 0, nz); wu.push(u, v); wc.push(r, g, b); wf.push(st, seed); };
     D.b.forEach((b, idx) => {
       let p = b.p.slice(); if (p.length < 3) return;
       if (b.lm) return; // 정문처럼 campus-landmarks.js가 실제 모양으로 대신 그리는 OSM 건물(site.json overrides의 lm:1)은 상자로 세우지 않는다
       let area = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; area += a[0] * c[1] - c[0] * a[1]; }
       if (area < 0) p.reverse(); // 바깥을 보는 벽이 되게 한 방향으로
+      area = Math.abs(area) / 2;
       let gmin = Infinity, gmax = -Infinity; for (const q of p) { const h = hAt(q[0], q[1]); gmin = Math.min(gmin, h); gmax = Math.max(gmax, h); }
       const y0 = gmin - 0.5, top = gmax + (b.h || 8), r = hash(String(b.osm || idx));
-      const pal = PAL[b.k] || PAL.other; col.set(b.col && /^#|^[a-z]+$/.test(b.col) ? matCol(b.col) : pal[Math.floor(r * pal.length)]);
-      if (!b.in) col.lerp(new T.Color("#c9c4bb"), .5);
-      const cr = col.r, cg = col.g, cb = col.b, ws = b.in ? 1 : 0.35; // 캠퍼스 밖 건물은 창문을 흐리게(u 좌표를 줄여 같은 재질 공유)
+      let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length;
+      const ob = obb(p), sideA = ob ? ob.u1 - ob.u0 : 10, sideB = ob ? ob.v1 - ob.v0 : 10, rect = ob ? area / ob.A : 0;
+      const st = FK.choose(b, { r, area, h: b.h || 8, roadD: b.in ? 99 : roadD(cx, cz), long: Math.max(sideA, sideB) / Math.max(1, Math.min(sideA, sideB)) });
+      const si = FK.IDX[st]; count[st] = (count[st] || 0) + 1;
+      // 색: OSM 외벽 색이 있으면 그 색, 없으면 종류별 색 후보. 캠퍼스 밖은 조금 바래게
+      col.set(b.col && /^#|^[a-z]+$/.test(b.col) ? matCol(b.col) : FK.tint(st, r, b));
+      if (b.col && /^#|^[a-z]+$/.test(b.col) && (st === "brick" || st === "glass")) col.lerp(tcol.set("#ffffff"), .55); // 무늬가 이미 재료 색을 가진 종류는 연하게만
+      if (!b.in) col.lerp(tcol.set("#dedad2"), .25);
+      const cr = col.r, cg = col.g, cb = col.b, seed = Math.floor(r * 997) / 997;
+      const bay = FK.bay(st) * (b.in ? [1, .9, 1.12][Math.floor(r * 31) % 3] : 1), fh = FK.floorH(st);
+      // 경사 지붕: 캠퍼스 밖 작은 집과 빌라 중 직사각형에 가까운 것(일부는 평지붕 옥상으로 둔다)
+      const pitched = !b.in && ob && rect > .8 && area < 420 && (b.h || 8) <= 11 && (st === "villa") && r * 13 % 1 < (area < 160 ? .85 : .45);
+      // 6m 넘는 건물(캠퍼스 밖은 휴대폰이 아닐 때만)은 지붕 가장자리에 낮은 난간(파라펫)을 같은 벽 메시에 덧붙인다(그리기 호출 그대로)
+      const para = !pitched && (b.h || 8) >= 6 && (b.in || TIER !== "low") ? (b.in ? .7 : .9) : 0, pr = cr * .8, pg = cg * .8, pb = cb * .8;
       let run = 0;
-      // 창문 간격을 건물마다 조금씩(2.5, 3, 3.6m) 다르게 해서 같은 무늬가 줄지어 보이지 않게 한다
-      const bay = b.in ? [3, 2.5, 3.6][Math.floor(r * 31) % 3] : 3;
-      // 캠퍼스 안 6m 넘는 건물은 지붕 가장자리에 낮은 난간(파라펫)을 같은 벽 메시에 덧붙인다(그리기 호출 그대로)
-      const para = b.in && (b.h || 8) >= 6 ? .7 : 0, pr = cr * .8, pg = cg * .8, pb = cb * .8;
       for (let i = 0; i < p.length; i++) {
         const a = p[i], c = p[(i + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz); if (L < .05) continue;
         const nx = dz / L, nz = -dx / L; // CCW(위에서 볼 때 x 동, z 남) 기준 바깥 법선
-        const u0 = run / bay, u1 = (run + L) / bay, v0 = 0, v1 = (top - y0) / 3.8 * ws; run += L;
+        // u: 벽마다 칸 수를 정수로(모서리에서 창이 반쯤 잘리지 않게), v: 땅(gmin)부터 층 수(v < 1 이 1층 칸)
+        const u0 = 0, u1 = Math.max(1, Math.round(L / bay)), v0 = (y0 - gmin) / fh, v1 = (top - gmin) / fh; run += L;
         const quad = [[a[0], y0, a[1], u0, v0], [c[0], top, c[1], u1, v1], [c[0], y0, c[1], u1, v0], [a[0], y0, a[1], u0, v0], [a[0], top, a[1], u0, v1], [c[0], top, c[1], u1, v1]];
-        for (const q of quad) { wp.push(q[0], q[1], q[2]); wn.push(nx, 0, nz); wu.push(q[3], q[4]); wc.push(cr, cg, cb); }
-        if (para) { // 바깥면과 안쪽면, 무늬 없는 벽 부분(uv 고정)
+        for (const q of quad) pushW(q[0], q[1], q[2], nx, nz, q[3], q[4], cr, cg, cb, si, seed);
+        if (para) { // 바깥면과 안쪽면, 무늬 없는 벽(종류 -1)
           const t1 = top + para, out = [[a, top], [c, t1], [c, top], [a, top], [a, t1], [c, t1]];
-          for (const [q, y] of out) { wp.push(q[0], y, q[1]); wn.push(nx, 0, nz); wu.push(.02, .97); wc.push(pr, pg, pb); }
-          for (let k = out.length - 1; k >= 0; k--) { const [q, y] = out[k]; wp.push(q[0], y, q[1]); wn.push(-nx, 0, -nz); wu.push(.02, .97); wc.push(pr * .85, pg * .85, pb * .85); }
+          for (const [q, y] of out) pushW(q[0], y, q[1], nx, nz, 0, 0, pr, pg, pb, -1, 0);
+          for (let k = out.length - 1; k >= 0; k--) { const [q, y] = out[k]; pushW(q[0], y, q[1], -nx, -nz, 0, 0, pr * .85, pg * .85, pb * .85, -1, 0); }
         }
       }
+      if (pitched) { // 박공(긴 변 따라 용마루) 또는 모임지붕(정사각형에 가까우면)
+        const { ux, uz } = ob, vx = -uz, vz = ux, o = .45; let u0 = ob.u0 - o, u1 = ob.u1 + o, v0 = ob.v0 - o, v1 = ob.v1 + o;
+        const along = sideA >= sideB, span = (along ? sideB : sideA), rise = Math.min(3.2, span * .32);
+        const P = (u, v, y) => [u * ux + v * vx, y, u * uz + v * vz];
+        const yE = top, yR = top + rise, hip = Math.max(sideA, sideB) / Math.max(1, span) < 1.35;
+        col.set(PITCH[Math.floor(r * 53) % PITCH.length]);
+        const tri = (A, B, C, cc) => { const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+          let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l); if (n[1] < 0) { n = n.map(v => -v); [B, C] = [C, B]; }
+          for (const q of [A, C, B]) { rp.push(q[0], q[1], q[2]); rn.push(n[0], n[1], n[2]); rc.push(cc.r, cc.g, cc.b); } };
+        const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+        if (along) { // 용마루가 u 방향
+          const ins = hip ? (v1 - v0) / 2 : 0, R0 = P(u0 + ins, vm, yR), R1 = P(u1 - ins, vm, yR), A = P(u0, v0, yE), B = P(u1, v0, yE), C = P(u1, v1, yE), Dd = P(u0, v1, yE);
+          tri(A, B, R1, col); tri(A, R1, R0, col); tri(Dd, R0, R1, col); tri(Dd, R1, C, col);
+          if (hip) { tri(A, R0, Dd, col); tri(B, C, R1, col); } else { // 박공 벽(무늬 없음)
+            for (const [E1, E2, Rr, sgn] of [[P(ob.u0, ob.v0, yE), P(ob.u0, ob.v1, yE), P(ob.u0, vm, yR - .2), -1], [P(ob.u1, ob.v1, yE), P(ob.u1, ob.v0, yE), P(ob.u1, vm, yR - .2), 1]])
+              for (const q of [E1, Rr, E2]) pushW(q[0], q[1], q[2], ux * sgn, uz * sgn, 0, 0, cr * .92, cg * .92, cb * .92, -1, 0);
+          }
+        } else {
+          const ins = hip ? (u1 - u0) / 2 : 0, R0 = P(um, v0 + ins, yR), R1 = P(um, v1 - ins, yR), A = P(u0, v0, yE), B = P(u1, v0, yE), C = P(u1, v1, yE), Dd = P(u0, v1, yE);
+          tri(A, R0, R1, col); tri(A, R1, Dd, col); tri(B, C, R1, col); tri(B, R1, R0, col);
+          if (hip) { tri(A, B, R0, col); tri(Dd, R1, C, col); } else {
+            for (const [E1, E2, Rr, sgn] of [[P(ob.u1, ob.v0, yE), P(ob.u0, ob.v0, yE), P(um, ob.v0, yR - .2), -1], [P(ob.u0, ob.v1, yE), P(ob.u1, ob.v1, yE), P(um, ob.v1, yR - .2), 1]])
+              for (const q of [E1, Rr, E2]) pushW(q[0], q[1], q[2], vx * sgn, vz * sgn, 0, 0, cr * .92, cg * .92, cb * .92, -1, 0);
+          }
+        }
+      }
+      // 평지붕(경사 지붕 집도 벽 위를 막는다)
       const tri = T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []);
-      col.set(b.rcol && /^#|^[a-z]+$/.test(b.rcol) ? matCol(b.rcol) : ROOFC[Math.floor(r * 97) % ROOFC.length]);
+      col.set(b.rcol && /^#|^[a-z]+$/.test(b.rcol) ? matCol(b.rcol) : b.in ? ROOFC[Math.floor(r * 97) % ROOFC.length] : ROOF_OUT[Math.floor(r * 97) % ROOF_OUT.length]);
       for (const t of tri) for (const k of [t[0], t[2], t[1]]) { rp.push(p[k][0], top, p[k][1]); rn.push(0, 1, 0); rc.push(col.r, col.g, col.b); }
-      let cx = 0, cz = 0; for (const q of p) { cx += q[0]; cz += q[1]; } cx /= p.length; cz /= p.length;
       let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity; for (const q of p) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); minz = Math.min(minz, q[1]); maxz = Math.max(maxz, q[1]); }
-      blds.push({ i: idx, b, p, c: [cx, cz], y0, top, box: [minx, minz, maxx, maxz] });
+      blds.push({ i: idx, b, p, c: [cx, cz], y0, top, box: [minx, minz, maxx, maxz], style: st, pitched: !!pitched });
     });
+    K.buildingStyles = { count, names: FK.NAMES };
     function bufGeo(pos, nor, colr, uv) {
       const ge = new T.BufferGeometry(); ge.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); ge.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
       ge.setAttribute("color", new T.Float32BufferAttribute(colr, 3)); if (uv) ge.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); ge.computeBoundingSphere(); return ge;
     }
-    const walls = new T.Mesh(bufGeo(wp, wn, wc, wu), new T.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: .82, metalness: .02 }));
+    const wgeo = bufGeo(wp, wn, wc, wu); wgeo.setAttribute("fsd", new T.Float32BufferAttribute(wf, 2));
+    const walls = new T.Mesh(wgeo, new T.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: .82, metalness: .02 }));
     const roofs = new T.Mesh(bufGeo(rp, rn, rc), new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: T.DoubleSide }));
     walls.castShadow = roofs.castShadow = renderer.shadowMap.enabled; walls.receiveShadow = roofs.receiveShadow = renderer.shadowMap.enabled;
     walls.name = "buildings-walls"; roofs.name = "buildings-roofs"; scene.add(walls, roofs);
     K.buildingMeshes = { walls, roofs, facade };
-    // 밤 창문: 4x4칸 무늬에 불 켜진 창을 섞은 발광 맵(텍스처 하나, 그리기 호출 그대로). 해 질 녘부터 켜지고 새벽에 꺼진다
+    // 밤 창문: 유리 자리에만, 칸마다 해시로 켜짐(셰이더, campus-facades.js). 해 질 녘부터 켜지고 새벽에 꺼진다
     {
-      const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); let sd = 3;
-      const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      x.clearRect(0, 0, 256, 256); // 바탕은 투명한 검정(알파 0): 창 가장자리 거르기에서 알파가 높아지지 않게
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const [wx, ww] of [[9, 22], [33, 22]]) {
-        if (rnd() > .3) continue;
-        // 알파에는 그 창이 밤늦게까지 켜져 있을 순위를 넣는다(낮을수록 일찍 끈다)
-        const col = ["255,217,160", "255,241,208", "207,228,255", "255,226,176"][Math.floor(rnd() * 4)];
-        x.fillStyle = `rgba(${col},${(.25 + rnd() * .75).toFixed(2)})`;
-        x.clearRect(i * 64 + wx, 256 - (j + 1) * 64 + 17, ww, 27); x.fillRect(i * 64 + wx, 256 - (j + 1) * 64 + 17, ww, 27); // 검은 바탕과 섞이지 않게 비우고 칠한다
-      }
-      const em = new T.CanvasTexture(c); em.wrapS = em.wrapT = T.RepeatWrapping; em.repeat.set(.25, .25); em.colorSpace = T.SRGBColorSpace; em.premultiplyAlpha = false;
-      walls.material.emissive = new T.Color("#ffffff"); walls.material.emissiveMap = em; walls.material.emissiveIntensity = 0;
-      // 밤 10시부터 새벽 1시까지 불 켜진 창이 차츰 줄어 절반 남짓만 남는다(셰이더에서 알파 순위로 끈다)
+      walls.material.emissive = new T.Color("#ffffff"); walls.material.emissiveIntensity = 0;
+      // 밤 10시부터 새벽 1시까지 불 켜진 창이 차츰 줄어 절반 남짓만 남는다
       const lateCut = { value: 0 };
-      // 해 질 녘과 해 뜰 녘, 해를 마주한 유리창에 해가 금빛으로 비친다(창은 바탕 무늬에서 파란 기가 도는 곳, 반사각이 맞을 때만)
+      // 해 질 녘과 해 뜰 녘, 해를 마주한 유리창에 해가 금빛으로 비친다(창은 무늬에서 파란 기가 도는 곳, 반사각이 맞을 때만)
       const glint = { value: 0 }, glintDir = { value: new T.Vector3(0, 0, 1) }; K.buildingMeshes.glint = glint;
-      walls.material.onBeforeCompile = sh => {
-        sh.uniforms.uLateCut = lateCut; sh.uniforms.uGlint = glint; sh.uniforms.uGlintDir = glintDir;
-        sh.fragmentShader = "uniform float uLateCut; uniform float uGlint; uniform vec3 uGlintDir;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>",
-          "#ifdef USE_EMISSIVEMAP\n vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );\n totalEmissiveRadiance *= emissiveColor.rgb * step(uLateCut, emissiveColor.a);\n#endif\n" +
-          "#ifdef USE_MAP\n if (uGlint > 0.0) { vec4 fc = texture2D(map, vMapUv); float win = smoothstep(0.02, 0.1, fc.b - fc.r);\n" +
-          "  vec3 rv = reflect(-normalize(vViewPosition), normal); totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * win * pow(max(dot(rv, uGlintDir), 0.0), 8.0) * uGlint; }\n#endif");
-      };
-      walls.material.customProgramCacheKey = () => "late-windows-glint";
+      FK.patch(walls.material, { uLateCut: lateCut, uGlint: glint, uGlintDir: glintDir });
       let et = 0;
       K.onFrame(dt => {
         if ((et += dt) < .5) return; et = 0;

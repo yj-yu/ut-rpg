@@ -203,3 +203,5 @@ window.SCHOOL.shuttle = Object.assign({ name: ["교내 순환 셔틀", "Campus l
   ] }, window.SCHOOL.shuttle || {});
 // 지역 메뉴(학식 버프 메뉴에 더해짐): [한국어, English, 아이콘, 속도 배수, 초]
 window.SCHOOL.menu = [["사과 디저트", "Chungju apple dessert", "🍎", 1.2, 80], ["올갱이국", "River snail soup", "🍲", 1.13, 180]];
+// school-facades: 건물 외벽 종류(campus-facades.js가 읽는다). 근거: YTN 2019 건축관 리모델링 기사에서 "기존 건물과 어울리도록 적벽돌" 외장을 썼다고 해 붉은 벽돌을 바탕으로 두고, 본부와 도서관은 화강석, 새 ICT와 융합 건물은 유리로 둠
+window.SCHOOL.facades = { mix: { brick: .55, ribbon: .3, glass: .1, stone: .05 }, names: [["대학본부","stone"], ["중앙도서관","stone"], ["건축관","brick"], ["스마트ICT관|IT관|국제청년협력센터","glass"], ["휴스퀘어|소담스퀘어|기프트샵","glass"], ["항공기계실습실|역학시험동|창업생산동","ribbon"], ["체육관|동아리관|복지관","ribbon"]] };

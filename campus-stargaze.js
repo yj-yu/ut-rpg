@@ -45,7 +45,7 @@
         { id: "stars10", icon: "🌌", t: ["캠퍼스 천문대", "Campus observatory"], d: ["별자리 열 곳 찾기", "Find 10 constellations"], xp: 300, goal: 10, val: () => state.count });
     }
     const v = new K.T.Vector3();
-    let t = 0, cur = -1, still = 0, px = 0, pz = 0;
+    let t = 0, cur = -1, still = 0, px = 0, pz = 0, rc = null; addEventListener("resize", () => { rc = null; });
     K.onFrame(function (dt) {
       if ((t += dt) < .3 && cur < 0) return;
       const cam = K.camera;
@@ -72,7 +72,7 @@
       // 별 자리를 화면 좌표로(카메라를 따라 매 프레임)
       const s = cur >= 36 ? u.uPl.value[cur - 36] : u.uStars.value[cur]; v.set(s.x, s.y, s.z).multiplyScalar(500).add(cam.position).project(cam);
       if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) { tag.style.display = "none"; return; }
-      const r = K.renderer.domElement.getBoundingClientRect();
+      const r = rc || (rc = K.renderer.domElement.getBoundingClientRect());
       tag.style.left = (r.left + (v.x + 1) / 2 * r.width) + "px"; tag.style.top = (r.top + (1 - v.y) / 2 * r.height) + "px"; tag.style.display = "block";
     });
   });

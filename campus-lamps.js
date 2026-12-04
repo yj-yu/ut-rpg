@@ -33,6 +33,19 @@
     poleMesh.name = "street-lamp-poles"; headMesh.name = "street-lamp-heads";
     poleMesh.computeBoundingSphere(); headMesh.computeBoundingSphere();
     K.scene.add(poleMesh, headMesh);
+    // 정문 둘레 가로등에 학교 색 깃발(세로 현수막). 한 InstancedMesh, 인스턴스마다 색을 번갈아
+    const SC = window.SCHOOL || {}, st = SC.start || [0, 0], cols = SC.colors || {};
+    const fl = spots.filter(([x, z]) => Math.hypot(x - st[0], z - st[1]) < (K.mobile ? 320 : 520)).slice(0, K.mobile ? 40 : 90);
+    if (fl.length) {
+      const bg = new T.BoxGeometry(.03, 1.35, .5); bg.translate(0, 3.65, -.36);
+      const bar = new T.BoxGeometry(.04, .04, .58); bar.translate(0, 4.36, -.33);
+      const bar2 = bar.clone(); bar2.translate(0, -1.42, 0);
+      const merge = (gs) => { const pos = [], nor = []; for (const g of gs) { const q = g.toNonIndexed(); pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); } const o = new T.BufferGeometry(); o.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); o.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); return o; };
+      const fm = new T.InstancedMesh(merge([bg, bar, bar2]), new T.MeshLambertMaterial({ color: "#ffffff" }), fl.length), C = new T.Color();
+      const c0 = cols.main || "#1f4e96", c1 = cols.sub || cols.accent || "#e9e4d8";
+      fl.forEach(([x, z, yaw], i) => { Q.setFromAxisAngle(Y, yaw); V.set(x, K.hAt(x, z), z); M.compose(V, Q, S); fm.setMatrixAt(i, M); fm.setColorAt(i, C.set(i % 2 ? c1 : c0)); });
+      fm.name = "street-lamp-flags"; fm.computeBoundingSphere(); K.scene.add(fm);
+    }
     // 밤에 가로등 밑 길바닥에 번지는 불빛(가산 혼합 원판)과 등 둘레 빛무리(점 하나씩). 자리는 한 번만 정하고 밤낮으로 보였다 숨긴다
     const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
     const grd = g.createRadialGradient(32, 32, 1, 32, 32, 31); grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(.4, "rgba(255,255,255,.45)"); grd.addColorStop(1, "rgba(255,255,255,0)");

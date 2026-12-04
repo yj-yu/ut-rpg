@@ -18,6 +18,7 @@
     }
     if (K.vending && K.vending.DRINKS && K.streetVend && K.streetVend.length) out.push(["🥤", "자판기 음료", "Vending drinks", K.vending.DRINKS.map(d => [d[1], d[3], d[4], !!K.vending.state.tried[d[0]]])]);
     if (K.garden && K.garden.CROPS) out.push(["🌱", "텃밭 작물", "Garden crops", K.garden.CROPS.map(c => [c[1], c[2], c[3], !!K.garden.state.kinds[c[0]]])]);
+    if (K.detector && K.detector.RELICS) out.push(["🧲", "땅속 물건", "Buried finds", K.detector.RELICS.map(r => [r[1], r[4], r[5], !!K.detector.state.got[r[0]]])]);
     if (K.cattreat && K.cattreat.GIFTS) out.push(["🎁", "고양이 선물", "Cat gifts", K.cattreat.GIFTS.map(g => [g[1], g[2], g[3], K.cattreat.state.gifts.includes(g[0])])]);
     if (K.style && K.style.items) out.push(["👕", "꾸미기 소품", "Style items", K.style.items.map(i => { let ok = false; try { ok = !!i.need(); } catch (e) {} return [i.icon, i.t[0], i.t[1], ok]; })]);
     return out;

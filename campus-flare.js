@@ -17,7 +17,8 @@
     const els = G.map(([k, d, c, a], i) => { const e = document.createElement("div");
       e.style.cssText = `position:absolute;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle, rgba(${c},${a}) 0%, rgba(${c},${a * (i ? .6 : .25)}) ${i ? 55 : 22}%, rgba(${c},0) 70%)`;
       box.appendChild(e); return e; });
-    let t = 0, hid = false, vis = 0, lastH = 0;
+    let t = 0, hid = false, vis = 0, lastH = 0, rc = null;
+    addEventListener("resize", () => { rc = null; }); // 화면 크기는 바뀔 때만 다시 읽는다(매 프레임 레이아웃 읽기 없이)
     function occluded(cam, d) {
       const hx = Math.hypot(d.x, d.z) || 1e-4, dx = d.x / hx, dz = d.z / hx, slope = d.y / hx, y0 = cam.position.y;
       for (let s = 2; s <= 400; s += s < 30 ? 3 : 6) {
@@ -45,7 +46,7 @@
       const goal = on && !hid ? want * Math.min(1, edge * 1.8) : 0;
       vis += (goal - vis) * Math.min(1, dt * (goal > vis ? 3 : 6)); state.vis = vis; state.hid = hid;
       if (vis < .01) { if (box.style.display !== "none") box.style.display = "none"; return; }
-      const r = K.renderer.domElement.getBoundingClientRect(), sc = r.height / 600;
+      const r = rc || (rc = K.renderer.domElement.getBoundingClientRect()), sc = r.height / 600;
       if (box.style.display !== "block") box.style.display = "block";
       box.style.opacity = vis.toFixed(3);
       G.forEach(([k, dm], i) => { const e = els[i], px = sx * (1 - k), py = sy * (1 - k), sz = dm * sc;

@@ -1058,6 +1058,27 @@
           vend++; (K.streetVend = K.streetVend || []).push({ x, z, y: gY(x, z), nx: fx, nz: fz }); break;
         }
       });
+      // 지붕 있는 분리수거장: 홀수 입구에서 옆으로 9m, 벽에 붙여서
+      let bays = 0;
+      entrances.slice(0, LOW ? 8 : 40).forEach((en, i) => {
+        if (i % 2 !== 1 || bays >= (LOW ? 3 : 14)) return;
+        const yaw = en.yaw, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
+        for (const sd of [-1, 1]) {
+          const x = en.x - fx * (1.35 + (en.lift ? 0 : 0)) + rx * sd * 9, z = en.z - fz * 1.35 + rz * sd * 9;
+          if (!free(x, z, 1.2) || onOther(x, z, null, 1.5) || bAt(x, z) || bAt(x + rx * 1.7, z + rz * 1.7) || bAt(x - rx * 1.7, z - rz * 1.7) || bAt(x + fx * 1.1, z + fz * 1.1)) continue;
+          const W = [x, gY(x, z) + .02, z, yaw];
+          put(box(3.4, .1, 2.0), "#b9b6ae", W, [0, .05, 0]);
+          for (const px of [-1.65, 1.65]) for (const pz of [-.9, .9]) put(box(.08, 2.3, .08), "#5c6a5a", W, [px, 1.15, pz]);
+          for (const px of [-1.65, 1.65]) put(box(.04, 1.5, 1.8), "#6f8a6b", W, [px, .85, 0]);
+          put(box(3.3, 1.5, .04), "#6f8a6b", W, [0, .85, -.9]);
+          put(box(3.7, .06, 2.3), "#8d9a8a", W, [0, 2.32, .05], [.08, 0, 0]);
+          ["#2f7d4a", "#2c5aa0", "#c9a227", "#8a8f93", "#2f7d4a"].forEach((c, j) => { const bx = -1.3 + j * .65; put(box(.56, .95, .6), c, W, [bx, .58, -.2]); put(box(.6, .06, .66), c, W, [bx, 1.08, -.22], [-.1, 0, 0]); });
+          if (!LOW) label(L("분리수거", "Recycling"), W, [0, 1.95, .93], 1.5, .32, { bg: "#2f6b45", fg: "#ffffff", pri: 4.2 });
+          put(box(1.6, .36, .03), "#2f6b45", W, [0, 1.95, .91]);
+          bays++; (K.streetBays = K.streetBays || []).push({ x, z, y: gY(x, z), nx: fx, nz: fz }); break;
+        }
+      });
+      stats.recycleBays = bays;
       // 큰 캠퍼스 건물 꼭대기 벽에 건물 이름(가까운 몇 곳)
       let tops = 0;
       for (const en of entrances) {

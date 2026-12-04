@@ -37,6 +37,10 @@ window.KRPG.onBuilt(K => {
     }
     if (m.caught) {
       B.fly = null; B.to = ""; B.holder = String(m.by || ""); B.combo = Number(m.combo) || 0; B.score = Number(m.score) || 0; chip.hidden = true;
+      // 한 바퀴: 셋 이상일 때 이번 연속에서 방 사람 모두가 한 번씩 공을 잡으면 축하(서버 일 없음, 연속이 끊기면 다시)
+      if (B.combo <= 1) B.ring = new Set(); (B.ring = B.ring || new Set()).add(B.holder);
+      const n_ = K.net && K.net.online ? K.net : null, all = n_ ? n_.peers.size + 1 : 0;
+      if (all >= 3 && B.ring.size >= all) { B.ring = new Set([B.holder]); B.laps = (B.laps || 0) + 1; const t = L(`🔄 ${all}명 모두 한 번씩 잡았어요! 한 바퀴${B.laps > 1 ? ` (${B.laps}바퀴째)` : ""}`, `🔄 All ${all} of you caught it once! One full lap${B.laps > 1 ? ` (lap ${B.laps})` : ""}`); setTimeout(() => { K.toast(t); K.chat?.sys?.(t); K.audio?.tune?.([[659, 0, .08], [880, 90, .08], [1175, 180, .2]]); }, 400); }
       const far = Number(m.d) >= 15 ? L(` 🎯 ${Math.round(m.d)}m 장거리!`, ` 🎯 ${Math.round(m.d)} m long throw!`) : "";
       K.audio?.blip(m.by === me() ? 1100 : 800, .05, "square", .04, 0);
       if (m.by === me()) K.toast(L(`🧤 잡았다! ${B.combo}번째, ${B.score}점.${far} 멀리 던질수록 점수가 커요`, `🧤 Caught! ${B.combo} in a row, ${B.score} points.${far} Longer throws score more`));
@@ -45,7 +49,7 @@ window.KRPG.onBuilt(K => {
     }
     if (m.drop) {
       const combo = Number(m.combo) || 0, score = Number(m.score) || 0, was = !!(B.fly || B.holder);
-      Object.assign(B, { holder: "", to: "", fly: null, combo: 0, score: 0 }); chip.hidden = true; if (ball) ball.visible = false;
+      Object.assign(B, { holder: "", to: "", fly: null, combo: 0, score: 0, ring: null, laps: 0 }); chip.hidden = true; if (ball) ball.visible = false;
       if (!was) return;
       let rec = false;
       if (Array.isArray(m.ids) && m.ids.includes(me())) { const o = load(); rec = score >= 5 && score > (o.bestScore || 0); o.best = Math.max(o.best, combo); o.bestScore = Math.max(o.bestScore || 0, score); if ((combo >= 5 || score >= 12) && o.n < 3) { o.n++; K.rpg && K.rpg.addXP(8, L("캐치볼", "Catch ball")); } save(o); }
@@ -84,6 +88,6 @@ window.KRPG.onBuilt(K => {
     b.onclick = e => { e.stopPropagation(); throwTo(id); K.social && K.social.close && K.social.close(); };
     row.append(b);
   });
-  K.catchball = { throwTo, catchNow, get combo() { return B.combo; }, get score() { return B.score; }, get holder() { return B.holder; }, get incoming() { return B.to === me() && !!B.fly; } };
+  K.catchball = { throwTo, catchNow, get combo() { return B.combo; }, get score() { return B.score; }, get holder() { return B.holder; }, get laps() { return B.laps || 0; }, get incoming() { return B.to === me() && !!B.fly; } };
   (K.helpLines = K.helpLines || []).push(L("🙌 창 사람 줄의 ⚾로 20m 안 사람에게 공을 던진다. 받는 사람은 공이 오면 🧤 잡기나 C. 몇 번 이어지는지 함께 센다.", "⚾ in a person's row in the 🙌 panel throws them the ball (within 20 m). Catch with 🧤 or C when it lands and see how long you can keep it going."));
 });

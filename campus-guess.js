@@ -1,5 +1,5 @@
 /* campus-guess.js: 어디서 찍었게? 캠퍼스 안 어딘가에서 찍은 풍경을 보고 지도에서 그 자리를 눌러 맞힌다(다섯 판).
-   가까울수록 점수(판마다 최대 1000). 판이 끝나면 진짜 자리와 거리를 지도에 그어 보여 준다. 풍경은 임시 카메라로 한 번만 그려 찍는다(매 프레임 비용 없음).
+   가까울수록 점수(판마다 최대 1000). 판이 끝나면 진짜 자리와 거리를 지도에 그어 보여 주고(🎯 25m, 👍 80m, 🙂 200m 안), 다섯 판이 끝나면 지도에 모든 판을 번호와 함께 다시 그린다. 풍경은 임시 카메라로 한 번만 그려 찍는다(매 프레임 비용 없음).
    지도는 K.buildings 캠퍼스 안 건물 윤곽으로 2D 캔버스에 그린다. 하루 첫 판 XP(최대 90), 4000점 넘으면 하루 코인 2.
    저장 "<학교id>.guess" {best, day, coin, n} . API: K.guess {start({manual}), guess(x,z), next(), game, state} . 이벤트 K.emit("guess", {score}). */
 (function () {
@@ -60,12 +60,15 @@
     const x = cv.getContext("2d"); x.fillStyle = "#1c2a24"; x.fillRect(0, 0, MW, MH);
     x.fillStyle = "#8d98a3"; for (const B of K.buildings) { if (!B.b.in) continue; x.beginPath(); B.p.forEach((q, i) => { const [u, v] = toMap(q[0], q[1]); i ? x.lineTo(u, v) : x.moveTo(u, v); }); x.closePath(); x.fill(); }
     if (!G) return; const r = G.rounds[G.i];
+    if (G.over) { G.rounds.forEach((q, k) => { if (!q.pick) return; const [a, b] = toMap(q.x, q.z), [c, d] = toMap(q.pick[0], q.pick[1]); x.strokeStyle = "#ffd447"; x.setLineDash([4, 3]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); x.setLineDash([]); x.fillStyle = "#e74c3c"; x.beginPath(); x.arc(c, d, 4, 0, 7); x.fill(); x.fillStyle = "#2ecc71"; x.beginPath(); x.arc(a, b, 7, 0, 7); x.fill(); x.fillStyle = "#06210f"; x.font = "bold 10px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(k + 1), a, b + .5); }); return; }
     if (r && r.pick) {
       const [a, b] = toMap(r.x, r.z), [c, d] = toMap(r.pick[0], r.pick[1]);
       x.strokeStyle = "#ffd447"; x.setLineDash([5, 4]); x.lineWidth = 2; x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); x.setLineDash([]);
       x.fillStyle = "#e74c3c"; x.beginPath(); x.arc(c, d, 5, 0, 7); x.fill(); x.fillStyle = "#2ecc71"; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill();
     }
   }
+  const rate = d => d < 25 ? "🎯" : d < 80 ? "👍" : d < 200 ? "🙂" : "😵";
+  const rateT = d => d < 25 ? L("바로 여기!", "Spot on!") : d < 80 ? L("가까워", "Close") : d < 200 ? L("그 근처", "Nearby") : L("멀다", "Far off");
   function draw() {
     const card = document.getElementById("card"); if (!card || !G) return; const r = G.rounds[G.i];
     if (!css) { css = true; const s = document.createElement("style"); s.textContent = ".gs-img{display:block;width:100%;max-width:400px;border-radius:8px;margin:4px auto}.gs-mp{display:block;width:min(300px,70vw);margin:6px auto;border-radius:8px;cursor:crosshair;touch-action:none}.gs-s{text-align:center;font-size:13.5px;margin:4px 0}"; document.head.append(s); }
@@ -74,7 +77,7 @@
     const cv = card.querySelector(".gs-mp"); map(cv);
     cv.onpointerdown = e => { if (r.pick || G.over) return; const b = cv.getBoundingClientRect(), [x, z] = fromMap((e.clientX - b.left) / b.width * MW, (e.clientY - b.top) / b.height * MH); guess(x, z); };
     const s = card.querySelector(".gs-s");
-    s.textContent = r.pick ? L(`${Math.round(r.d)}m 차이, +${r.pts}점 (합계 ${G.total}). 정답: ${NM(r.B)} 근처`, `${Math.round(r.d)} m off, +${r.pts} (total ${G.total}). Answer: near ${NM(r.B)}`) : L(`이 풍경을 찍은 자리를 지도에서 눌러 보자. 합계 ${G.total}점`, `Tap the map where this was taken. Total ${G.total}`);
+    s.textContent = G.over ? L(`합계 ${G.total}점, 판마다 `, `Total ${G.total}, by round `) + G.rounds.map((q, k) => `${k + 1}${q.pick ? rate(q.d) : ""}`).join(" ") + L(`. 최고 ${st.best}점`, `. Best ${st.best}`) : r.pick ? `${rate(r.d)} ${rateT(r.d)} ` + L(`${Math.round(r.d)}m 차이, +${r.pts}점 (합계 ${G.total}). 정답: ${NM(r.B)} 근처`, `${Math.round(r.d)} m off, +${r.pts} (total ${G.total}). Answer: near ${NM(r.B)}`) : L(`이 풍경을 찍은 자리를 지도에서 눌러 보자. 합계 ${G.total}점`, `Tap the map where this was taken. Total ${G.total}`);
     const row = card.querySelector(".row");
     if (r.pick && !G.over) { const n = document.createElement("button"); n.type = "button"; n.textContent = G.i + 1 >= ROUNDS ? L("결과 보기", "See result") : L("다음", "Next"); n.onclick = next; row.append(n); }
     if (G.over) { const a = document.createElement("button"); a.type = "button"; a.textContent = L("다시", "Again"); a.onclick = () => start(); row.append(a); }

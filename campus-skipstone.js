@@ -24,7 +24,7 @@
       if (water(P.x, P.z) != null) return false;
       const [fx, fz] = facing(); return water(P.x + fx * 3, P.z + fz * 3) != null || water(P.x + fx * 5, P.z + fz * 5) != null;
     }
-    function ring(x, y, z, big) { const m = rings[ri++ % rings.length]; m.position.set(x, y + .02, z); m.userData.t = 0; m.userData.s = big ? 1.6 : 1; m.visible = true; }
+    function ring(x, y, z, big) { K.emit?.("splash", { x, z }); const m = rings[ri++ % rings.length]; m.position.set(x, y + .02, z); m.userData.t = 0; m.userData.s = big ? 1.6 : 1; m.visible = true; }
     function go() {
       if (!canThrow()) return false;
       const P = K.player.pos, [fx, fz] = facing(), sp = 11 + Math.random() * 3;
@@ -33,6 +33,9 @@
       return true;
     }
     api.throw = go;
+    K.fun?.add?.({ id: "skipstone", icon: "🪨", cat: "out", t: ["물수제비", "Stone skipping"], d: ["연못가에서 돌 튕기기", "Skip a stone across a pond"],
+      fn: () => { if (!go()) K.toast?.(L("🪨 연못가에 바짝 서서 물 쪽을 보고 던져요", "🪨 Stand right at the pond's edge and face the water")); } });
+    (K.helpLines = K.helpLines || []).push(L("🪨 연못가에서 물 쪽을 보고 J 키로 물수제비", "🪨 Face the water at a pond's edge and press J to skip a stone"));
     function end(msg) {
       const n = fly.n; api.last = n; fly = null; stone.visible = false;
       if (n > best) { best = n; try { localStorage.setItem(KEY, String(n)); } catch (e) {} }

@@ -1,4 +1,5 @@
 /* campus-ducks.js: 늦가을부터 봄 전(실제 달력 10~3월)에 내 둘레 연못(KRPG.nature.ponds)에 청둥오리 몇 마리가 떠서 천천히 헤엄친다.
+   가까이 가면 가끔 꽥꽥 운다.
    수컷은 초록 머리, 암컷은 갈색. 가까이(5m) 가면 꽥 하고 멀리 헤엄쳐 간다. 연못이 얼면(KRPG.nature.ice) 얼음 위에 앉아 쉰다.
    몸, 머리, 부리를 합친 모양 하나를 InstancedMesh로(휴대폰 4, 그 밖 7마리, 정점 색, 그리기 호출 1번). 연못 밖으로는 나가지 않는다(KRPG.nature.inPond).
    끄기: ?ducks=off, 시험: ?ducks=on 이면 철을 보지 않는다. API: KRPG.ducks {n, pond} */
@@ -35,16 +36,19 @@
       for (let k = 0; k < 12; k++) { const v = pd.p[(Math.random() * pd.p.length) | 0], f = .2 + Math.random() * .6, x = v[0] + (cx - v[0]) * f, z = v[1] + (cz - v[1]) * f; if (K.nature.inPond(x, z) != null) return [x, z]; }
       return null;
     }
+    let quackAt = 3;
+    // 물수제비 돌이 6m 안에 떨어지면 놀라 달아난다(campus-skipstone.js의 splash)
+    K.on?.("splash", e => { for (const d of ds) { if (!d.ok) continue; const px = d.x - e.x, pz = d.z - e.z, pd = Math.hypot(px, pz); if (pd > 6) continue; const ex = d.x + px / (pd || 1) * 5, ez = d.z + pz / (pd || 1) * 5; if (K.nature.inPond(ex, ez) != null) { d.tx = ex; d.tz = ez; d.sp = 1.8; d.wait = 3; } } });
     K.onFrame(function (dt) {
       t += dt;
       const P = K.player?.pos, mo = new Date().getMonth() + 1, season = force || mo >= 10 || mo <= 3;
       if (!P || !season || K.inside) { if (mesh.visible) mesh.visible = false; state.n = 0; return; }
       if ((scan -= dt) <= 0) { scan = 3; const i = pickPond(P); if (i !== cur) { cur = i; state.pond = i; if (i >= 0) { lv = ponds[i].lv; for (const d of ds) { const s = spotIn(ponds[i]); if (s) { d.x = d.tx = s[0]; d.z = d.tz = s[1]; d.ok = true; } else d.ok = false; } } } }
       if (cur < 0) { mesh.visible = false; state.n = 0; return; }
-      const ice = (K.nature.ice || 0) > .6; let n = 0;
+      const ice = (K.nature.ice || 0) > .6; let n = 0, near = 1e9;
       for (const d of ds) {
         if (!d.ok) continue;
-        const px = d.x - P.x, pz = d.z - P.z, pd = Math.hypot(px, pz);
+        const px = d.x - P.x, pz = d.z - P.z, pd = Math.hypot(px, pz); if (pd < near) near = pd;
         if (!ice && pd < 5 && d.sp < 1) { // 놀라서 멀어진다
           const ex = d.x + px / (pd || 1) * 6, ez = d.z + pz / (pd || 1) * 6; if (K.nature.inPond(ex, ez) != null) { d.tx = ex; d.tz = ez; d.sp = 1.6; d.wait = 3; if (Math.random() < .5) K.audio?.blip?.(620, .09, "sawtooth", .03, 420); } }
         if ((d.wait -= dt) <= 0 && !ice) { const s = spotIn(ponds[cur]); if (s) { d.tx = s[0]; d.tz = s[1]; } d.sp = .25 + Math.random() * .3; d.wait = 4 + Math.random() * 8; }
@@ -54,6 +58,8 @@
         ps.set(d.x, lv - .06 + (ice ? .08 : Math.sin(t * 1.7 + d.x) * .015), d.z); q.setFromAxisAngle(ax, d.yaw);
         mesh.setMatrixAt(n++, m4.compose(ps, q, sc));
       }
+      // 가까이(25m 안) 있으면 가끔 꽥꽥(멀수록 작게, 얼음 위에선 덜)
+      if (n && near < 25 && t > quackAt) { const v = .035 * (1 - near / 25); K.audio?.blip?.(560, .07, "sawtooth", v, -160); setTimeout(() => K.audio?.blip?.(540, .08, "sawtooth", v, -180), 140); quackAt = t + (ice ? 9 : 4) + Math.random() * 7; state.quacks = (state.quacks || 0) + 1; }
       mesh.count = n; state.n = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true;
     });
   });

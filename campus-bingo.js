@@ -38,7 +38,7 @@
     { id: "dig", ev: "dig", goal: 2, i: "🧲", t: ["탐지기로 두 번 파내기", "Dig up 2 finds with the detector"] },
     { id: "rope", ev: "rope", goal: 1, i: "🪢", t: ["줄넘기 한 판", "Play jump rope"] },
     { id: "club", ev: "club", goal: 3, i: "🎪", t: ["동아리 천막 도장 세 개", "Get 3 club fair stamps"], ok: () => !!(K.clubfair && K.clubfair.tents.length) },
-    { id: "marble", ev: "marble", goal: 1, i: "🎲", t: ["캠퍼스 마블 하루 판 끝내기", "Finish a day of the campus board game"] },
+    { id: "marble", ev: "marble", goal: 1, i: "🎴", t: ["캠퍼스 마블 하루 판 끝내기", "Finish a day of the campus board game"] },
     { id: "spotdiff", ev: "spotdiff", goal: 1, i: "🔎", t: ["다른 그림 다섯 군데 찾기", "Clear a spot the difference"] },
     { id: "typing", ev: "typing", goal: 1, i: "⌨️", t: ["과제 마감 타자 한 판", "Play deadline typing"] },
     { id: "bubbles", ev: "bubbles", goal: 1, i: "🫧", t: ["비눗방울 한 판", "Play a round of bubbles"] },

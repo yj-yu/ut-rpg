@@ -279,3 +279,7 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #hud #campus-balloon[hidden]{display:none}
 @media (max-width:700px){#hud #campus-balloon{left:8px;transform:none;font-size:12px;padding:4px 10px;max-width:calc(100vw - 150px);top:184px}}
 #campus-chat .cc-m.cc-at{background:rgba(243,192,79,.18);border-left:3px solid #f3c04f;padding-left:4px;border-radius:4px}
+/* campus-hide.js 보물 숨기기 띠(배경색은 뜨거움 단계에 따라 바뀐다) */
+#hud #campus-hide{position:fixed;left:50%;top:218px;transform:translateX(-50%);z-index:9;padding:7px 14px;border-radius:999px;background:rgba(30,90,110,.92);color:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:background .4s}
+#hud #campus-hide[hidden]{display:none}
+@media (max-width:700px){#hud #campus-hide{left:8px;transform:none;font-size:12px;padding:4px 10px;max-width:calc(100vw - 150px);top:212px}}

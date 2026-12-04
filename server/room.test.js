@@ -315,3 +315,17 @@ test("같은 방 친구 신청: 한 사람에게만, 코드 모양 확인, 8초�
   b.send({t:"social",kind:"friendOk",to:a.member.id,pid:"bbbb0002"}); assert.equal(a.latest("social").pid,"bbbb0002");
   s.tick(8000); a.send({t:"social",kind:"friendAsk",to:c.member.id,pid:"aaaa0001"}); assert.equal(c.latest("social").kind,"friendAsk");
 });
+
+test("보물 숨기기: 자리는 서버만, 거리 단계만 알려 주고 3m 안이면 찾음", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나");
+  a.pose(50,50); b.pose(0,0);
+  a.send({t:"social",kind:"hideStart"});
+  const st=b.latest("social"); assert.deepEqual([st.kind,st.start,st.name,st.x],["hide",true,"가",undefined]);
+  a.send({t:"social",kind:"sniff"}); assert.equal(a.messages.some(m=>m.kind==="sniff"),false); // 숨긴 사람은 못 찾음
+  b.send({t:"social",kind:"sniff"}); assert.equal(b.latest("social").lvl,1);
+  b.send({t:"social",kind:"sniff"}); assert.equal(b.messages.filter(m=>m.kind==="sniff").length,1); // 0.8초에 한 번
+  s.tick(900); b.pose(45,50); b.send({t:"social",kind:"sniff"}); assert.equal(b.latest("social").lvl,4);
+  const late=s.enter("다"); assert.equal(late.latest("social").late,true);
+  s.tick(900); b.pose(51,51); b.send({t:"social",kind:"sniff"});
+  const f=a.latest("social"); assert.deepEqual([f.found,f.name,f.byName],[true,"나","가"]);
+});

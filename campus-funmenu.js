@@ -1,7 +1,7 @@
 /* campus-funmenu.js: 🎮 놀거리 모음. 놀이 모듈이 아래 단추 줄에 하나씩 단추를 달면 휴대폰에서 줄이 너무 길어져서,
    놀이 단추는 여기 한 창에 모은다. 창에는 아이콘, 이름, 한 줄 설명, 오늘 상태(있으면)가 보인다.
    다른 모듈보다 먼저 읽는다(index.html에서 campus-coins.js 앞). API: K.fun {add({id, icon, t, d, fn, badge, ok, cat}), open(tab), items} .
-   위에 갈래 탭(전체, 오늘, 미니게임, 밖에서, 키우기). 모듈이 cat을 안 주면 아래 CAT 표를 따른다. 고른 탭은 "<학교id>.funtab"에 기억. */
+   위에 갈래 탭(전체, 오늘, 미니게임, 밖에서, 키우기). 배지(오늘 할 거리)가 있는 놀이가 앞에, 오늘 끝낸 놀이는 뒤에 온다. 모듈이 cat을 안 주면 아래 CAT 표를 따른다. 고른 탭은 "<학교id>.funtab"에 기억. */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), items = [], TKEY = window.SCHOOL.id + ".funtab";
@@ -22,7 +22,11 @@
       b.textContent = `${L(ko, en)} ${n}`; b.onclick = () => open(id); tabs.append(b);
     }
     const list = card.querySelector(".pl-list");
-    for (const it of shown) {
+    // 오늘 할 거리(배지가 있는 것)를 앞으로, 끝난 것(끝, 완료, ✓)은 뒤로, 나머지는 넣은 순서대로
+    const bd = it => { try { return it.badge ? it.badge() || "" : ""; } catch (e) { return ""; } };
+    const rank = b => !b ? 1 : /끝|완료|✓|✔|done|Done|Finished|Complete/.test(b) ? 2 : 0;
+    const ordered = shown.map((it, k) => [it, k, bd(it)]).sort((a, b) => rank(a[2]) - rank(b[2]) || a[1] - b[1]);
+    for (const [it, , badge] of ordered) {
       if (tab !== "all" && catOf(it) !== tab) continue;
       const b = document.createElement("button"); b.type = "button"; b.className = "pl-it";
       const i = document.createElement("span"); i.className = "pl-i"; i.textContent = it.icon;
@@ -31,7 +35,6 @@
       const d = document.createElement("small"); d.textContent = it.d ? L(it.d[0], it.d[1]) : "";
       tx.append(n, d);
       b.append(i, tx);
-      let badge = ""; try { badge = it.badge ? it.badge() || "" : ""; } catch (e) {}
       if (badge) { const g = document.createElement("em"); g.className = "pl-b"; g.textContent = badge; b.append(g); }
       b.onclick = () => { K.closeCard(); it.fn(); }; list.append(b);
     }

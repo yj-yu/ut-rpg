@@ -49,7 +49,7 @@
     if (!css) { css = true; const s = document.createElement("style"); s.textContent = ".mb-b{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:4px;width:min(340px,86vw);aspect-ratio:1;margin:6px auto}.mb-c{border-radius:7px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:9.5px;line-height:1.15;padding:3px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;word-break:keep-all}.mb-c i{font-style:normal;font-size:15px}.mb-c.seen{background:rgba(95,191,122,.18)}.mb-c.me{border:2px solid #ffd447;background:rgba(255,212,71,.22)}.mb-mid{grid-column:2/5;grid-row:2/5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-size:12.5px}.mb-die{font-size:40px;line-height:1}#hud #card .mb-roll{min-height:0;padding:6px 16px}"; document.head.append(s); }
     // 16칸을 5x5 테두리에 시계 방향으로
     const cells = []; for (let x = 0; x < 5; x++) cells.push([0, x]); for (let y = 1; y < 5; y++) cells.push([y, 4]); for (let x = 3; x >= 0; x--) cells.push([4, x]); for (let y = 3; y >= 1; y--) cells.push([y, 0]);
-    card.innerHTML = `<h2>🎲 ${L("캠퍼스 마블", "Campus board game")}</h2><div class="mb-b"></div><div class="row"></div>`;
+    card.innerHTML = `<h2>🎴 ${L("캠퍼스 마블", "Campus board game")}</h2><div class="mb-b"></div><div class="row"></div>`;
     const b = card.querySelector(".mb-b");
     board.forEach((c, i) => { const d = document.createElement("div"); d.className = "mb-c" + (i === st.pos ? " me" : st.seen.includes(i) ? " seen" : ""); d.style.gridRow = cells[i][0] + 1; d.style.gridColumn = cells[i][1] + 1; d.innerHTML = `<i>${i === st.pos ? "🧑‍🎓" : c.s ? "🏁" : st.seen.includes(i) ? EV[c.e][0] : "❔"}</i><span></span>`; d.lastChild.textContent = nameOf(c); b.append(d); });
     const mid = document.createElement("div"); mid.className = "mb-mid";
@@ -62,7 +62,7 @@
   }
   function open() { make(); last = null; draw(); }
   K.onBuilt(() => {
-    if (K.fun) K.fun.add({ id: "marble", icon: "🎲", t: ["캠퍼스 마블", "Campus board game"], d: ["우리 학교 건물로 만든 판, 하루 주사위 10번", "A board of your campus buildings, 10 rolls a day"], cat: "daily", fn: open, ok: () => (K.buildings || []).some(B => B.b.in && B.b.n), badge: () => { if (st.day !== today()) return L("10번", "10 rolls"); return st.rolls < ROLLS ? `${ROLLS - st.rolls}` : ""; } });
+    if (K.fun) K.fun.add({ id: "marble", icon: "🎴", t: ["캠퍼스 마블", "Campus board game"], d: ["우리 학교 건물로 만든 판, 하루 주사위 10번", "A board of your campus buildings, 10 rolls a day"], cat: "daily", fn: open, ok: () => (K.buildings || []).some(B => B.b.in && B.b.n), badge: () => { if (st.day !== today()) return L("10번", "10 rolls"); return st.rolls < ROLLS ? `${ROLLS - st.rolls}` : ""; } });
   });
   K.marble = { open, roll, make, get board() { return board; }, get state() { return st; } };
 })();

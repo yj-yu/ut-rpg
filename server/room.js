@@ -97,6 +97,7 @@ export class Room {
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
   dashOn(now) { return !!this.dash && now < this.dash.until; }
+  treasureOn(now) { return !!this.treasure && now < this.treasure.until; }
   balloonOn(now) { return !!this.balloon && now < this.balloon.until && this.balloon.popped.some(x => !x); }
   balloonMsg(now, extra = {}) { const b = this.balloon; return { t: "social", kind: "balloons", pts: b.pts, popped: b.popped.map(x => x ? 1 : 0), left: Math.max(0, b.until - now), ...extra }; }
   broadcast(message, except = null) {
@@ -135,6 +136,7 @@ export class Room {
     if (this.tagOn(now)) { const it = this.peers.get(this.tag.it); send({ t: "social", kind: "tag", it: this.tag.it, name: it ? it.name : "", left: this.tag.until - now }); }
     if (this.dashOn(now)) send({ t: "social", kind: "dash", id: "", name: "", x: this.dash.x, z: this.dash.z, label: this.dash.label, left: this.dash.until - now, late: true });
     if (this.balloonOn(now)) send(this.balloonMsg(now, { late: true }));
+    if (this.treasureOn(now)) { const h = this.peers.get(this.treasure.by); send({ t: "social", kind: "hide", by: this.treasure.by, name: h ? h.name : "", left: this.treasure.until - now, late: true }); }
     this.broadcast(this.state(), p);
     return p;
   }
@@ -303,6 +305,18 @@ export class Room {
         const by = {}; for (const id of this.balloon.popped) if (id) { const who = this.peers.get(id); const nm = who ? who.name : "?"; by[nm] = (by[nm] || 0) + 1; }
         this.broadcast(this.balloonMsg(now, { pop: m.i, id: p.id, name: p.name, done: all, by: all ? by : undefined }));
         if (all) this.balloon = null;
+      } else if (m.kind === "hideStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.treasureOn(now) && now >= (p.nextTreasure || 0) && this.players().length >= 2) {
+        // 보물 숨기기: 숨긴 사람이 지금 선 자리. 자리는 서버만 알고, 찾는 사람에게는 거리 단계(뜨거움, 따뜻함...)만 알려 준다. 2분.
+        p.nextTreasure = now + 60000;
+        this.treasure = { x: p.pose.x, z: p.pose.z, by: p.id, until: now + 120000 };
+        this.broadcast({ t: "social", kind: "hide", start: true, by: p.id, name: p.name, left: 120000 });
+      } else if (m.kind === "sniff" && this.treasureOn(now) && p.pose && p.id !== this.treasure.by && now >= (p.nextSniff || 0)) {
+        p.nextSniff = now + 800;
+        const d = Math.hypot(p.pose.x - this.treasure.x, p.pose.z - this.treasure.z);
+        if (d <= 3) {
+          const h = this.peers.get(this.treasure.by); this.treasure = null;
+          this.broadcast({ t: "social", kind: "hide", found: true, id: p.id, name: p.name, by: h ? h.id : "", byName: h ? h.name : "", left: 0 });
+        } else p.send({ t: "social", kind: "sniff", lvl: d < 12 ? 4 : d < 30 ? 3 : d < 60 ? 2 : d < 120 ? 1 : 0 });
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
         p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);

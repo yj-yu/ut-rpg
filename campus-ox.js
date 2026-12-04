@@ -65,16 +65,21 @@ window.KRPG.onBuilt(K => {
     if (Math.hypot(P.x - (G.x + 7), P.z - G.z) <= 5) return "X";
     return "";
   }
+  const hEl = document.createElement("b"), qEl = document.createElement("div"), wEl = document.createElement("small"), go = document.createElement("button");
+  qEl.className = "ox-q"; go.type = "button"; go.className = "ox-go"; go.textContent = L("⚡ 바로 합류", "⚡ Jump in");
+  go.title = L("O, X 동그라미 사이로 바로 간다", "Go straight to the spot between O and X");
+  go.onclick = () => { if (!G.on || (K.vehicles && K.vehicles.active)) return; const P = K.player.pos; P.x = G.x; P.z = G.z + 6; draw(); };
+  box.append(hEl, qEl, wEl, go);
   function draw() {
     box.hidden = !G.on; if (!G.on) return;
-    const s = Math.max(0, Math.ceil((G.ends - performance.now()) / 1000)), sd = side();
-    const where = G.by === me() ? L("출제자는 구경해요", "You're the quizmaster, just watch")
-      : sd ? L(`지금 ${sd} 동그라미 안`, `Standing in ${sd}`) : L("O나 X 동그라미 안으로!", "Get inside O or X!");
-    box.textContent = "";
-    const h = document.createElement("b"); h.textContent = L(`⭕❌ ${G.name}님의 OX  ${s}초`, `⭕❌ ${G.name}'s quiz  ${s}s`);
-    const q = document.createElement("div"); q.className = "ox-q"; q.textContent = G.q ? L(G.q.t, G.q.en) : "";
-    const w = document.createElement("small"); w.textContent = where; if (sd) w.className = "ox-" + sd;
-    box.append(h, q, w);
+    const s = Math.max(0, Math.ceil((G.ends - performance.now()) / 1000)), sd = side(), host = G.by === me();
+    const far = !host && K.player && Math.hypot(K.player.pos.x - G.x, K.player.pos.z - G.z) > 25;
+    const where = host ? L("출제자는 구경해요", "You're the quizmaster, just watch")
+      : sd ? L(`지금 ${sd} 동그라미 안`, `Standing in ${sd}`) : far ? L("멀리 있어요. 바로 합류해도 돼요", "You're far away. Jump in if you like") : L("O나 X 동그라미 안으로!", "Get inside O or X!");
+    hEl.textContent = L(`⭕❌ ${G.name}님의 OX  ${s}초`, `⭕❌ ${G.name}'s quiz  ${s}s`);
+    qEl.textContent = G.q ? L(G.q.t, G.q.en) : "";
+    wEl.textContent = where; wEl.className = sd ? "ox-" + sd : "";
+    go.hidden = !far || !!(K.vehicles && K.vehicles.active);
   }
   function stop(msg) { G.on = false; hideMarks(); draw(); if (msg) { K.toast(msg, true); K.chat?.sys?.(msg); } }
   const nm = a => Array.isArray(a) ? a.slice(0, 20).map(x => String(x).slice(0, 20)) : [];

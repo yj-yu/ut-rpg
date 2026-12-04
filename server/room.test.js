@@ -375,3 +375,16 @@ test("word chain links last letters, allows initial sound rule, and ends after 2
   s.tick(1500); const d = a.messages.findLast(m => m.kind === "wc");
   assert.ok(d.done); assert.equal(d.n, 2); assert.deepEqual(d.by, { 나: 1, 가: 1 });
 });
+
+test("where-to-go poll counts one vote per person and picks the top place", () => {
+  const s = scene(), a = s.enter("가"), b = s.enter("나"), c = s.enter("다"); a.pose(0, 0); b.pose(3, 0); c.pose(6, 0);
+  const opts = [{ n: "도서관", en: "Library", x: 10, z: 10 }, { n: "학생회관", en: "Student Center", x: -20, z: 5 }];
+  a.send({ t: "social", kind: "pollStart", opts });
+  assert.ok(b.messages.findLast(m => m.kind === "poll").start);
+  b.send({ t: "social", kind: "vote", i: 0 }); c.send({ t: "social", kind: "vote", i: 1 });
+  s.tick(600); b.send({ t: "social", kind: "vote", i: 1 }); // 표를 바꾼다
+  assert.deepEqual(a.messages.findLast(m => m.kind === "poll").counts, [0, 2]);
+  s.tick(20000);
+  const d = c.messages.findLast(m => m.kind === "poll");
+  assert.ok(d.done); assert.equal(d.win, 1); assert.equal(s.room.poll, null);
+});

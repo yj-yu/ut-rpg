@@ -5,7 +5,9 @@
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), items = [], TKEY = window.SCHOOL.id + ".funtab";
-  const TABS = [["all", "전체", "All"], ["daily", "오늘", "Today"], ["mini", "미니게임", "Mini games"], ["out", "밖에서", "Outdoors"], ["grow", "키우기", "Collect"]];
+  const TABS = [["all", "전체", "All"], ["daily", "오늘", "Today"], ["mini", "미니게임", "Mini games"], ["puzzle", "퍼즐", "Puzzles"], ["out", "밖에서", "Outdoors"], ["grow", "키우기", "Collect"]];
+  // 미니게임이 많아 머리 쓰는 것은 퍼즐 탭으로 나눈다(모듈은 cat "mini" 그대로 둬도 됨)
+  const PUZ = new Set(["reversi", "hanoi", "sokoban", "lightsout", "sudoku", "wires", "maze", "tiles", "nonogram", "slidepuzzle", "wordsearch", "numball", "chosung", "g2048", "sweeper", "memory", "spotdiff", "match3", "omok", "guess"]);
   const CAT = { advent: "daily", bingo: "daily", fortune: "daily", photohunt: "daily", quiz: "daily", race: "daily", riddle: "daily", plogging: "daily",
     arcade: "mini", band: "mini", sugang: "mini", fireworks: "out", fishing: "out", fourcut: "out", hoops: "out", kite: "out", plane: "out", cattreat: "grow", gacha: "grow", garden: "grow" };
   let tab = "all"; try { tab = localStorage.getItem(TKEY) || "all"; } catch (e) {}
@@ -20,7 +22,7 @@
     if (t && TABS.some(x => x[0] === t)) { tab = t; try { localStorage.setItem(TKEY, t); } catch (e) {} }
     card.innerHTML = `<h2>🎮 ${L("놀거리", "Things to do")}</h2><div class="pl-tabs" role="tablist"></div><div class="pl-find"><input class="pl-q" type="search" placeholder="${L("놀이 찾기", "Search")}" aria-label="${L("놀이 찾기", "Search")}"><button type="button" class="pl-rnd ghost" title="${L("아무거나 하나", "Pick one for me")}">🎲 ${L("뭐 하지?", "Surprise me")}</button></div><div class="pl-list"></div><div class="row"></div>`;
     const tabs = card.querySelector(".pl-tabs"), shown = items.filter(it => !(it.ok && !it.ok()));
-    const catOf = it => it.cat || CAT[it.id] || "out"; if (tab !== "all" && !shown.some(it => catOf(it) === tab)) tab = "all";
+    const catOf = it => PUZ.has(it.id) ? "puzzle" : it.cat || CAT[it.id] || "out"; if (tab !== "all" && !shown.some(it => catOf(it) === tab)) tab = "all";
     for (const [id, ko, en] of TABS) {
       const n = id === "all" ? shown.length : shown.filter(it => catOf(it) === id).length; if (!n) continue;
       const b = document.createElement("button"); b.type = "button"; b.className = "pl-tab" + (id === tab ? " on" : ""); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", id === tab ? "true" : "false");

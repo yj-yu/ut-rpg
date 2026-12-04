@@ -136,6 +136,7 @@
     const col = new T.Color();
     D.b.forEach((b, idx) => {
       let p = b.p.slice(); if (p.length < 3) return;
+      if (b.lm) return; // 정문처럼 campus-landmarks.js가 실제 모양으로 대신 그리는 OSM 건물(site.json overrides의 lm:1)은 상자로 세우지 않는다
       let area = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; area += a[0] * c[1] - c[0] * a[1]; }
       if (area < 0) p.reverse(); // 바깥을 보는 벽이 되게 한 방향으로
       let gmin = Infinity, gmax = -Infinity; for (const q of p) { const h = hAt(q[0], q[1]); gmin = Math.min(gmin, h); gmax = Math.max(gmax, h); }

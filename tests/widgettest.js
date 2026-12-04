@@ -1,7 +1,7 @@
 // 놀이 모듈이 띄우는 단추, 띠, 칩(코인, 술래, 농구, 물수제비, 낚시 등)을 모두 보이게 하고 위쪽 판, 막대, E, 주먹, 아래 줄과 겹치는지 본다(세로, 가로 휴대폰, 데스크톱).
 // 새 놀이 단추를 넣으면 W에 id를 더하고 자리는 campus-mobile.css 「놀이 단추 자리」에 둔다. node tests/run.js tests/widgettest.js /tmp/out
 module.exports = async ({ browser, base, out }) => {
-  const W = ["ach-tray","bubbles-chip","coin-chip","detector-ui","disc-ui","dodge-chip","fish-ui","golf-ui","hide-chip","hoops-btn","hoops-meter","jumprope-ui","golf-ui","race-chip","raceghost-tag","rush-chip","skipstone-btn","snowroll-btn","treasure-chip"];
+  const W = ["ach-tray","bubbles-chip","coin-chip","detector-ui","disc-ui","dodge-chip","fish-ui","golf-ui","hide-chip","hoops-btn","hoops-meter","jumprope-ui","golf-ui","race-chip","raceghost-tag","robo-chip","rush-chip","skipstone-btn","snowroll-btn","treasure-chip"];
   const P = ["#stat","#overview>*","#gk-mini-panel","#qn-tracker","#hx-bar","#stick","#b-act","#b-punch"];
   for (const [n, vp] of [["p", { width: 390, height: 844 }], ["l", { width: 844, height: 390 }], ["d", { width: 1280, height: 800 }]]) {
     const page = await browser.newPage(n === "d" ? { viewport: vp } : { viewport: vp, isMobile: true, hasTouch: true });

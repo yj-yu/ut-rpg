@@ -109,6 +109,12 @@ export class Room {
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
   dashOn(now) { return !!this.dash && now < this.dash.until; }
+  pollEnd() {
+    const o = this.poll; this.poll = null;
+    const counts = o.opts.map((_, i) => [...o.votes.values()].filter(v => v === i).length), top = Math.max(...counts);
+    const tied = counts.map((c, i) => c === top ? i : -1).filter(i => i >= 0), win = tied[Math.floor(Math.random() * tied.length)];
+    this.broadcast({ t: "social", kind: "poll", done: true, counts, win, opts: o.opts, name: o.name });
+  }
   wcEnd() {
     const w = this.wc; this.wc = null;
     this.broadcast({ t: "social", kind: "wc", done: true, n: w.n, by: w.by, last: w.last, ids: [...w.ids].slice(0, 30) });
@@ -166,6 +172,7 @@ export class Room {
     if (this.dashOn(now)) send({ t: "social", kind: "dash", id: "", name: "", x: this.dash.x, z: this.dash.z, label: this.dash.label, left: this.dash.until - now, late: true });
     if (this.balloonOn(now)) send(this.balloonMsg(now, { late: true }));
     if (this.oxOn(now)) send(this.oxMsg(now, { late: true }));
+    if (this.poll && now < this.poll.until) { const o = this.poll; send({ t: "social", kind: "poll", late: true, opts: o.opts, name: o.name, counts: o.opts.map((_, i) => [...o.votes.values()].filter(v => v === i).length), left: o.until - now }); }
     if (this.wc && now < this.wc.until) send({ t: "social", kind: "wc", late: true, w: this.wc.last, n: this.wc.n, left: this.wc.until - now });
     if (this.treasureOn(now)) { const h = this.peers.get(this.treasure.by); send({ t: "social", kind: "hide", by: this.treasure.by, name: h ? h.name : "", left: this.treasure.until - now, late: true }); }
     this.broadcast(this.state(), p);
@@ -199,6 +206,7 @@ export class Room {
     this.prune(now);
     if (this.ox && now >= this.ox.until) this.oxJudge();
     if (this.wc && now >= this.wc.until) this.wcEnd();
+    if (this.poll && now >= this.poll.until) this.pollEnd();
     for (const p of this.peers.values()) {
       if (p.respawnRequested && now >= p.respawnAt) {
         p.hp = 100; p.respawnRequested = false; p.pose = null;
@@ -348,6 +356,16 @@ export class Room {
           p.nextRps = now + 3000; p.rps = { to: t.id, c: m.c, until: now + 20000 };
           t.send({ t: "social", kind: "rps", ask: true, id: p.id, name: p.name });
         }
+      } else if (m.kind === "pollStart" && !this.poll && now >= (p.nextPoll || 0) && this.players().length >= 2 && Array.isArray(m.opts) && m.opts.length >= 2 && m.opts.length <= 4
+        && m.opts.every(o => o && typeof o.n === "string" && o.n.length && o.n.length <= 40 && typeof o.en === "string" && o.en.length <= 60 && onMap(o.x, o.z))) {
+        // 어디로 갈까 투표: 20초 동안 한 사람 한 표(바꿀 수 있다). 끝나면 가장 많은 곳(같으면 제비뽑기)을 모두에게.
+        p.nextPoll = now + 60000;
+        const opts = m.opts.map(o => ({ n: o.n, en: o.en || o.n, x: Math.round(o.x * 10) / 10, z: Math.round(o.z * 10) / 10 }));
+        this.poll = { opts, name: p.name, votes: new Map(), until: now + 20000 };
+        this.broadcast({ t: "social", kind: "poll", start: true, id: p.id, name: p.name, opts, counts: opts.map(() => 0), left: 20000 });
+      } else if (m.kind === "vote" && this.poll && now < this.poll.until && Number.isInteger(m.i) && m.i >= 0 && m.i < this.poll.opts.length && now >= (p.nextVote || 0)) {
+        p.nextVote = now + 500; const o = this.poll; o.votes.set(p.id, m.i);
+        this.broadcast({ t: "social", kind: "poll", counts: o.opts.map((_, i) => [...o.votes.values()].filter(v => v === i).length), left: o.until - now });
       } else if (m.kind === "wcStart" && !this.wc && now >= (p.nextWc || 0) && this.players().length >= 2 && wcWord(m.w)) {
         // 끝말잇기: 누구나 이어 말한다(차례 없음). 20초 동안 아무도 못 이으면 끝. 순위 없이 몇 개 이었는지만.
         p.nextWc = now + 60000;

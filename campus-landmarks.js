@@ -2,7 +2,7 @@
    바깥 모델 파일 없이 도형을 합쳐 그리고, 모든 랜드마크를 메시 두 개(몸체 1, 이름판 1)로 묶어 그리기 호출을 2번만 쓴다.
    다가가면 이름과 이야기가 뜨고 처음 찾으면 XP, 모두 찾으면 보너스.
    자료: window.SCHOOL.landmarks = [{ id, kind, at:[x,z], rot(도, 없으면 정문은 가까운 길에 맞춤), name:[ko,en], about:[ko,en], ... }]
-   kind: gate(style arch|pylon|hanok|rainbow|frame) clocktower pagoda stele obelisk statue animal sculpture fountain anchor rock cairn hareubang flags lighthouse ship
+   kind: gate(style arch|pylon|hanok|rainbow|frame|parts) clocktower pagoda stele obelisk statue animal sculpture fountain anchor rock cairn hareubang flags lighthouse ship
    API: KRPG.campusLandmarks { list, mesh, found() } , 이벤트 "landmark" */
 (function () {
   "use strict";
@@ -38,6 +38,67 @@
   const torus = (R, r, arc, n) => new T.TorusGeometry(R, r, 6, n || 18, arc || 2 * PI);
   const shade = (hex, k) => { const c = new T.Color(hex); c.offsetHSL(0, 0, k); return "#" + c.getHexString(); };
 
+  /* ---------- 학교별 실제 정문: 부품 목록(style:"parts") ----------
+     학교 school.js의 정문 자료에 parts:[...]를 두면 그 모양대로 짓는다. 한 줄이 부품 하나.
+     { t:"box", s:[가로,높이,깊이] } { t:"cyl", s:[윗반지름,아랫반지름,높이,면수] } { t:"cone", s:[반지름,높이,면수] }
+     { t:"ball", s:[반지름] } { t:"arc", s:[바깥반지름,두께,깊이,각도(도, 기본 180)] } (위로 볼록한 아치, 발이 p)
+     { t:"gable", s:[가로,높이,깊이] } (맞배 지붕 삼각기둥) { t:"shape", pts:[[x,y],...], d:깊이 } (정면 실루엣을 깊이만큼 밀어낸 판)
+     { t:"plate", text:[ko,en] 또는 없음(정문 이름판 글), s:[가로,세로], bg, fg, vert, back }
+     공통: c 색("main", "accent"도 됨), p:[x,y,z](box, cyl 등은 가운데, arc와 shape는 발/원점), r:[rx,ry,rz](도), m:1 이면 x를 뒤집어 한 벌 더.
+     rep:[n,dx,dy,dz] 이면 같은 부품을 n개 간격으로 늘어놓는다(담장 살, 창 줄 등). k:[sx,sy,sz]는 늘이기.
+     { t:"lancet", s:[밑너비,높이,띠두께,깊이] } 뾰족 아치, { t:"roof", k:[가로,높이,깊이] } 기와 우진각 지붕 덩이.
+     OSM에 정문이 건물 상자로 그려져 길을 막으면 site.json overrides(와 campus.json)에서 그 건물에 lm:1을 두면 world.js가 세우지 않는다. */
+  function colorOf(c) { return c === "main" ? MAIN : c === "accent" ? ACC : (c || "#d9d4c8"); }
+  function arcGeo(R, t, d, deg) {
+    const a = (deg || 180) * D2R, a0 = (PI - a) / 2, sh = new T.Shape(), n = Math.max(8, Math.round(deg / 10) || 18);
+    for (let i = 0; i <= n; i++) { const q = a0 + a * i / n; const x = Math.cos(q) * R, y = Math.sin(q) * R; i ? sh.lineTo(x, y) : sh.moveTo(x, y); }
+    for (let i = n; i >= 0; i--) { const q = a0 + a * i / n; sh.lineTo(Math.cos(q) * (R - t), Math.sin(q) * (R - t)); }
+    const g = new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 1 }); g.translate(0, -Math.sin(a0) * R, -d / 2); return g;
+  }
+  function shapeGeo(pts, d) {
+    const sh = new T.Shape(); pts.forEach((q, i) => i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1]));
+    const g = new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 2 }); g.translate(0, 0, -d / 2); return g;
+  }
+  function lancetGeo(W, H, t, d) { /* 뾰족 아치(첨두): 밑 너비 W, 꼭대기 H, 띠 두께 t, 깊이 d. 발이 y=0 */
+    const R = (W * W / 4 + H * H) / W, cx = R - W / 2, n = 14, o = [], inn = [];
+    for (let i = 0; i <= n; i++) { const y = H * i / n; o.push([-(Math.sqrt(Math.max(0, R * R - y * y)) - cx), y]); }
+    const Ri = R - t, Hi = Math.sqrt(Math.max(0, Ri * Ri - cx * cx));
+    for (let i = 0; i <= n; i++) { const y = Hi * i / n; inn.push([-(Math.sqrt(Math.max(0, Ri * Ri - y * y)) - cx), y]); }
+    const right = inn.map(q => [-q[0], q[1]]), left = inn.slice(0, -1);
+    const all = o.concat(o.slice(0, -1).reverse().map(q => [-q[0], q[1]])).concat(right).concat(left.reverse());
+    return shapeGeo(all, d);
+  }
+  function gableGeo(w, h, d) { return shapeGeo([[-w / 2, 0], [w / 2, 0], [0, h]], d); }
+  function buildParts(P, parts, o, plateTxt) {
+    for (const q of parts) {
+      const c = colorOf(q.c), s = q.s || [1, 1, 1], r = q.r ? q.r.map(v => v * D2R) : null;
+      const rep = q.rep || [1, 0, 0, 0];
+      for (let k = 0; k < rep[0]; k++) {
+        const p = [(q.p || [0, 0, 0])[0] + rep[1] * k, (q.p || [0, 0, 0])[1] + (rep[2] || 0) * k, (q.p || [0, 0, 0])[2] + (rep[3] || 0) * k];
+        if (q.t === "plate") {
+          const txt = q.text ? LL(q.text) : plateTxt; if (!txt) continue;
+          const opt = { bg: colorOf(q.bg || "#20242c"), fg: colorOf(q.fg || "#f4efe2"), vert: !!q.vert, back: q.back !== false, ry: (q.ry || 0) * D2R };
+          P.plate(txt, p, s[0], s[1], opt); if (q.m) P.plate(txt, [-p[0], p[1], p[2]], s[0], s[1], opt);
+          continue;
+        }
+        let g;
+        switch (q.t) {
+          case "cyl": g = cyl(s[0], s[1], s[2], s[3] || 12); break;
+          case "cone": g = cone(s[0], s[1], s[2] || 12); break;
+          case "ball": g = ball(s[0], s[1] == null ? 1 : s[1]); break;
+          case "arc": g = arcGeo(s[0], s[1], s[2], s[3] || 180); break;
+          case "gable": g = gableGeo(s[0], s[1], s[2]); break;
+          case "shape": g = shapeGeo(q.pts, q.d || 1); break;
+          case "lancet": g = lancetGeo(s[0], s[1], s[2], s[3] || 1.2); break;
+          case "roof": g = cyl(.01, .7071, 1, 4); g.rotateY(PI / 4); break; // 우진각 지붕: k:[가로,높이,깊이]로 늘인다
+          case "torus": g = torus(s[0], s[1], (s[2] || 360) * D2R, s[3] || 18); break;
+          default: g = box(s[0], s[1], s[2]);
+        }
+        if (q.m) P.pair(g, c, p, r, q.k); else P.add(g, c, p, r, q.k);
+      }
+    }
+  }
+
   /* ---------- 종류별 모양(발이 y=0, 정면이 +z, 가로가 x) ---------- */
   const KINDS = {
     gate(P, o) {
@@ -61,6 +122,7 @@
         P.plate(plateTxt, [0, h - .95, cz + .26], Math.min(W * .45, 4.2), .9, { bg: "#1d2a2a", fg: "#e9c46a" });
         return;
       }
+      if (st === "parts" && Array.isArray(o.parts)) { buildParts(P, o.parts, o, plateTxt); return; }
       if (st === "rainbow") {
         // 무지개 아치: 반원 고리를 겹쳐 쌓음
         const cols = o.colors || ["#e63946", "#f4a261", "#f6d55c", "#3caea3", "#20639b", "#5e4b9c"], R = w / 2, t = .45;

@@ -155,3 +155,14 @@ body.mb-land #card .lo-g{width:min(100%,calc(100dvh - 235px))!important}
 body.mb-land #card .ws-g{width:min(100%,calc(100dvh - 225px))!important}
 body.mb-land #card .pp-cv,body.mb-land #card .tt-cv{width:auto;height:calc(100dvh - 140px)}
 body.mb-land #card:has(.lo-g,.m3-g,.ws-g,.ng-w,.pp-cv,.tt-cv)>.fact{display:none}
+/* 원반, 퍼팅 같은 놀이 띠: 다른 창을 열면 그 위로 올라오지 않게 잠깐 숨긴다 */
+body:has(#card:not([hidden])) #disc-ui,body:has(#card:not([hidden])) #golf-ui,body:has(#card:not([hidden])) #fish-ui,body:has(#card:not([hidden])) #jumprope-ui,body:has(#card:not([hidden])) #detector-ui{visibility:hidden}
+body.mb-touch #disc-ui{white-space:nowrap;max-width:calc(100vw - 24px)}
+/* 가로 화면: 숫자야구, 전선 잇기, 등굣길, 계단 판을 화면 높이 안에 */
+body.mb-land #card .nb-k{grid-template-columns:repeat(10,1fr);width:min(100%,460px)}
+body.mb-land #hud #card .nb-k button{min-height:34px;padding:2px}
+body.mb-land #card .nb-h{max-height:calc(100dvh - 300px)}
+body.mb-land #card .wr-cv{width:auto;height:calc(100dvh - 170px)}
+body.mb-land #card .cx-cv,body.mb-land #card .cb-cv{width:auto;height:calc(100dvh - 150px);margin-left:8px}
+body.mb-land #card:has(.cx-cv,.cb-cv) .cx-pad,body.mb-land #card:has(.cb-cv) .cb-pad{position:absolute;right:18px;bottom:60px}
+body.mb-land #card:has(.nb-k,.wr-cv,.cx-cv,.cb-cv)>.fact{display:none}

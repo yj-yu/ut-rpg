@@ -857,6 +857,21 @@
         }
       }
     }
+    // 셔틀 정류장 자리(vehicles.js K.vehicles.stops)가 잔디 위면 길가에서 정류장 뒤까지 포장 바닥
+    {
+      let sp = 0;
+      for (const st of ((K.vehicles && K.vehicles.stops) || []).slice(0, LOW ? 6 : 16)) {
+        if (!near(st.x, st.z) || onFoot(st.x, st.z) || bAt(st.x, st.z)) continue;
+        const nr = nearestRoad(st.x, st.z, 12); if (!nr) continue;
+        const d0 = nr.half - .8, d1 = nr.d + 1.8; if (d1 - d0 < 1.2) continue;
+        const sd = nr.side, P = (a, o) => [nr.px + nr.ux * a + nr.nx * sd * o, nr.pz + nr.uz * a + nr.nz * sd * o];
+        const quad = [P(-4.5, d0), P(4.5, d0), P(4.5, d1), P(-4.5, d1)]; if (quad.some(q => bAt(q[0], q[1]))) continue;
+        fillPoly(quad, side, FY + .002, new T.Color("#d9d2c4"));
+        for (let a = -4; a <= 4; a += 2) { const c = P(a, (d0 + d1) / 2); (K.noGrass = K.noGrass || []).push([c[0], c[1], Math.max(1.3, (d1 - d0) / 2 + .2)]); }
+        K.grassDirty = true; sp++;
+      }
+      stats.shuttlePads = sp;
+    }
 
     /* ---------- 14. 길안내 표지판: 캠퍼스 보행로 갈림목에 가까운 건물 셋(방향 화살표 + 이름) ---------- */
     {

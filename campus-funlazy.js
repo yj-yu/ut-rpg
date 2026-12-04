@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const K = window.KRPG;
-  const LIST = ["campus-memory.js", "campus-2048.js", "campus-cook.js", "campus-spotdiff.js", "campus-typing.js", "campus-cheer.js", "campus-whack.js", "campus-stack.js", "campus-guess.js", "campus-omok.js", "campus-flap.js", "campus-sweeper.js", "campus-reflex.js", "campus-bricks.js", "campus-timetable.js", "campus-pingpong.js", "campus-wordsearch.js", "campus-match3.js", "campus-tales.js", "campus-nonogram.js", "campus-sokoban.js", "campus-lightsout.js", "campus-sudoku.js", "campus-clubroom.js", "campus-frisbee.js", "campus-numball.js", "campus-wires.js", "campus-crossing.js", "campus-climb.js"];
+  const LIST = ["campus-memory.js", "campus-2048.js", "campus-cook.js", "campus-spotdiff.js", "campus-typing.js", "campus-cheer.js", "campus-whack.js", "campus-stack.js", "campus-guess.js", "campus-omok.js", "campus-flap.js", "campus-sweeper.js", "campus-reflex.js", "campus-bricks.js", "campus-timetable.js", "campus-pingpong.js", "campus-wordsearch.js", "campus-match3.js", "campus-tales.js", "campus-nonogram.js", "campus-sokoban.js", "campus-lightsout.js", "campus-sudoku.js", "campus-clubroom.js", "campus-frisbee.js", "campus-numball.js", "campus-wires.js", "campus-crossing.js", "campus-climb.js", "campus-deadline.js", "campus-maze.js"];
   let res; const ready = new Promise(r => res = r);
   const api = K.funlazy = { list: LIST, done: false, ready };
   function load() {

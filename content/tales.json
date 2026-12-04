@@ -300,12 +300,14 @@
    "icon": "🍱",
    "n": "천원의 아침밥 도시락",
    "d": "시험 기간 아침, 교내 편의점에서 선착순으로 천 원에 팔던 도시락.",
+   "h": "강의실이 한데 모인 큰 건물",
    "at": {
     "near": "^종합강의관$"
    },
    "en": {
     "n": "1,000-won breakfast box",
-    "d": "A lunchbox sold for 1,000 won, first come first served, at the campus convenience store on exam mornings."
+    "d": "A lunchbox sold for 1,000 won, first come first served, at the campus convenience store on exam mornings.",
+    "h": "The big building where lectures gather"
    }
   },
   {
@@ -313,12 +315,14 @@
    "icon": "🪷",
    "n": "연꽃무늬 주춧돌 조각",
    "d": "충주가 예성이라 불리게 된 그 연꽃무늬를 닮은 작은 돌.",
+   "h": "충주 옛 이름을 문패로 단 생활관",
    "at": {
     "near": "^예성생활관$"
    },
    "en": {
     "n": "Lotus stone chip",
-    "d": "A small stone with the lotus pattern that gave Chungju the name Yeseong."
+    "d": "A small stone with the lotus pattern that gave Chungju the name Yeseong.",
+    "h": "A dorm wearing one of Chungju's old names"
    }
   },
   {
@@ -326,12 +330,14 @@
    "icon": "🎫",
    "n": "1905 제물포행 승차권",
    "d": "철도 학교가 처음 문을 연 해를 찍은 옛 승차권.",
+   "h": "학기 초 서류 든 사람들로 붐비는 본부",
    "at": {
     "near": "^대학본부$"
    },
    "en": {
     "n": "1905 Jemulpo ticket",
-    "d": "An old train ticket stamped with the year the railway school opened."
+    "d": "An old train ticket stamped with the year the railway school opened.",
+    "h": "The headquarters crowded with paperwork each new term"
    }
   },
   {
@@ -339,12 +345,14 @@
    "icon": "🌲",
    "n": "청솔 솔방울",
    "d": "학교를 상징하는 늘 푸른 소나무에서 떨어진 솔방울.",
+   "h": "학교로 들어서는 첫 문 근처",
    "at": {
     "spot": "gate"
    },
    "en": {
     "n": "Evergreen pinecone",
-    "d": "A pinecone from the evergreen pine that stands for the school."
+    "d": "A pinecone from the evergreen pine that stands for the school.",
+    "h": "Near the first gate into campus"
    }
   },
   {
@@ -352,12 +360,14 @@
    "icon": "🪑",
    "n": "노천극장 방석",
    "d": "계단 객석에 오래 앉아 있으려고 누가 두고 간 방석.",
+   "h": "하늘이 지붕인 계단 객석",
    "at": {
     "near": "^국원노천극장$"
    },
    "en": {
     "n": "Theater cushion",
-    "d": "A cushion someone left so they could sit on the stone steps a bit longer."
+    "d": "A cushion someone left so they could sit on the stone steps a bit longer.",
+    "h": "Stepped seats with the sky for a roof"
    }
   },
   {
@@ -365,12 +375,14 @@
    "icon": "📇",
    "n": "옛 도서관 대출 카드",
    "d": "경영항공관이 도서관이던 시절의 대출 카드. 반납 도장이 빼곡하다.",
+   "h": "옛날엔 도서관이었던 건물",
    "at": {
     "near": "^경영항공관$"
    },
    "en": {
     "n": "Old library card",
-    "d": "A checkout card from when the Business and Aviation Building was the library, packed with return stamps."
+    "d": "A checkout card from when the Business and Aviation Building was the library, packed with return stamps.",
+    "h": "The building that used to be the library"
    }
   },
   {
@@ -378,12 +390,14 @@
    "icon": "✈️",
    "n": "종이비행기 모형",
    "d": "항공 실습실 창문에서 날아 나온 듯한 정교한 종이비행기.",
+   "h": "날개 달린 기계를 다루는 실습실",
    "at": {
     "near": "^항공기계실습실$"
    },
    "en": {
     "n": "Paper airplane model",
-    "d": "A precise paper plane that seems to have flown out of the aviation lab window."
+    "d": "A precise paper plane that seems to have flown out of the aviation lab window.",
+    "h": "The workshop where winged machines are handled"
    }
   },
   {
@@ -391,12 +405,14 @@
    "icon": "🧭",
    "n": "E와 W 나침반",
    "d": "동쪽 건물은 E, 서쪽 건물은 W. 이것만 있으면 안 헤맨다.",
+   "h": "컴퓨터가 많은 정보 건물",
    "at": {
     "near": "^중앙정보관$"
    },
    "en": {
     "n": "E and W compass",
-    "d": "East buildings start with E, west with W. With this, you won't get lost."
+    "d": "East buildings start with E, west with W. With this, you won't get lost.",
+    "h": "The information building full of computers"
    }
   },
   {
@@ -404,12 +420,14 @@
    "icon": "🪨",
    "n": "요도천 조약돌",
    "d": "정문 앞 물길에서 주운 매끈한 돌. 해 질 녘 산책의 기념품.",
+   "h": "정문 앞을 흐르는 물가",
    "at": {
     "spot": "pond"
    },
    "en": {
     "n": "Yodocheon pebble",
-    "d": "A smooth stone from the stream by the gate. A souvenir of a sunset walk."
+    "d": "A smooth stone from the stream by the gate. A souvenir of a sunset walk.",
+    "h": "The water flowing past the main gate"
    }
   },
   {
@@ -417,12 +435,14 @@
    "icon": "🔦",
    "n": "WE FLASH 응원봉",
    "d": "2026 국원대동제 밤에 대운동장에서 흔들던 응원봉.",
+   "h": "가을 축제 밤의 넓은 운동장",
    "at": {
     "area": "^대운동장 \\(W19\\)$"
    },
    "en": {
     "n": "WE FLASH light stick",
-    "d": "A light stick waved on the Main Field at the 2026 Gugwon Daedongje."
+    "d": "A light stick waved on the Main Field at the 2026 Gugwon Daedongje.",
+    "h": "The wide field on a fall festival night"
    }
   },
   {
@@ -430,12 +450,14 @@
    "icon": "🗺️",
    "n": "모두의 노선도 초안",
    "d": "가상의 설계팀이 만든 게임용 안내도. 실제 시설의 접근성을 보증하지 않는 창작 기념품이다.",
+   "h": "약속 잡기 좋은 학생 건물 앞",
    "at": {
     "near": "^학생회관$"
    },
    "en": {
     "n": "Everyone's route-map sketch",
-    "d": "A fictional route-map prototype from the design team. An in-game souvenir, not a guarantee of real-world accessibility."
+    "d": "A fictional route-map prototype from the design team. An in-game souvenir, not a guarantee of real-world accessibility.",
+    "h": "Outside the student building everyone meets at"
    }
   }
  ],
@@ -456,6 +478,10 @@
     "그 무늬 닮은 돌조각 하나가 이 앞에 있어요. 기숙사에서 역사 공부하는 셈이죠.",
     "국원생활관부터 차례로 돌아보면 천오백 년이 한 바퀴예요."
    ],
+   "after": [
+    "국원문화관까지 왔으면 천오백 년을 한 바퀴 돈 거예요. 수고했어요.",
+    "주말엔 탄금대에도 가 봐요. 충주 옛이야기가 거기서 또 이어져요."
+   ],
    "en": {
     "n": "Yeseong dorm name detective",
     "role": "A dorm resident who hunts for old place names on every dorm sign",
@@ -464,6 +490,10 @@
      "In the Goryeo era, when the fortress was rebuilt, lotus patterns were carved into the foundation stones, so it got the nickname Yeseong.",
      "There's a stone chip with that pattern right out front. History class at the dorm.",
      "Start from Gugwon Hall and go around in order. Fifteen hundred years in one loop."
+    ],
+    "after": [
+     "If you made it to Gugwon Culture Hall, you've circled fifteen hundred years. Nice work.",
+     "Try Tangeumdae on a weekend. Chungju's old stories carry on from there."
     ]
    }
   },
@@ -483,6 +513,10 @@
     "2012년 3월에 충주대학교와 한국철도대학이 합쳐 지금 이름이 됐어요. 두 노선이 한 역에서 만난 셈이에요.",
     "옛 승차권 하나 흘렸는데, 1905년이 찍혀 있을 거예요."
    ],
+   "after": [
+    "종합강의관까지 오셨네요. 1905년에 출발한 기차가 지금은 이 강의실 앞에 서 있는 셈이지요.",
+    "의왕캠퍼스에도 한번 가 봐요. 철도 이야기는 거기서 더 길어져요."
+   ],
    "en": {
     "n": "Railway side alumnus",
     "role": "An alumnus who treasures stories from the railway college days",
@@ -491,6 +525,10 @@
      "That May a railway school opened in Jemulpo. Eighty students boarded first, in transport and locomotive courses.",
      "In March 2012 Chungju National University and Korea National Railroad College merged into today's school. Two lines meeting at one station.",
      "I dropped an old ticket. It should have 1905 stamped on it."
+    ],
+    "after": [
+     "You made it to the General Lecture Hall. The train that left in 1905 has pulled up outside these classrooms.",
+     "Visit the Uiwang campus sometime. The railway story gets longer there."
     ]
    }
   },
@@ -536,6 +574,9 @@
     "마지막 곡 때 내가 조명 신호를 줬는데, 동네 분들까지 같이 불빛을 흔들더라.",
     "그날 응원봉 하나가 운동장에 남았대. 켜 보면 아직 반짝일걸."
    ],
+   "after": [
+    "운동장까지 왔네. 9월 끝자락 축제 밤엔 여기가 불빛 바다야. 그때 다시 와."
+   ],
    "en": {
     "n": "Gugwon festival light crew",
     "role": "A student council senior who ran the light cues on festival night",
@@ -543,6 +584,9 @@
      "Every autumn the Gugwon Daedongje stage goes up here. The 2026 theme was WE FLASH.",
      "I gave the light cue for the last song, and even the neighbors waved their lights along.",
      "One light stick was left on the field that night. Switch it on, it probably still glows."
+    ],
+    "after": [
+     "You made it to the field. On festival nights at the end of September this place is a sea of lights. Come back then."
     ]
    }
   },
@@ -561,6 +605,9 @@
     "학생들도 과제 하다 막히면 여기 나와요. 물 따라 걷다 보면 생각이 좀 풀린대요.",
     "매끈한 조약돌 하나 주워 가요. 산책 기념품으로 그만한 게 없어요."
    ],
+   "after": [
+    "축제 무대까지 다 걸었네요. 저는 다시 둑길로 돌아가요. 해는 거기서 지거든요."
+   ],
    "en": {
     "n": "Yodocheon evening walker",
     "role": "A neighbor who walks the Yodocheon embankment at sunset",
@@ -568,6 +615,9 @@
      "Yodocheon runs right past the main gate. At sunset I walk a loop along this bank.",
      "Students come out here when assignments get stuck. They say walking with the water loosens things up.",
      "Take a smooth pebble with you. There's no better souvenir of a walk."
+    ],
+    "after": [
+     "You walked all the way to the festival stage. I'm heading back to the embankment. That's where the sun sets."
     ]
    }
   },
@@ -587,6 +637,10 @@
     "학생회관에서 시작해 건축관, 건설환경관, 스마트ICT관에서 단서를 모아 봐요. 실제 시설 평가가 아니라 게임 속 설계 연습이에요.",
     "제가 그린 노선도 초안도 근처에 숨겨 뒀어요. 찾으면 기념품으로 가져가세요."
    ],
+   "after": [
+    "단서를 다 모았네요! 우리 가상 노선도는 이걸로 1판 완성이에요.",
+    "다음엔 처음 온 친구랑 같이 걸어 봐요. 그 친구가 안 헤매면 진짜 성공이에요."
+   ],
    "en": {
     "n": "Mobility design club member (fictional)",
     "role": "A fictional student making an in-game map that welcomes everyone",
@@ -595,6 +649,10 @@
      "In a new place, an easy-to-understand route can be more useful than the fastest one.",
      "Start at the Student Center and collect clues at Architecture, Civil and Environmental Engineering, and Smart ICT. It's an in-game design exercise, not a real facilities assessment.",
      "I've hidden my map sketch nearby. Find it and keep it as a souvenir."
+    ],
+    "after": [
+     "You gathered every clue! Our made-up route map is done, version one.",
+     "Next time, walk it with a friend who's new here. If they don't get lost, that's real success."
     ]
    }
   }

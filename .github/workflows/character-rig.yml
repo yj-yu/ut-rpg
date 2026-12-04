@@ -11,6 +11,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   rig:
+    # 엔진 원본인 템플릿에서만 돈다. 학교 저장소는 같은 엔진을 sync로 받으므로 30곳에서 똑같은 검사를 되풀이하지 않는다.
+    if: github.repository == 'yj-yu/univ-rpg-template'
+    # 배포를 막지 않는 검사라 실패해도 실행 전체는 실패로 치지 않는다(실패 메일 폭주 방지). 작업 결과는 로그와 job 상태로 본다.
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

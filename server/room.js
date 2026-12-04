@@ -97,6 +97,19 @@ export class Room {
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
   dashOn(now) { return !!this.dash && now < this.dash.until; }
+  oxOn(now) { return !!this.ox && now < this.ox.until; }
+  oxMsg(now, extra = {}) { const o = this.ox; return { t: "social", kind: "ox", by: o.by, name: o.name, q: o.q, x: o.x, z: o.z, left: Math.max(0, o.until - now), ...extra }; }
+  oxJudge() {
+    // 다 같이 OX: 끝나는 순간 각자 선 자리로 가른다. O 동그라미(출제자 왼쪽 7m)와 X 동그라미(오른쪽 7m), 반지름 5m. 출제자는 빠진다.
+    const o = this.ox; this.ox = null; const right = [], wrong = [], ids = [];
+    for (const p of this.peers.values()) {
+      if (p.id === o.by || !p.pose || p.pose.vehicle) continue;
+      const inO = Math.hypot(p.pose.x - (o.x - 7), p.pose.z - o.z) <= 5, inX = Math.hypot(p.pose.x - (o.x + 7), p.pose.z - o.z) <= 5;
+      if (!inO && !inX) continue;
+      if (inO === o.ok) { right.push(p.name); ids.push(p.id); } else wrong.push(p.name);
+    }
+    this.broadcast({ t: "social", kind: "ox", done: true, ok: o.ok, real: o.real, by: o.by, right: right.slice(0, 20), wrong: wrong.slice(0, 20), ids, left: 0 });
+  }
   treasureOn(now) { return !!this.treasure && now < this.treasure.until; }
   balloonOn(now) { return !!this.balloon && now < this.balloon.until && this.balloon.popped.some(x => !x); }
   balloonMsg(now, extra = {}) { const b = this.balloon; return { t: "social", kind: "balloons", pts: b.pts, popped: b.popped.map(x => x ? 1 : 0), left: Math.max(0, b.until - now), ...extra }; }
@@ -136,6 +149,7 @@ export class Room {
     if (this.tagOn(now)) { const it = this.peers.get(this.tag.it); send({ t: "social", kind: "tag", it: this.tag.it, name: it ? it.name : "", left: this.tag.until - now }); }
     if (this.dashOn(now)) send({ t: "social", kind: "dash", id: "", name: "", x: this.dash.x, z: this.dash.z, label: this.dash.label, left: this.dash.until - now, late: true });
     if (this.balloonOn(now)) send(this.balloonMsg(now, { late: true }));
+    if (this.oxOn(now)) send(this.oxMsg(now, { late: true }));
     if (this.treasureOn(now)) { const h = this.peers.get(this.treasure.by); send({ t: "social", kind: "hide", by: this.treasure.by, name: h ? h.name : "", left: this.treasure.until - now, late: true }); }
     this.broadcast(this.state(), p);
     return p;
@@ -166,6 +180,7 @@ export class Room {
   }
   tick(now) {
     this.prune(now);
+    if (this.ox && now >= this.ox.until) this.oxJudge();
     for (const p of this.peers.values()) {
       if (p.respawnRequested && now >= p.respawnAt) {
         p.hp = 100; p.respawnRequested = false; p.pose = null;
@@ -305,6 +320,22 @@ export class Room {
         const by = {}; for (const id of this.balloon.popped) if (id) { const who = this.peers.get(id); const nm = who ? who.name : "?"; by[nm] = (by[nm] || 0) + 1; }
         this.broadcast(this.balloonMsg(now, { pop: m.i, id: p.id, name: p.name, done: all, by: all ? by : undefined }));
         if (all) this.balloon = null;
+      } else if (m.kind === "rps" && typeof m.to === "string" && this.peers.has(m.to) && m.to !== p.id && Number.isInteger(m.c) && m.c >= 0 && m.c <= 2) {
+        // 가위바위보: 먼저 낸 사람의 손은 서버만 안다. 상대가 20초 안에 내면 둘에게만 결과.
+        const t = this.peers.get(m.to);
+        if (t.rps && t.rps.to === p.id && now < t.rps.until) {
+          const done = { t: "social", kind: "rps", done: true, a: { id: t.id, name: t.name, c: t.rps.c }, b: { id: p.id, name: p.name, c: m.c } };
+          t.rps = null; p.rps = null; t.send(done); p.send(done);
+        } else if (now >= (p.nextRps || 0)) {
+          p.nextRps = now + 3000; p.rps = { to: t.id, c: m.c, until: now + 20000 };
+          t.send({ t: "social", kind: "rps", ask: true, id: p.id, name: p.name });
+        }
+      } else if (m.kind === "oxStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.ox && now >= (p.nextOx || 0) && this.players().length >= 2
+        && typeof m.ok === "boolean" && m.q && m.real && [m.q.t, m.q.en, m.real.t, m.real.en].every(v => typeof v === "string" && v.length > 0 && v.length <= 300)) {
+        // 다 같이 OX 퀴즈: 출제자 둘레에 O, X 동그라미. 15초 뒤 선 자리로 채점. 답은 끝날 때만 보낸다.
+        p.nextOx = now + 45000;
+        this.ox = { by: p.id, name: p.name, x: p.pose.x, z: p.pose.z, ok: m.ok, q: { t: m.q.t, en: m.q.en }, real: { t: m.real.t, en: m.real.en }, until: now + 15000 };
+        this.broadcast(this.oxMsg(now, { start: true }));
       } else if (m.kind === "hideStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.treasureOn(now) && now >= (p.nextTreasure || 0) && this.players().length >= 2) {
         // 보물 숨기기: 숨긴 사람이 지금 선 자리. 자리는 서버만 알고, 찾는 사람에게는 거리 단계(뜨거움, 따뜻함...)만 알려 준다. 2분.
         p.nextTreasure = now + 60000;

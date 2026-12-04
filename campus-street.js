@@ -829,6 +829,31 @@
       }
       stats.plazas = (stats.plazas || 0) + 1;
     }
+    // 시작 자리가 잔디 한가운데(차도, 보행로에서 먼 곳)면 둥근 포장 마당과 가까운 차도까지 이어지는 길을 깐다
+    {
+      const nrS = nearestRoad(SX, SZ, 14), foot = onFoot(SX, SZ);
+      if (!nrS && !foot && !bAt(SX, SZ)) {
+        const rr = 8, ring = []; for (let k = 0; k < 24; k++) { const a1 = k / 24 * 2 * PI; ring.push([SX + Math.cos(a1) * rr, SZ + Math.sin(a1) * rr]); }
+        if (!ring.some(q => bAt(q[0], q[1]))) {
+          fillPoly(ring, side, FY + .003, new T.Color("#ddd6c8"));
+          for (let k = 0; k < ring.length; k++) {
+            const a = ring[k], c = ring[(k + 1) % ring.length], ya = gY(a[0], a[1]) + FY, yc = gY(c[0], c[1]) + FY, ox = (a[0] - SX) / rr, oz = (a[1] - SZ) / rr, qx = (c[0] - SX) / rr, qz = (c[1] - SZ) / rr;
+            curb.quad([a[0], ya + .08, a[1]], [c[0], yc + .08, c[1]], [c[0] - qx * .3, yc + .08, c[1] - qz * .3], [a[0] - ox * .3, ya + .08, a[1] - oz * .3], [0, 1, 0], CURB);
+            curb.quad([a[0], ya - .05, a[1]], [c[0], yc - .05, c[1]], [c[0], yc + .08, c[1]], [a[0], ya + .08, a[1]], [ox, 0, oz], CURBS);
+          }
+          for (let k = 0; k < 6; k++) { const ang = k / 6 * 2 * PI + .3, lx = SX + Math.cos(ang) * (rr - .7), lz = SZ + Math.sin(ang) * (rr - .7); if (free(lx, lz, .3)) { const W2 = [lx, gY(lx, lz) + FY, lz, 0]; put(cyl(.1, .12, .8, 8), "#3c4148", W2, [0, .4, 0]); put(cyl(.11, .11, .14, 8), "#f3e7c2", W2, [0, .74, 0]); } }
+          const nr = nearestRoad(SX, SZ, 90);
+          if (nr) {
+            const dx = nr.px - SX, dz = nr.pz - SZ, dl = Math.hypot(dx, dz), ux = dx / dl, uz = dz / dl, L0 = rr - .5, L1 = dl - nr.half - .2, w = 1.6;
+            if (L1 > L0 + 1) {
+              let ok = true; for (let t = L0; t < L1; t += 2) if (bAt(SX + ux * t, SZ + uz * t)) ok = false;
+              if (ok) fillPoly([[SX + ux * L0 - uz * w, SZ + uz * L0 + ux * w], [SX + ux * L1 - uz * w, SZ + uz * L1 + ux * w], [SX + ux * L1 + uz * w, SZ + uz * L1 - ux * w], [SX + ux * L0 + uz * w, SZ + uz * L0 - ux * w]], side, FY + .002, new T.Color("#d6cfc1"));
+            }
+          }
+          stats.spawnPlaza = 1;
+        }
+      }
+    }
 
     /* ---------- 14. 길안내 표지판: 캠퍼스 보행로 갈림목에 가까운 건물 셋(방향 화살표 + 이름) ---------- */
     {

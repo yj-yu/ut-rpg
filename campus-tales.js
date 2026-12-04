@@ -1,0 +1,226 @@
+/* campus-tales.js: 학교마다 다른 이야기 길(전설, 전통, 명소 따라 걷기)과 학교 명물 찾기. 자료는 content/tales.json(학교마다 다름, 없으면 아무것도 안 함).
+   tales.json: {
+     "trails": [{ "id", "icon", "n", "intro", "xp", "steps": [{ "at": 자리, "n": 장소 이름, "t": 도착하면 나오는 이야기 }],
+                  "quiz": { "q", "o": [보기], "a": 정답 번호(0부터) }, "en": { "n", "intro" } }],
+     "finds":  [{ "id", "icon", "n", "d": 설명, "at": 자리, "en": { "n", "d" } }]
+   }
+   자리(at): {"near":"건물 이름 정규식"} | {"area":"OSM 면 이름 정규식"} | {"poi":"OSM 점 이름 정규식"} | {"spot":"roles.json 명소 id"} | {"c":[x,z]}. 여러 개를 주면 앞에서부터 찾는다.
+   못 찾은 자리는 건너뛴다(지도가 바뀌어도 깨지지 않게). 이야기 길은 한 번에 하나, 다음 장소에 빛기둥과 미니맵 별(보라). 명물은 작은 보석으로 떠 있고 가까이 가면 줍는다.
+   🎮 놀거리 창 칸 "우리 학교 이야기"(K.fun). 저장 "<학교id>.tales.v1" {step:{id:n}, done:{id:1}, act, found:{id:1}}.
+   API: K.tales {data, state, open(), start(id), places()} . 이벤트 K.emit("tale", {id}) , K.emit("talefind", {id}) .
+   campus-funlazy.js가 첫 화면 뒤에 받는다. */
+(function () {
+  "use strict";
+  const K = window.KRPG; if (!K) return;
+  const L = (a, b) => I18N.L(a, b), SID = window.SCHOOL.id, KEY = SID + ".tales.v1";
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let S = { step: {}, done: {}, act: null, found: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  let DATA = null, TR = [], FD = [], beam = null, gems = null, gemList = [], tick = 0, busy = false;
+  const card = () => document.getElementById("card");
+
+  // 자리 찾기
+  const cen = p => { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; };
+  const rx = s => { try { return new RegExp(s); } catch (e) { return null; } };
+  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { let a = seed || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function bestB(re) {
+    const all = (K.buildings || []).filter(B => B.b && ((B.b.n && re.test(B.b.n)) || (B.b.en && re.test(B.b.en))));
+    if (!all.length) return null;
+    const ins = all.filter(B => B.b.in), pool = ins.length ? ins : all, st = (window.SCHOOL.start || [0, 0]);
+    pool.sort((a, b) => Math.hypot(a.c[0] - st[0], a.c[1] - st[1]) - Math.hypot(b.c[0] - st[0], b.c[1] - st[1]));
+    return pool[0];
+  }
+  // 이야기 길 자리: {x, z, r, B}. 건물이면 건물 둘레까지 거리로 판정
+  function place(at, seed) {
+    if (!at) return null;
+    const D = K.D || {};
+    if (at.near) { const re = rx(at.near), B = re && bestB(re); if (B) return { x: B.c[0], z: B.c[1], r: 12, B }; }
+    if (at.area) { const re = rx(at.area), a = re && (D.a || []).find(a => a.n && re.test(a.n)); if (a) { const o = cen(a.p), R = Math.max(...a.p.map(q => Math.hypot(q[0] - o[0], q[1] - o[1]))); return { x: o[0], z: o[1], r: Math.min(90, Math.max(18, R + 6)), A: a }; } }
+    if (at.poi) { const re = rx(at.poi), p = re && (D.poi || []).find(p => p.n && re.test(p.n)); if (p) return { x: p.c[0], z: p.c[1], r: 15 }; }
+    if (at.spot && K.spots && K.spots[at.spot]) { const c = K.spots[at.spot].c; if (c) return { x: c[0], z: c[1], r: 18 }; }
+    if (Array.isArray(at.c)) return { x: at.c[0], z: at.c[1], r: 15 };
+    if (Array.isArray(at.any)) { for (const a of at.any) { const p = place(a, seed); if (p) return p; } }
+    return null;
+  }
+  // 명물 자리: 건물이면 건물 밖 빈 땅(씨앗 고정)
+  function findSpot(f) {
+    const p = place(f.at, f.id); if (!p) return null;
+    const r = rng(hash(SID + f.id));
+    if (p.B && K.openSpot) { const q = K.openSpot(p.B, r, 3, 9); if (q) return q; }
+    // 연못, 호수 같은 물 면이면 가운데 말고 물가(꼭짓점에서 바깥으로 3m)
+    if (p.A && /water|pond|reservoir|basin|lake/.test(p.A.t || "") && p.A.p.length > 2) {
+      const v = p.A.p[Math.floor(r() * p.A.p.length)], dx = v[0] - p.x, dz = v[1] - p.z, m = Math.hypot(dx, dz) || 1;
+      return [v[0] + dx / m * 3, v[1] + dz / m * 3];
+    }
+    for (let k = 0; k < 12; k++) {
+      const a = r() * Math.PI * 2, d = k ? 3 + r() * 8 : 0, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      if (K.buildingAt && K.buildingAt(x, z, true)) continue;
+      if (K.player?.blocked?.(x, z)) continue;
+      return [x, z];
+    }
+    return [p.x, p.z];
+  }
+  const gy = (x, z) => (K.groundY ? K.groundY(x, z) : K.hAt ? K.hAt(x, z) : 0);
+
+  function load() {
+    fetch("content/tales.json").then(r => r.ok ? r.json() : null).then(j => {
+      if (!j) return;
+      DATA = I18N.data(j);
+      TR = (DATA.trails || []).map(t => Object.assign({}, t, { pts: (t.steps || []).map(s => Object.assign({ p: place(s.at, t.id) }, s)).filter(s => s.p) })).filter(t => t.pts.length);
+      FD = (DATA.finds || []).map(f => Object.assign({}, f, { c: findSpot(f) })).filter(f => f.c);
+      build(); hook();
+    }).catch(e => console.warn("tales", e));
+  }
+
+  // 3D: 빛기둥 하나와 명물 보석(InstancedMesh 하나)
+  function build() {
+    const T = window.THREE; if (!T || !K.scene) return;
+    const col = new T.Color((window.SCHOOL.colors && (window.SCHOOL.colors.accent || window.SCHOOL.colors.main)) || "#b48cff");
+    beam = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 60, 10, 1, true), new T.MeshBasicMaterial({ color: 0xb48cff, transparent: true, opacity: .28, depthWrite: false, side: T.DoubleSide }));
+    beam.visible = false; beam.renderOrder = 2; K.scene.add(beam);
+    if (FD.length) {
+      gems = new T.InstancedMesh(new T.OctahedronGeometry(.55, 0), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .55, roughness: .3, metalness: .2 }), FD.length);
+      gems.frustumCulled = false; K.scene.add(gems); placeGems(0);
+    }
+  }
+  const M4 = () => new window.THREE.Matrix4();
+  function placeGems(t) {
+    if (!gems) return;
+    const T = window.THREE, m = M4(), q = new T.Quaternion(), s = new T.Vector3(1, 1.4, 1), y = new T.Vector3(0, 1, 0);
+    gemList = FD.filter(f => !S.found[f.id]);
+    gemList.forEach((f, i) => {
+      q.setFromAxisAngle(y, t * 1.6 + i);
+      m.compose(new T.Vector3(f.c[0], gy(f.c[0], f.c[1]) + 1.3 + Math.sin(t * 2 + i) * .18, f.c[1]), q, s); gems.setMatrixAt(i, m);
+    });
+    gems.count = gemList.length; gems.instanceMatrix.needsUpdate = true;
+  }
+
+  const trail = id => TR.find(t => t.id === id);
+  const cur = () => { const t = S.act && trail(S.act); if (!t) return null; const k = S.step[t.id] || 0; return k < t.pts.length ? { t, k, s: t.pts[k] } : { t, k, s: null }; };
+
+  function show(head, body, btns) {
+    const c = card(); if (!c) return;
+    c.innerHTML = `<h2>${esc(head)}</h2><div class="fact" style="white-space:pre-line">${body}</div><div class="row"></div>`;
+    const row = c.querySelector(".row");
+    for (const [t, fn] of (btns || [[L("계속", "Continue"), null]])) { const b = document.createElement("button"); b.textContent = t; b.onclick = () => { if (fn) fn(); else K.closeCard(); }; row.append(b); }
+    c.hidden = false;
+  }
+
+  function start(id) {
+    const t = trail(id); if (!t) return;
+    S.act = id; if (S.done[id]) S.step[id] = 0; save();
+    const c = cur();
+    show(`${t.icon || "📜"} ${t.n}`, esc(t.intro || "") + (c && c.s ? `\n\n${esc(L("첫 장소", "First stop"))}: <b>${esc(c.s.n || "")}</b>` : ""), [[L("출발", "Let's go"), null]]);
+    K.emit("talestart", { id });
+  }
+  function arrive(c) {
+    const { t, k, s } = c; busy = true;
+    S.step[t.id] = k + 1; save();
+    K.rpg && K.rpg.addXP(10, s.n || t.n);
+    const nx = t.pts[k + 1], last = !nx;
+    const go = () => { busy = false; if (last) finish(t); else K.closeCard(); };
+    show(`${t.icon || "📜"} ${s.n || t.n}  (${k + 1}/${t.pts.length})`, esc(s.t || "") + (nx ? `\n\n${esc(L("다음", "Next"))}: <b>${esc(nx.n || "")}</b>` : ""), [[last ? L("마무리", "Wrap up") : L("다음 장소로", "Onward"), go]]);
+  }
+  function finish(t) {
+    busy = true;
+    const end = bonus => {
+      busy = false; S.done[t.id] = 1; S.act = null; save();
+      const xp = (t.xp || 60) + bonus;
+      K.rpg && K.rpg.addXP(xp, t.n);
+      K.emit("tale", { id: t.id });
+      if (K.achieve && K.achieve.count) try { K.achieve.count("tale", 1); } catch (e) {}
+      show(`🏅 ${t.n}`, esc(L(`이야기 길을 다 걸었어요. +${xp} XP`, `You walked the whole trail. +${xp} XP`)) + `\n\n${esc(L("이야기 도장", "Story stamps"))}: ${Object.keys(S.done).filter(id => trail(id)).length}/${TR.length}`, [[L("이야기 목록", "All trails"), open], [L("닫기", "Close"), null]]);
+    };
+    const qz = t.quiz;
+    if (!qz || !qz.q || !Array.isArray(qz.o)) return end(0);
+    const c = card(); if (!c) return end(0);
+    c.innerHTML = `<h2>❓ ${esc(L("마지막 질문", "One last question"))}</h2><div class="fact">${esc(qz.q)}</div><div class="row" style="flex-direction:column;align-items:stretch"></div>`;
+    const row = c.querySelector(".row");
+    qz.o.forEach((o, i) => {
+      const b = document.createElement("button"); b.textContent = o;
+      b.onclick = () => {
+        const ok = i === qz.a;
+        K.toast(ok ? L("정답! +30 XP", "Correct! +30 XP") : L(`아쉬워요. 정답은 "${qz.o[qz.a]}"`, `Not quite. The answer is "${qz.o[qz.a]}"`), ok);
+        end(ok ? 30 : 0);
+      };
+      row.append(b);
+    });
+    c.hidden = false;
+  }
+  function pick(f) {
+    S.found[f.id] = Date.now(); save(); placeGems(performance.now() / 1000);
+    const n = Object.keys(S.found).filter(id => FD.some(x => x.id === id)).length;
+    K.rpg && K.rpg.addXP(12, f.n);
+    K.emit("talefind", { id: f.id });
+    if (K.achieve && K.achieve.count) try { K.achieve.count("talefind", 1); } catch (e) {}
+    const all = n >= FD.length;
+    if (all) K.rpg && K.rpg.addXP(100, L("학교 명물 다 찾기", "All campus finds"));
+    const c = card();
+    const msg = `${f.icon || "💎"} ${esc(f.d || "")}\n\n${esc(L("명물 도감", "Campus finds"))}: ${n}/${FD.length}` + (all ? `\n${esc(L("다 모았어요! +100 XP", "Collection complete! +100 XP"))}` : "");
+    if (c && c.hidden) show(f.n, msg); else K.toast(`${f.icon || "💎"} ${f.n}  ${n}/${FD.length}`, true);
+  }
+
+  function open() {
+    const c = card(); if (!c || !DATA) return;
+    const nd = Object.keys(S.done).filter(id => trail(id)).length, nf = FD.filter(f => S.found[f.id]).length;
+    let h = `<h2>📜 ${esc(L("우리 학교 이야기", "Our campus stories"))}</h2>`;
+    h += `<div class="fact">${esc(L("전설과 전통이 깃든 곳을 이어 걷는 이야기 길이에요. 길을 고르면 다음 장소에 보라색 빛기둥이 서요.", "Story trails that link places full of legends and traditions. Pick one and a purple beam marks the next stop."))}</div>`;
+    h += `<div style="font-weight:600;margin:8px 0 4px">${esc(L("이야기 길", "Story trails"))} ${nd}/${TR.length}</div><div class="tl-list" style="display:flex;flex-direction:column;gap:6px"></div>`;
+    if (FD.length) {
+      h += `<div style="font-weight:600;margin:10px 0 4px">${esc(L("학교 명물 도감", "Campus finds"))} ${nf}/${FD.length}</div><div style="display:flex;flex-wrap:wrap;gap:6px">`;
+      for (const f of FD) h += S.found[f.id] ? `<span title="${esc(f.d || "")}" style="padding:3px 8px;border-radius:10px;background:rgba(180,140,255,.18)">${esc((f.icon || "💎") + " " + f.n)}</span>` : `<span style="padding:3px 8px;border-radius:10px;background:rgba(127,127,127,.15);opacity:.7">❔ ${esc(L("반짝이는 걸 찾아보세요", "Look for a sparkle"))}</span>`;
+      h += `</div>`;
+    }
+    h += `<div class="row"><button id="tl-close">${esc(L("닫기", "Close"))}</button></div>`;
+    c.innerHTML = h;
+    const list = c.querySelector(".tl-list");
+    for (const t of TR) {
+      const k = Math.min(S.step[t.id] || 0, t.pts.length), on = S.act === t.id, dn = S.done[t.id];
+      const b = document.createElement("button"); b.type = "button"; b.style.textAlign = "left";
+      b.innerHTML = `${esc(t.icon || "📜")} <b>${esc(t.n)}</b> <span style="opacity:.75">${dn ? "✓ " + esc(L("다 걸음", "Done")) : on ? esc(L(`걷는 중 ${k}/${t.pts.length}`, `On it ${k}/${t.pts.length}`)) : esc(L(`장소 ${t.pts.length}곳`, `${t.pts.length} stops`))}</span>`;
+      b.onclick = () => start(t.id);
+      list.append(b);
+    }
+    c.querySelector("#tl-close").onclick = K.closeCard;
+    c.hidden = false;
+  }
+
+  function hook() {
+    if (K.fun && K.fun.add) K.fun.add({ id: "tales", icon: "📜", cat: "out", t: L("우리 학교 이야기", "Campus stories"), d: L("전설과 전통 따라 걷기, 학교 명물 찾기", "Walk legends and traditions, collect campus finds"),
+      badge: () => { const n = TR.filter(t => S.done[t.id]).length; return S.act ? L("걷는 중", "On a trail") : n >= TR.length ? "✓" : `${n}/${TR.length}`; }, fn: open });
+    (K.helpLines = K.helpLines || []).push(L("🎮 놀거리의 📜 우리 학교 이야기: 학교 전설과 전통을 따라 걷는 길, 반짝이는 학교 명물 찾기.", "📜 Campus stories in 🎮: trails through school legends and traditions, plus sparkling campus finds."));
+    K.tales = { get data() { return DATA; }, state: S, open, start, places: () => ({ trails: TR.map(t => ({ id: t.id, n: t.pts.length, all: (t.steps || []).length })), finds: FD.map(f => ({ id: f.id, c: f.c })) }) };
+    K.onFrame(() => {
+      const P = K.player; if (!P || !P.pos) return;
+      const now = performance.now() / 1000;
+      if ((tick++ % 3) === 0 && gems && gemList.length) placeGems(now);
+      const c = cur();
+      if (beam) {
+        if (c && c.s) { const p = c.s.p; beam.visible = true; beam.position.set(p.x, gy(p.x, p.z) + 30, p.z); beam.material.opacity = .22 + Math.sin(now * 3) * .06; }
+        else beam.visible = false;
+      }
+      if (tick % 8 === 0) {
+        const cd = card();
+        if (c && c.s && !busy && cd && cd.hidden) {
+          const p = c.s.p, d = p.B && K.distToBuilding ? Math.min(K.distToBuilding(p.B, P.pos.x, P.pos.z), Math.hypot(P.pos.x - p.x, P.pos.z - p.z)) : Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
+          if (d < p.r) arrive(c);
+        } else if (c && !c.s && !busy && cd && cd.hidden) finish(c.t);
+        for (const f of gemList) if (Math.hypot(P.pos.x - f.c[0], P.pos.z - f.c[1]) < 2.6) { pick(f); break; }
+      }
+      // 미니맵에 다음 장소(보라 별)
+      const cv = document.getElementById("mini");
+      if (!c || !c.s || !cv || !P.cam) return;
+      const g = cv.getContext("2d"), W = cv.width, k = W / 2 / 240;
+      let dx = (c.s.p.x - P.pos.x) * k, dz = (c.s.p.z - P.pos.z) * k; const m = Math.hypot(dx, dz), lim = W / 2 - 10;
+      if (m > lim) { dx *= lim / m; dz *= lim / m; }
+      g.save(); g.translate(W / 2, W / 2); g.rotate(P.cam.yaw);
+      g.fillStyle = "#b48cff"; g.strokeStyle = "#4b2a8a"; g.lineWidth = 1.5;
+      g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? 3 : 7; g.lineTo(dx + Math.cos(a) * rr, dz + Math.sin(a) * rr); } g.closePath(); g.fill(); g.stroke();
+      g.restore();
+    });
+  }
+
+  K.onBuilt(() => setTimeout(load, 1200));
+})();

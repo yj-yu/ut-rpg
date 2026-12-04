@@ -1,11 +1,11 @@
 /* campus-picks.js: 오늘의 추천 놀이. 날짜마다 미니게임 세 가지를 골라(모두에게 같은 날 같은 셋) 🎮 놀거리 '오늘' 탭에 보여 준다.
    셋을 한 판씩 하면 XP 60과 코인 2(하루 한 번). 놀이는 각 모듈이 내는 이벤트로 센다(hoop, memory, g2048 ...). 없는 놀이는 고르지 않는다.
-   저장 "<학교id>.picks" {day, done:[ev], paid, n} . API: K.picks {today(), list(), open(), state} . 이벤트 K.emit("picks", {n}). */
+   저장 "<학교id>.picks" {day, done:[ev], paid, n} . 놀거리 창에서 오늘 고른 놀이 배지 앞에 ⭐. API: K.picks {today(), list(), open(), state} . 이벤트 K.emit("picks", {n}). */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".picks";
   // [이벤트, 놀거리 id]
-  const POOL = [["hoop", "hoops"], ["memory", "memory"], ["g2048", "g2048"], ["cook", "cook"], ["rope", "jumprope"], ["spotdiff", "spotdiff"], ["typing", "typing"], ["bubbles", "bubbles"], ["cheer", "cheer"], ["whack", "whack"], ["stack", "stack"], ["slide", "slidepuzzle"], ["band", "band"], ["arcade", "arcade"], ["sugang", "sugang"], ["guess", "guess"], ["omok", "omok"], ["dodge", "dodge"], ["flap", "flap"], ["sweeper", "sweeper"], ["reflex", "reflex"], ["bricks", "bricks"]];
+  const POOL = [["hoop", "hoops"], ["memory", "memory"], ["g2048", "g2048"], ["cook", "cook"], ["rope", "jumprope"], ["spotdiff", "spotdiff"], ["typing", "typing"], ["bubbles", "bubbles"], ["cheer", "cheer"], ["whack", "whack"], ["stack", "stack"], ["slide", "slidepuzzle"], ["band", "band"], ["arcade", "arcade"], ["sugang", "sugang"], ["guess", "guess"], ["omok", "omok"], ["dodge", "dodge"], ["flap", "flap"], ["sweeper", "sweeper"], ["reflex", "reflex"], ["bricks", "bricks"], ["timetable", "timetable"], ["golf", "golf"], ["pingpong", "pingpong"], ["wordsearch", "wordsearch"], ["match3", "match3"]];
   let st = { day: "", done: [], paid: false, n: 0 }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -32,8 +32,14 @@
     card.hidden = false;
   }
   POOL.forEach(([ev]) => K.on(ev, () => mark(ev)));
+  // 놀거리 창을 열 때 오늘 고른 놀이 칸 배지 앞에 ⭐을 붙인다(아직 안 한 것만). 배지가 있으면 창에서 위쪽에 놓인다.
+  function decorate() {
+    if (!K.fun || !K.fun.items) return; const ls = list();
+    for (const p of ls) { const it = p.it; if (!it || it._pk) continue; const orig = it.badge; it._pk = true; it.badge = () => { let b = ""; try { b = orig ? orig() || "" : ""; } catch (e) {} const on = list().some(q => q.id === it.id && !q.done); return on ? (b ? `⭐ ${b}` : "⭐") : b; }; }
+  }
   K.onBuilt(() => {
     const css = document.createElement("style"); css.textContent = ".pk-l{display:flex;flex-direction:column;gap:6px;margin:8px 0}#hud #card .pk-i{text-align:left}#hud #card .pk-i.ok{opacity:.6}"; document.head.append(css);
+    if (K.fun && K.fun.before) K.fun.before.push(decorate);
     if (K.fun) K.fun.add({ id: "picks", icon: "⭐", cat: "daily", t: ["오늘의 추천 놀이", "Today's picks"], d: ["날마다 바뀌는 놀이 셋, 다 하면 코인", "Three games that change daily, finish all for coins"], fn: open, badge: () => { fresh(); const n = today().length; return st.paid ? "✓" : `${st.done.length}/${n}`; } });
   });
   K.picks = { today, list, open, mark, get state() { return st; } };

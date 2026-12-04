@@ -329,3 +329,34 @@ test("보물 숨기기: 자리는 서버만, 거리 단계만 알려 주고 3m �
   s.tick(900); b.pose(51,51); b.send({t:"social",kind:"sniff"});
   const f=a.latest("social"); assert.deepEqual([f.found,f.name,f.byName],[true,"나","가"]);
 });
+
+test("together OX quiz judges where people stand and hides the answer until the end", () => {
+  const s = scene(), a = s.enter("출제"), b = s.enter("오"), c = s.enter("엑스"), d = s.enter("밖");
+  a.pose(0, 0); b.pose(-7, 1); c.pose(7, 0); d.pose(0, 30);
+  const q = { t: "문장", en: "Line" };
+  a.send({ t: "social", kind: "oxStart", q, real: q, ok: true });
+  const st = b.messages.findLast(m => m.kind === "ox");
+  assert.ok(st.start); assert.equal(st.ok, undefined); assert.equal(st.real, undefined);
+  a.send({ t: "social", kind: "oxStart", q, real: q, ok: false });
+  s.tick(14000); assert.ok(!b.messages.findLast(m => m.kind === "ox").done);
+  s.tick(1500);
+  const done = d.messages.findLast(m => m.kind === "ox");
+  assert.ok(done.done); assert.equal(done.ok, true);
+  assert.deepEqual(done.right, ["오"]); assert.deepEqual(done.wrong, ["엑스"]);
+  assert.equal(s.room.ox, null);
+  a.send({ t: "social", kind: "oxStart", q, real: q, ok: true }); assert.equal(s.room.ox, null); // 45초 간격
+});
+
+test("rock paper scissors keeps the first hand secret and tells only the two players", () => {
+  const s = scene(), a = s.enter("가"), b = s.enter("나"), c = s.enter("다");
+  a.send({ t: "social", kind: "rps", to: b.member.id, c: 0 });
+  const ask = b.messages.findLast(m => m.kind === "rps");
+  assert.ok(ask.ask); assert.equal(ask.c, undefined);
+  b.send({ t: "social", kind: "rps", to: a.member.id, c: 1 });
+  const done = a.messages.findLast(m => m.kind === "rps");
+  assert.ok(done.done); assert.equal(done.a.c, 0); assert.equal(done.b.c, 1);
+  assert.ok(b.messages.findLast(m => m.kind === "rps").done);
+  assert.ok(!c.messages.some(m => m.kind === "rps"));
+  a.send({ t: "social", kind: "rps", to: b.member.id, c: 2 }); // 3초 간격
+  assert.equal(a.member.rps, null);
+});

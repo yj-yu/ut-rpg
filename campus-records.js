@@ -1,10 +1,10 @@
 /* campus-records.js: 🏅 내 기록장. 여러 미니게임의 내 최고 기록을 한 창에 모아 보여 준다(다른 사람과 비교하지 않는 개인 기록). 칸을 누르면 그 놀이를 바로 연다.
-   다른 모듈의 K.*.state만 읽는다. 없는 놀이, 아직 안 한 놀이는 '-'. 기록이 있는 놀이 수가 10, 20개가 되면 한 번씩 XP.
-   저장 "<학교id>.records" {paid:[10,20]} . API: K.records {rows(), open(), state} . */
+   다른 모듈의 K.*.state만 읽는다. 없는 놀이, 아직 안 한 놀이는 '-'. 기록이 있는 놀이 수가 10, 20개가 되면 한 번씩 XP. 놀이마다 동, 은, 금 메달 기준(MEDAL)이 있어 처음 딸 때 XP. 기록이 바뀌면 15초마다 확인해 알린다.
+   저장 "<학교id>.records" {paid:[10,20], medals:{id+단계}} . API: K.records {rows(), open(), state} . */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".records";
-  let st = { paid: [] }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  let st = { paid: [], medals: {} }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const u = (ko, en) => v => L(`${v}${ko}`, `${v} ${en}`);
   // [놀거리 id, 모듈 이름, 값 읽기, 보여 주기]
@@ -13,34 +13,47 @@
     ["cook", "cook", s => s.best, u("그릇", "bowls")], ["jumprope", "jumprope", s => s.best, u("번", "jumps")], ["typing", "typing", s => s.best, u("타", "cpm")],
     ["bubbles", "bubbles", s => s.best, u("점", "pts")], ["band", "band", s => s.best, u("점", "pts")], ["arcade", "arcade", s => s.best, u("점", "pts")], ["sugang", "sugang", s => s.best, u("과목", "courses")],
     ["cheer", "cheer", s => s.best, u("단계", "levels")], ["whack", "whack", s => s.best, u("점", "pts")], ["stack", "stack", s => s.best, u("권", "books")], ["guess", "guess", s => s.best, u("점", "pts")],
-    ["omok", "omok", s => s.w, u("승", "wins")], ["dodge", "dodge", s => s.best, u("점", "pts")], ["flap", "flap", s => s.best, u("점", "pts")], ["sweeper", "sweeper", s => s.best, u("초", "s")], ["reflex", "reflex", s => s.best, u("ms", "ms")], ["bricks", "bricks", s => s.best, u("점", "pts")],
+    ["omok", "omok", s => s.w, u("승", "wins")], ["dodge", "dodge", s => s.best, u("점", "pts")], ["flap", "flap", s => s.best, u("점", "pts")], ["sweeper", "sweeper", s => s.best, u("초", "s")], ["reflex", "reflex", s => s.best, u("ms", "ms")], ["bricks", "bricks", s => s.best, u("점", "pts")], ["timetable", "timetable", s => s.best, u("점", "pts")], ["golf", "golf", s => s.best, u("타", "strokes")], ["pingpong", "pingpong", s => s.w, u("승", "wins")], ["wordsearch", "wordsearch", s => s.best, u("초", "s")], ["match3", "match3", s => s.best, u("점", "pts")],
     ["slidepuzzle", "slidepuzzle", s => s.best3, u("수(3x3)", "moves (3x3)")], ["spotdiff", "spotdiff", s => s.wins, u("번 찾음", "solved")],
   ];
+  // 메달 기준 [동, 은, 금, 낮을수록 좋은가]. 처음 딸 때 XP(동 10, 은 25, 금 60). 기준을 모르는 놀이는 넣지 않는다.
+  const MEDAL = { hoops: [3, 6, 10], memory: [30, 24, 20, 1], g2048: [128, 256, 512], jumprope: [10, 30, 60], typing: [100, 200, 300], bubbles: [10, 20, 30], cheer: [4, 7, 10], whack: [20, 40, 60], stack: [10, 20, 30], guess: [2000, 3500, 4500], omok: [1, 3, 10], dodge: [10, 25, 40], flap: [5, 15, 30], sweeper: [180, 90, 50, 1], reflex: [350, 280, 230, 1], bricks: [150, 300, 600], timetable: [500, 2000, 5000], golf: [13, 10, 8, 1], pingpong: [1, 3, 10], slidepuzzle: [60, 40, 28, 1], spotdiff: [1, 5, 15], wordsearch: [180, 100, 60, 1], match3: [500, 900, 1400] };
+  const MI = ["🥉", "🥈", "🥇"], MXP = [10, 25, 60];
+  function medal(id, v) { const m = MEDAL[id]; if (!m || !v) return -1; let k = -1; for (let i = 0; i < 3; i++) if (m[3] ? v <= m[i] : v >= m[i]) k = i; return k; }
   function rows() {
     const out = [];
     for (const [id, mod, get, fmt] of DEF) {
       const m = K[mod]; if (!m) continue; let s = null; try { s = m.state; } catch (e) {} if (!s) continue;
       const it = K.fun && K.fun.items && K.fun.items.find(x => x.id === id); if (!it) continue;
-      let v = 0; try { v = get(s) || 0; } catch (e) {} out.push({ id, it, v, txt: v ? fmt(v) : "-" });
+      let v = 0; try { v = get(s) || 0; } catch (e) {} out.push({ id, it, v, txt: v ? fmt(v) : "-", m: medal(id, v) });
     }
     return out;
   }
   function reward(rs) {
     const n = rs.filter(r => r.v).length; let got = false;
     for (const m of [10, 20]) if (n >= m && !st.paid.includes(m)) { st.paid.push(m); got = true; const xp = m * 8; K.rpg.addXP(xp, L("내 기록장", "My records")); K.toast(L(`🏅 기록이 있는 놀이 ${m}개! +${xp} XP`, `🏅 Records in ${m} games! +${xp} XP`), true); }
+    st.medals = st.medals || {};
+    const fresh = [];
+    for (const r of rs) for (let k = 0; k <= r.m; k++) { const key = r.id + k; if (st.medals[key]) continue; st.medals[key] = 1; got = true; fresh.push([r, k]); K.emit("medal", { id: r.id, k }); }
+    if (fresh.length) {
+      const xp = fresh.reduce((a, f) => a + MXP[f[1]], 0), [r, k] = fresh[fresh.length - 1]; K.rpg.addXP(xp, L("기록 메달", "Record medal"));
+      K.toast(fresh.length === 1 ? L(`${MI[k]} ${r.it.t[0]} ${["동", "은", "금"][k]}메달! +${xp} XP`, `${MI[k]} ${["Bronze", "Silver", "Gold"][k]} medal in ${r.it.t[1]}! +${xp} XP`) : L(`🏅 기록 메달 ${fresh.length}개! +${xp} XP`, `🏅 ${fresh.length} record medals! +${xp} XP`), fresh.some(f => f[1] === 2));
+    }
     if (got) save(); return n;
   }
   function open() {
     const card = document.getElementById("card"); if (!card) return; const rs = rows(), n = reward(rs);
     card.innerHTML = `<h2>🏅 ${L("내 기록장", "My records")}</h2><div class="fact"><small>${L(`기록이 있는 놀이 ${n}/${rs.length}. 10개, 20개를 채우면 선물. 누르면 바로 한 판.`, `${n}/${rs.length} games with a record. Gifts at 10 and 20. Tap one to play.`)}</small></div><div class="rc-l"></div><div class="row"></div>`;
     const box = card.querySelector(".rc-l");
-    rs.forEach(r => { const b = document.createElement("button"); b.type = "button"; b.className = "rc-i" + (r.v ? "" : " no"); const a = document.createElement("span"); a.textContent = `${r.it.icon} ${L(r.it.t[0], r.it.t[1])}`; const v = document.createElement("b"); v.textContent = r.txt; b.append(a, v); b.onclick = () => { K.closeCard(); setTimeout(() => r.it.fn(), 60); }; box.append(b); });
+    rs.forEach(r => { const b = document.createElement("button"); b.type = "button"; b.className = "rc-i" + (r.v ? "" : " no"); const a = document.createElement("span"); a.textContent = `${r.it.icon} ${L(r.it.t[0], r.it.t[1])}`; const v = document.createElement("b"); v.textContent = (r.m >= 0 ? MI[r.m] + " " : "") + r.txt; if (MEDAL[r.id]) { const m = MEDAL[r.id], nx = r.m + 1; if (nx < 3) b.title = L(`다음 ${MI[nx]} ${m[nx]}`, `Next ${MI[nx]} ${m[nx]}`); } b.append(a, v); b.onclick = () => { K.closeCard(); setTimeout(() => r.it.fn(), 60); }; box.append(b); });
     const x = document.createElement("button"); x.type = "button"; x.id = "c-close"; x.textContent = L("닫기", "Close"); x.onclick = () => K.closeCard(); card.querySelector(".row").append(x);
     card.hidden = false;
   }
   K.onBuilt(() => {
     const css = document.createElement("style"); css.textContent = ".rc-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:5px;margin:8px 0;max-height:56vh;overflow:auto}#hud #card .rc-i{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:7px 10px;min-height:0}#hud #card .rc-i b{color:#ffd447;font-size:13px;white-space:nowrap}#hud #card .rc-i.no{opacity:.55}"; document.head.append(css);
-    if (K.fun) K.fun.add({ id: "records", icon: "🏅", cat: "grow", t: ["내 기록장", "My records"], d: ["미니게임 최고 기록 모아 보기", "All your mini game bests in one place"], fn: open, badge: () => { const rs = rows(); return `${rs.filter(r => r.v).length}/${rs.length}`; } });
+    if (K.fun) K.fun.add({ id: "records", icon: "🏅", cat: "grow", t: ["내 기록장", "My records"], d: ["미니게임 최고 기록 모아 보기", "All your mini game bests in one place"], fn: open, badge: () => { const rs = rows(); return `🥇${rs.filter(r => r.m === 2).length} ${rs.filter(r => r.v).length}/${rs.length}`; } });
   });
-  K.records = { rows, open, get state() { return st; } };
+  let tick = 0; K.onFrame(dt => { if ((tick += dt) < 15) return; tick = 0; try { reward(rows()); } catch (e) {} });
+  const golds = () => Object.keys(st.medals || {}).filter(k => k.endsWith("2")).length;
+  K.records = { rows, open, medal, MEDAL, golds, get state() { return st; } };
 })();

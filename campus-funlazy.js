@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const K = window.KRPG;
-  const LIST = ["campus-memory.js", "campus-2048.js", "campus-cook.js", "campus-spotdiff.js", "campus-typing.js", "campus-cheer.js", "campus-whack.js", "campus-stack.js", "campus-guess.js", "campus-omok.js", "campus-flap.js", "campus-sweeper.js", "campus-reflex.js", "campus-bricks.js"];
+  const LIST = ["campus-memory.js", "campus-2048.js", "campus-cook.js", "campus-spotdiff.js", "campus-typing.js", "campus-cheer.js", "campus-whack.js", "campus-stack.js", "campus-guess.js", "campus-omok.js", "campus-flap.js", "campus-sweeper.js", "campus-reflex.js", "campus-bricks.js", "campus-timetable.js", "campus-pingpong.js", "campus-wordsearch.js", "campus-match3.js", "campus-tales.js"];
   let res; const ready = new Promise(r => res = r);
   const api = K.funlazy = { list: LIST, done: false, ready };
   function load() {

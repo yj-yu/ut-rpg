@@ -6,7 +6,7 @@ module.exports = async ({ browser, base, out }) => {
   await page.goto(base + "index.html?gfx=" + (process.env.GFX || "mid") + "&server=off&weather=off", { waitUntil: "commit" });
   await page.waitForFunction(() => window.__g && window.__g.player, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
-  await page.evaluate(() => { try { window.__g.role && window.__g.role.setRole("fresh"); } catch (e) {} if (window.__g.clock) try { window.__g.clock.set && window.__g.clock.set(11); } catch (e) {} });
+  await page.evaluate(h => { try { window.__g.role && window.__g.role.setRole("fresh"); } catch (e) {} try { window.__g.clock.setTime(Math.floor(h), Math.round((h % 1) * 60)); } catch (e) {} }, +(process.env.HOUR || 12));
   for (let i = 0; i < 3; i++) { try { await page.click("text=/^(계속|Continue)$/", { timeout: 1200 }); } catch (e) { break; } }
   await page.evaluate(() => { const K = window.__g, R = K.renderer, r = R.render.bind(R); R.render = (sc, c) => { const s = window.__shotCam; if (s && c && c.isPerspectiveCamera) { c.position.set(s[0], s[1], s[2]); c.lookAt(s[3], s[4], s[5]); c.updateMatrixWorld(); } return r(sc, c); }; const st = document.createElement("style"); st.textContent = "body > *:not(canvas):not(#c){visibility:hidden !important}"; document.head.appendChild(st); });
   // 시점 고르기: 캠퍼스 안 큰 건물 3개, 캠퍼스 밖 건물 2개를 각자 가까운 바깥 쪽에서 비스듬히

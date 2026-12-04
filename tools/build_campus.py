@@ -200,7 +200,8 @@ def addb(ringids, tags, wid=None):
         en = en.replace('＆', '&') or None
     bs.append({'n': n, 'd': d, 'en': en, 'fl': int(fl), 'h': round(h, 1), 'hs': hs, 'p': pts,
                'c': [round(cx, 1), round(cz, 1)], 'k': k, 'in': ins, 'mat': tags.get('building:material'),
-               'col': tags.get('building:colour'), 'rcol': tags.get('roof:colour'), 'osm': int(wid) if wid else None})
+               'col': tags.get('building:colour'), 'rcol': tags.get('roof:colour'), 'osm': int(wid) if wid else None,
+               'bt': tags['building'] if tags.get('building') not in (None, 'yes') else None, 'rs': tags.get('roof:shape') if tags.get('roof:shape') not in (None, 'flat') else None})  # 외벽, 지붕 고르기(campus-facades.js)
 for wid, (ids, tags) in ways.items():
     if 'building' in tags and tags['building'] != 'no' and ids[0] == ids[-1]: addb(ids, tags, wid)
     # OSM 에 건물 윤곽 없이 시설 면만 있는 곳(site.json area_buildings 이름)은 그 면을 건물로 세운다

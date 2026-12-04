@@ -1,0 +1,49 @@
+name: Campus vehicle entry regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'vehicles.js'
+      - 'ui.js'
+      - 'player.js'
+      - 'tests/starter-entry.js'
+      - '.github/workflows/vehicle-entry.yml'
+permissions:
+  contents: read
+concurrency:
+  group: starter-entry
+  cancel-in-progress: false
+jobs:
+  kyungpook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Use actual Kyungpook map and selected engine files
+        run: |
+          git init "$RUNNER_TEMP/kyungpook"
+          git -C "$RUNNER_TEMP/kyungpook" remote add origin https://github.com/yj-yu/kyungpook-rpg.git
+          git -C "$RUNNER_TEMP/kyungpook" fetch --depth=1 origin a93bd33f9d3e488329e1e6ab668a66e6af2a2d9e
+          git -C "$RUNNER_TEMP/kyungpook" checkout --detach FETCH_HEAD
+          cp vehicles.js ui.js player.js "$RUNNER_TEMP/kyungpook/"
+          cp tests/starter-entry.js "$RUNNER_TEMP/kyungpook/tests/"
+          node --check vehicles.js && node --check ui.js && node --check player.js
+      - name: Install browser QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-qa" playwright@1.51.1
+          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify keyboard and touch boarding
+        run: |
+          cd "$RUNNER_TEMP/kyungpook"
+          NODE_PATH="$RUNNER_TEMP/browser-qa/node_modules" node tests/run.js tests/starter-entry.js "$RUNNER_TEMP/starter-qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starter-entry-qa
+          path: ${{ runner.temp }}/starter-qa/
+          if-no-files-found: ignore
+          retention-days: 7

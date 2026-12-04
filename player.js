@@ -207,6 +207,9 @@
     function interact() {
       if(P.jumping || document.querySelector("dialog[open]")) return;
       if(K.waterbirds?.possessed){ if(card.hidden) K.waterbirds.beginSiege(); else K.emit("close"); }
+      else if(card.hidden && !K.combat.down && !K.combat.recovering &&
+        (K.vehicles?.starterNearby?.() || (K.vehicles?.starter && K.vehicles.active===K.vehicles.starter)) &&
+        K.vehicles.interact()) return;
       else K.emit("act");
     }
     addEventListener("keydown", e => {

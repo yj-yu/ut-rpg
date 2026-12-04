@@ -22,6 +22,16 @@
       K.toast?.(kind === "rise"
         ? (dull ? L(`🌥️ 구름 뒤로 해가 떠요(오늘 해돋이 ${tm})`, `🌥️ The sun is rising behind the clouds (sunrise today ${tm})`) : L(`🌅 해가 떠요(오늘 해돋이 ${tm})`, `🌅 The sun is coming up (sunrise today ${tm})`))
         : (dull ? L(`🌥️ 구름 뒤로 해가 져요(오늘 해넘이 ${tm})`, `🌥️ The sun is setting behind the clouds (sunset today ${tm})`) : L(`🌇 해가 져요(오늘 해넘이 ${tm})`, `🌇 The sun is going down (sunset today ${tm})`)));
+      // 맑은 해넘이엔 오늘 밤 달을 알려 준다(KRPG.moon.phase, 0 새달 .5 보름)
+      const ph = K.moon?.phase; if (kind === "set" && !dull && ph != null) setTimeout(() => K.toast?.(
+        ph < .03 || ph > .97 ? L("🌑 오늘 밤은 달이 없어 별 보기 좋아요", "🌑 No moon tonight. Great for stargazing")
+        : ph < .22 ? L("🌒 초승달이 서쪽 하늘에 떠 있다가 일찍 져요", "🌒 A thin crescent hangs in the west and sets early")
+        : ph < .28 ? L("🌓 상현달이 남쪽 하늘에 있다가 자정쯤 져요", "🌓 A first quarter moon sits in the south and sets around midnight")
+        : ph < .47 ? L("🌔 차오르는 달이 밤 늦게까지 밝아요", "🌔 A waxing moon stays bright well into the night")
+        : ph < .53 ? L("🌕 보름달이 해와 엇갈려 동쪽에서 떠올라요", "🌕 The full moon rises in the east as the sun goes down")
+        : ph < .72 ? L("🌖 기우는 달이 밤 늦게 떠올라요", "🌖 A waning moon rises late in the evening")
+        : ph < .78 ? L("🌗 하현달은 자정쯤 떠서 새벽 남쪽 하늘에", "🌗 The last quarter moon rises around midnight and rides south by dawn")
+        : L("🌘 그믐달은 새벽 동쪽 하늘에 잠깐 보여요", "🌘 A thin waning crescent shows briefly in the east before dawn")), 3500);
       K.emit?.("sunevent", { kind });
     });
   });

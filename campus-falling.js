@@ -1,6 +1,7 @@
 /* campus-falling.js: 4월에는 벚나무에서 꽃잎이, 10~11월에는 활엽수에서 단풍잎이 하늘하늘 떨어진다. 내 둘레 32m 안 나무만.
    잎은 바람(KRPG.wind) 쪽으로 밀리며 빙글빙글 흔들린다. 계절은 자연 모듈(KRPG.nature.month, 계절 단추 포함)을 따른다.
    점 하나가 잎 하나, Points 하나(그리기 호출 1번), 휴대폰 40개, 그 밖 90개. 건물 안이나 비, 눈이 오면 멈춘다.
+   단풍철 깔린 잎 위를 뛰면 잎이 차여 날아오른다(KRPG.falling.kicked).
    땅에 닿은 잎은 납작한 잎 조각(InstancedMesh 하나, 가장 최근 휴대폰 120, 그 밖 300장)으로 깔려 쌓이고, 철이 지나거나 눈이 오면 숨는다.
    끄기: ?falling=off. API: KRPG.falling {live, kind, fallen} */
 (function () {
@@ -46,7 +47,7 @@
     // 나무마다 단풍 빛: 은행은 노랑, 단풍나무는 빨강, 느티나무와 참나무는 갈색과 주황
     const BYSP = { ginkgo: ["#e9c23a", "#f0d04a", "#d8b02a"], maple: ["#c8352a", "#d8452c", "#e0622a"], zelkova: ["#b5652a", "#c87a32", "#a85a2a"], oak: ["#9a6a32", "#b07a3a", "#8a5a2a"] };
     const leafHex = sp => { const a = BYSP[sp] || LEAF; return a[(Math.random() * a.length) | 0]; };
-    let near = [], nx = 1e9, nz = 1e9, kindWas = "", slot = 0, debt = 0, t = 0;
+    let near = [], nx = 1e9, nz = 1e9, kindWas = "", slot = 0, debt = 0, t = 0, lpx = null, lpz = 0, spd = 0, kickT = 0;
     K.onFrame(function (dt) {
       t += dt; mat.uniforms.uTime.value = t;
       const P = K.player?.pos, m = K.nature?.month ?? (new Date().getMonth() + 1), W = K.weather || {};
@@ -90,6 +91,17 @@
         if (h <= 0) { p.on = false; al[i] = 0; land(p.x, p.g, p.z, i); continue; }
         if (P && (Math.abs(p.x - P.x) > 70 || Math.abs(p.z - P.z) > 70)) { p.on = false; al[i] = 0; continue; }
         pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; al[i] = Math.min(1, h * 2) * .95; live++;
+      }
+      // 단풍철에 깔린 잎 위를 뛰어가면(초속 6m 넘게) 발 둘레 잎이 차여 날아올랐다가 다시 내려앉는다. 0.15초마다 한 번 견준다
+      if (P && kind === "leaf" && fallen.count && !K.vehicles?.active) {
+        if (lpx != null && dt > 0) { const v = Math.hypot(P.x - lpx, P.z - lpz) / dt; spd += (v - spd) * Math.min(1, dt * 6); } lpx = P.x; lpz = P.z;
+        if ((kickT -= dt) <= 0 && spd > 6) { kickT = .15; let k = 0;
+          for (let j = 0; j < fallen.count && k < 3; j++) { fallen.getMatrixAt(j, FM); FP.setFromMatrixPosition(FM); const dx = FP.x - P.x, dz = FP.z - P.z; if (dx * dx + dz * dz > 1.4 || FM.elements[0] === 0) continue;
+            fallen.getColorAt(j, C); FM.makeScale(0, 0, 0); fallen.setMatrixAt(j, FM); fallen.instanceMatrix.needsUpdate = true; k++;
+            const p = parts[slot], i = slot, d = Math.hypot(dx, dz) || 1; slot = (slot + 1) % N;
+            p.on = true; p.x = FP.x + dx / d * (.8 + Math.random()); p.z = FP.z + dz / d * (.8 + Math.random()); p.g = FP.y - .03; p.y = p.g + .5 + Math.random() * .8; p.vy = .5 + Math.random() * .3; ph[i] = Math.random();
+            C.toArray(col, i * 3); geo.attributes.color.needsUpdate = geo.attributes.aPhase.needsUpdate = true; state.kicked = (state.kicked || 0) + 1; }
+          if (k) K.audio?.blip?.(900 + Math.random() * 600, .05, "sawtooth", .008, -500); }
       }
       state.live = live; pts.visible = live > 0;
       // 눈이 덮이거나 건물 안이면 깔린 잎을 숨긴다

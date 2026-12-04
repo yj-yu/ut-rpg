@@ -1,4 +1,4 @@
-/* campus-skipstone.js: 연못가에서 물수제비 뜨기. 물가(앞쪽 3m가 연못)에 서면 🪨 단추가 뜨고 J 키나 단추로 돌을 던진다.
+/* campus-skipstone.js: 연못가에서 물수제비 뜨기. 물가(앞쪽 3m가 연못)에 서면 🪨 단추가 뜨고 K 키나 단추로 돌을 던진다.
    돌은 바라보는 쪽으로 날아가 물에 닿을 때마다 튀고(속도 7할쯤 남김) 물결 고리가 퍼진다. 느려지거나 물가에 닿으면 멈춘다.
    연못이 얼었으면(KRPG.nature.ice) 튀지 않고 얼음 위를 미끄러진다. 가장 많이 튄 수는 저장, 다섯 번이면 업적.
    돌 하나, 물결 고리 여덟 개를 돌려 쓰고 던질 때만 움직인다. 끄기: ?skipstone=off. API: KRPG.skipstone {best, last, throw()} */
@@ -35,7 +35,7 @@
     api.throw = go;
     K.fun?.add?.({ id: "skipstone", icon: "🪨", cat: "out", t: ["물수제비", "Stone skipping"], d: ["연못가에서 돌 튕기기", "Skip a stone across a pond"],
       fn: () => { if (!go()) K.toast?.(L("🪨 연못가에 바짝 서서 물 쪽을 보고 던져요", "🪨 Stand right at the pond's edge and face the water")); } });
-    (K.helpLines = K.helpLines || []).push(L("🪨 연못가에서 물 쪽을 보고 J 키로 물수제비", "🪨 Face the water at a pond's edge and press J to skip a stone"));
+    (K.helpLines = K.helpLines || []).push(L("🪨 연못가에서 물 쪽을 보고 K 키로 물수제비", "🪨 Face the water at a pond's edge and press K to skip a stone"));
     function end(msg) {
       const n = fly.n; api.last = n; fly = null; stone.visible = false;
       if (n > best) { best = n; try { localStorage.setItem(KEY, String(n)); } catch (e) {} }
@@ -43,10 +43,10 @@
       K.achieve?.check?.(); K.emit?.("skipstone", { n });
     }
     const btn = document.createElement("button"); btn.type = "button"; btn.id = "skipstone-btn"; btn.hidden = true; btn.textContent = "🪨";
-    btn.title = L("물수제비 뜨기 (J)", "Skip a stone (J)"); btn.setAttribute("aria-label", btn.title); btn.onclick = () => { btn.blur(); go(); };
+    btn.title = L("물수제비 뜨기 (K)", "Skip a stone (K)"); btn.setAttribute("aria-label", btn.title); btn.onclick = () => { btn.blur(); go(); };
     (document.getElementById("hud") || document.body).append(btn);
     const css = document.createElement("style"); css.textContent = "#skipstone-btn{position:fixed;right:16px;bottom:300px;z-index:8;width:54px;height:54px;border:0;border-radius:50%;background:rgba(230,240,248,.92);font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.3)}#skipstone-btn[hidden]{display:none}"; document.head.append(css);
-    addEventListener("keydown", e => { if (e.code !== "KeyJ" || e.repeat || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; go(); });
+    addEventListener("keydown", e => { if (e.code !== "KeyK" || e.repeat || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; go(); });
     let tick = 0;
     K.onFrame(function (dt) {
       if ((tick += dt) > .4) { tick = 0; const s = canThrow(); api.btn = s; if (btn.hidden === s) btn.hidden = !s; }

@@ -5,7 +5,7 @@
    끄기: ?ducks=off, 시험: ?ducks=on 이면 철을 보지 않는다. API: KRPG.ducks {n, pond} */
 (function () {
   "use strict";
-  const K = window.KRPG, QS = new URLSearchParams(location.search), force = QS.get("ducks") === "on";
+  const K = window.KRPG, L = (a, b) => I18N.L(a, b), QS = new URLSearchParams(location.search), force = QS.get("ducks") === "on";
   if (QS.get("ducks") === "off") return;
   K.onBuilt(function () {
     const T = K.T, N = K.mobile || K.tier === "low" ? 4 : 7, ponds = K.nature?.ponds || []; if (!ponds.length || !K.nature.inPond) return;
@@ -36,7 +36,7 @@
       for (let k = 0; k < 12; k++) { const v = pd.p[(Math.random() * pd.p.length) | 0], f = .2 + Math.random() * .6, x = v[0] + (cx - v[0]) * f, z = v[1] + (cz - v[1]) * f; if (K.nature.inPond(x, z) != null) return [x, z]; }
       return null;
     }
-    let quackAt = 3;
+    let quackAt = 3, iceSaid = false;
     // 물수제비 돌이 6m 안에 떨어지면 놀라 달아난다(campus-skipstone.js의 splash)
     K.on?.("splash", e => { for (const d of ds) { if (!d.ok) continue; const px = d.x - e.x, pz = d.z - e.z, pd = Math.hypot(px, pz); if (pd > 6) continue; const ex = d.x + px / (pd || 1) * 5, ez = d.z + pz / (pd || 1) * 5; if (K.nature.inPond(ex, ez) != null) { d.tx = ex; d.tz = ez; d.sp = 1.8; d.wait = 3; } } });
     K.onFrame(function (dt) {
@@ -46,6 +46,8 @@
       if ((scan -= dt) <= 0) { scan = 3; const i = pickPond(P); if (i !== cur) { cur = i; state.pond = i; if (i >= 0) { lv = ponds[i].lv; for (const d of ds) { const s = spotIn(ponds[i]); if (s) { d.x = d.tx = s[0]; d.z = d.tz = s[1]; d.ok = true; } else d.ok = false; } } } }
       if (cur < 0) { mesh.visible = false; state.n = 0; return; }
       const ice = (K.nature.ice || 0) > .6; let n = 0, near = 1e9;
+      if (ice && !iceSaid) { iceSaid = true; const now = new Date(), y = now.getMonth() < 6 ? now.getFullYear() - 1 : now.getFullYear(), key = (window.SCHOOL?.id || "campus") + ".pondice"; let last = ""; try { last = localStorage.getItem(key) || ""; } catch (e) {}
+        if (last !== String(y)) { try { localStorage.setItem(key, String(y)); } catch (e) {} K.toast?.(L("🧊 올겨울 처음으로 연못이 꽁꽁 얼었어요. 오리들은 얼음 위에서 쉬어요", "🧊 The pond froze solid for the first time this winter. The ducks are resting on the ice")); } }
       for (const d of ds) {
         if (!d.ok) continue;
         const px = d.x - P.x, pz = d.z - P.z, pd = Math.hypot(px, pz); if (pd < near) near = pd;

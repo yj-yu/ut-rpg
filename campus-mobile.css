@@ -119,3 +119,27 @@ body.mb-land #kaist-map .mb-mapzoom{bottom:40px}
 /* 가로 화면: 놀거리 목록처럼 칸이 많은 카드는 넓혀 두 줄로, 목록 높이도 화면에 맞게 */
 body.mb-land #hud:has(#card:not([hidden])) #card:has(.pl-list){width:min(760px,calc(100vw - 32px))}
 body.mb-land #card .pl-list{max-height:calc(100dvh - 150px)}
+
+/* 놀이 모듈이 띄우는 단추, 띠, 칩 자리(각 모듈 css보다 앞서게 body를 붙인다). 위쪽 판, 막대, E, 주먹과 겹치지 않게 */
+/* 데스크톱: 오른쪽 목표 판 아래, 업적 알림 위 */
+body #hoops-btn,body #skipstone-btn,body #snowroll-btn{right:16px;bottom:120px}
+body #hoops-meter{right:80px;bottom:110px;height:110px}
+/* 세로 휴대폰: 아래 띠는 막대와 단추 위로, 단추는 주먹 위로, 위쪽 칩은 지도 판 아래로 */
+body.mb-port #detector-ui,body.mb-port #fish-ui,body.mb-port #jumprope-ui{bottom:calc(228px + env(safe-area-inset-bottom,0px))}
+body.mb-port #hoops-btn,body.mb-port #skipstone-btn,body.mb-port #snowroll-btn{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(240px + env(safe-area-inset-bottom,0px))}
+body.mb-port #hoops-meter{right:calc(84px + env(safe-area-inset-right,0px));bottom:calc(226px + env(safe-area-inset-bottom,0px))}
+body.mb-port #ach-tray{bottom:calc(300px + env(safe-area-inset-bottom,0px))}
+body.mb-port #hud #race-chip,body.mb-port #hud #rush-chip,body.mb-port #bubbles-chip{top:calc(var(--gk-map-bottom,270px) + 32px)}
+body.mb-port #hud #treasure-chip,body.mb-port #raceghost-tag{top:calc(var(--gk-map-bottom,270px) + 66px)}
+body.mb-port #hud #coin-chip,body.mb-port #hud #hide-chip{top:calc(var(--gk-map-bottom,270px) + 32px);bottom:auto;left:12px}
+body.mb-port #hud #hide-chip{top:calc(var(--gk-map-bottom,270px) + 66px)}
+body.mb-port #hud #toasts{top:calc(var(--gk-map-bottom,270px) + 104px)}
+/* 가로 휴대폰: 놀이 단추는 주먹 왼쪽, 코인과 술래 칩은 오른쪽 지도 판 왼쪽 */
+body.mb-land #hoops-btn,body.mb-land #skipstone-btn,body.mb-land #snowroll-btn{right:calc(150px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+body.mb-land #hoops-meter{right:calc(212px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));height:96px}
+body.mb-land #hud #coin-chip,body.mb-land #hud #hide-chip{left:auto;right:calc(118px + env(safe-area-inset-right,0px));top:8px}
+body.mb-land #hud #hide-chip{top:44px}
+body.mb-land #hud #toasts{max-width:calc(100vw - 470px)}
+body.mb-land #detector-ui,body.mb-land #fish-ui,body.mb-land #jumprope-ui{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+/* 데스크톱: 코인과 술래 칩은 왼쪽 판들 대신 오른쪽 위 지도 판 왼쪽에 */
+@media (min-width:701px){body:not(.mb-touch) #hud #coin-chip,body:not(.mb-touch) #hud #hide-chip{left:auto;right:calc(214px + env(safe-area-inset-right,0px));top:12px}body:not(.mb-touch) #hud #hide-chip{top:48px}}

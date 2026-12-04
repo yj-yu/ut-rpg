@@ -178,7 +178,7 @@
       const W = K.weather || {}, wet = W.kind === "rain" || W.kind === "snow";
       const cs = dt * (.5 + 3 * (K.wind?.strength ?? .15)); uni.uTime.value += cs; // 바람이 세면 구름이 빨리 흘러간다
       uni.uCOff.value.x -= cs * .0127 * (K.wind?.dx ?? .87); uni.uCOff.value.y -= cs * .0127 * (K.wind?.dz ?? .49); // 바람이 불어 가는 쪽으로
-      uni.uCover.value += ((wet ? .85 : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);
+      uni.uCover.value += ((wet ? (W.sunshower ? .45 : .85) : .28 + .55 * (W.cloud || 0)) - uni.uCover.value) * Math.min(1, dt);
       // 구름 색: 낮엔 흰색, 비 오면 회색, 밤엔 지평선 색보다 조금 밝게
       uni.uCloudCol.value.setRGB(1, 1, 1).multiplyScalar(wet ? .62 : .95).lerp(hz, .35).lerp(hz, 1 - day).offsetHSL(0, 0, (1 - day) * .04);
       // 별똥별: 맑은 밤에 20~60초마다 한 번, 0.7초쯤 걸려 긋는다
@@ -213,7 +213,7 @@
           g = alt > 1 ? Math.max(0, 1 - (alt - 1) / 7) : Math.max(0, 1 - (1 - alt) / 7); K.sunAlt = alt; }
         g *= wet ? .15 : 1 - Math.max(0, uni.uCover.value - .7) * 2.5; if (GLOW) g = 1;
         uni.uGlow.value += (Math.max(0, g) - uni.uGlow.value) * Math.min(1, dt * .5); K.glow = uni.uGlow.value; }
-      const sunUp = uni.uSunDir.value.y, bowWant = BOW ? 1 : W.kind !== "rain" && W.kind !== "snow" && (W.wet || 0) > .25 && sunUp > .03 && sunUp < .6 && uni.uSun.value > .3 ? Math.min(1, ((W.wet || 0) - .25) * 3) : 0;
+      const sunUp = uni.uSunDir.value.y, bowWant = BOW ? 1 : W.sunshower && sunUp > .03 && sunUp < .6 ? .8 : W.kind !== "rain" && W.kind !== "snow" && (W.wet || 0) > .25 && sunUp > .03 && sunUp < .6 && uni.uSun.value > .3 ? Math.min(1, ((W.wet || 0) - .25) * 3) : 0;
       uni.uBow.value += (bowWant - uni.uBow.value) * Math.min(1, dt * .5); K.rainbow = uni.uBow.value;
       const S = K.sun; if (S) { uni.uSunDir.value.copy(S.position).sub(S.target ? S.target.position : new T.Vector3()).normalize(); uni.uSun.value = Math.min(1, S.intensity / 1.2) * (uni.uSunDir.value.y > -.05 ? 1 : 0); }
     });

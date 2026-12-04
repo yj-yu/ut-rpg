@@ -47,7 +47,7 @@
     for (const p of G.plats) { if (p.gone) continue; const Y = sy(p.y); x.fillStyle = p.t === "m" ? "#4f8ad9" : p.t === "c" ? "#f4f0e6" : "#6c7480"; x.fillRect(p.x, Y, PW, 9); x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(p.x, Y + 7, PW, 2); if (p.t === "c") { x.font = "12px sans-serif"; x.textAlign = "center"; x.fillText("📄", p.x + PW / 2, Y + 4); } if (p.cup) { x.font = "18px sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.fillText("☕", p.x + PW / 2, Y); } }
     x.font = "28px sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.fillText("🧑‍🎓", G.x, sy(G.y) + 2);
     x.textBaseline = "middle"; x.fillStyle = "#fff"; x.font = "bold 20px sans-serif"; x.fillText(L(`${floors()}층`, `F${floors()}`), W / 2, 20);
-    if (!G.began) { x.font = "13px sans-serif"; x.fillStyle = "#1a2633"; x.fillText(L("◀ ▶ 또는 화면 왼쪽, 오른쪽을 눌러 움직이기", "Hold ◀ ▶ or the left or right side to move"), W / 2, H / 2 + 60); }
+    if (!G.began) { x.font = "13px sans-serif"; x.fillStyle = "#1a2633"; x.fillText(L("◀ ▶ 또는 화면 왼쪽, 오른쪽을 눌러 움직이기", "Hold ◀ ▶ or the left or right side to move"), W / 2, H - 40); }
   }
   function draw() {
     const card = document.getElementById("card"); if (!card || !G) return;

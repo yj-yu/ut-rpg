@@ -14,7 +14,11 @@
   {"t": "캠퍼스가 86만 제곱미터래요. 넓어서 수업 사이 걷는 게 운동이에요.", "en": "The campus is about 860,000 square meters. Walking between classes counts as exercise."},
   {"t": "시험 기간엔 중앙도서관 자리가 아침에 다 차요. 알람 두 개는 기본이에요.", "en": "Central Library seats fill up by morning during exams. Two alarms minimum."},
   {"t": "버스 시간 맞추는 게 이 학교 필수 과목이에요. 학점은 안 주지만요.", "en": "Catching the bus on time is a required course here. No credits, though."},
-  {"t": "안개 낀 아침엔 1교시 가는 길이 몽환적이에요.", "en": "On foggy mornings the walk to first period feels dreamy."}
+  {"t": "안개 낀 아침엔 1교시 가는 길이 몽환적이에요.", "en": "On foggy mornings the walk to first period feels dreamy."},
+  {"t": "충주캠퍼스는 항공이랑 공학 쪽이라 하늘 보면서 걷는 사람이 많아요.", "en": "Chungju campus leans toward aviation and engineering, so lots of people walk looking at the sky."},
+  {"t": "의왕 철도박물관 옆이 우리 철도 캠퍼스래요. 언젠가 꼭 가 보려고요.", "en": "Our railway campus is next to the Railroad Museum in Uiwang. I'm going someday."},
+  {"t": "충주호 단풍 보러 가는 길에 사과 한 봉지 사 오는 게 가을 코스예요.", "en": "Leaf-peeping at Chungju Lake and bringing back a bag of apples is the autumn route."},
+  {"t": "겨울 아침엔 요도천 물안개 때문에 캠퍼스가 구름 위에 뜬 것 같아요.", "en": "On winter mornings the mist off Yodocheon makes campus look like it floats on clouds."}
  ],
  "near": [
   {"rx": "중앙도서관", "t": "중앙도서관이에요. 창가 자리에서 보는 캠퍼스가 꽤 예뻐요.", "en": "That's the Central Library. The campus looks pretty from a window seat."},
@@ -23,7 +27,18 @@
   {"rx": "국원생활관|대원생활관|중원생활관|예성생활관", "t": "생활관이 국원, 대원, 중원, 예성 네 곳이에요. 충주 옛 지명에서 따온 이름 같아요.", "en": "The dorms are Gugwon, Daewon, Jungwon and Yeseong. They sound like old place names from around Chungju."},
   {"rx": "대학본부", "t": "대학본부예요. 학기 초엔 서류 든 사람들로 붐벼요.", "en": "That's the University Headquarters. Busy with paperwork at the start of term."},
   {"rx": "학생회관", "t": "학생회관 앞에서 약속 잡으면 실패가 없어요. 다 아는 자리라서요.", "en": "Meeting in front of the Student Center never fails. Everyone knows the spot."},
-  {"rx": "체육관", "t": "체육관에서 농구공 튀는 소리 들리면 저녁이 된 거예요.", "en": "When basketballs start bouncing in the gym, evening has arrived."}
+  {"rx": "체육관", "t": "체육관에서 농구공 튀는 소리 들리면 저녁이 된 거예요.", "en": "When basketballs start bouncing in the gym, evening has arrived."},
+  {"rx": "학생군사교육단", "t": "학군단 앞을 지나면 괜히 자세가 곧아져요. 공군 학군단이 국립대 처음이래요.", "en": "Walking past the ROTC building straightens my back. They say it was the first Air Force ROTC at a national university."},
+  {"rx": "항공기계실습실", "t": "항공기계실습실에서 엔진 소리 들리면 오늘은 실습 날이에요.", "en": "When engine noise comes from the aircraft workshop, it's a lab day."},
+  {"rx": "스마트ICT관", "t": "스마트ICT관은 밤에도 불이 켜져 있어요. 코드는 해가 져야 잘 돌아간대요.", "en": "The Smart ICT Building stays lit at night. Apparently code runs better after sunset."},
+  {"rx": "국원문화관", "t": "국원문화관에서 공연 있는 날은 로비부터 꽃다발 냄새가 나요.", "en": "On performance nights at Gukwon Cultural Hall, the lobby smells of bouquets."},
+  {"rx": "동아리관", "t": "동아리관 복도는 기타 소리, 드럼 소리, 회의 소리가 한꺼번에 섞여요.", "en": "The club building hallway mixes guitar, drums and meetings all at once."},
+  {"rx": "요도천", "t": "요도천 둑에서 바람 맞으면 과제 마감도 잠깐 잊어요.", "en": "With the breeze on the Yodocheon embankment, I forget deadlines for a minute."},
+  {"rx": "대운동장", "t": "대운동장 트랙 몇 바퀴면 충주 공기가 얼마나 맑은지 알게 돼요.", "en": "A few laps on the big track and you realize how clean Chungju's air is."},
+  {"rx": "화학생명관|환경관", "t": "실험 가운 입은 사람들이 화학생명관이랑 환경관 사이를 바쁘게 오가요.", "en": "People in lab coats hurry back and forth between the Chemistry and Life Science building and the Environment building."},
+  {"rx": "건축관", "t": "건축관 앞엔 밤샘한 모형이 조심조심 실려 나가요.", "en": "Outside the architecture building, all-nighter models get carried out very carefully."},
+  {"rx": "종합강의관", "t": "종합강의관은 쉬는 시간 10분 동안 캠퍼스 사람 절반이 지나가는 것 같아요.", "en": "In the ten-minute break, half the campus seems to pass through the General Lecture Hall."},
+  {"rx": "복지관", "t": "복지관 가면 밥이랑 문구랑 머리 자르는 것까지 한 번에 해결돼요.", "en": "At the welfare building I can sort lunch, stationery and a haircut in one trip."}
  ],
  "seasons": [
   {"id": "start", "months": [3, 9], "icon": "🌱", "t": "개강 주간", "en": "First week of classes", "hint": "종합강의관 강의실 찾아가기", "hintEn": "Find your classroom in the General Lecture Hall", "rx": "종합강의관", "xp": 50, "say": "개강 주간엔 E동, W동 헷갈려서 반대편으로 가는 사람이 꼭 있어요.", "sayEn": "In the first week someone always mixes up E and W and ends up on the wrong side."},

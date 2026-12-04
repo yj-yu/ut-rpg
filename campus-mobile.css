@@ -207,3 +207,8 @@ body.mb-land #hud:has(#card:not([hidden])) #card:has(.yc-t,.mm-grid){width:min(7
 body.mb-land #card .yc-t{grid-template-columns:repeat(4,1fr)}
 body.mb-land #card .mm-grid{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))!important;max-width:none}
 body.mb-land #card:has(.ct2-cv,.dr-cv,.ip-g,.sy-g,.yc-t,.mm-grid)>.fact{display:none}
+/* 가로 화면: 잔디밭, 비둘기, 학점 쌓기, 전공책 쌓기 판을 화면 높이 안에 */
+body.mb-land #card .sw-g{width:min(100%,calc(100dvh - 220px))}
+body.mb-land #card .fl-cv,body.mb-land #card .st-cv{width:auto;height:calc(100dvh - 165px)}
+body.mb-land #card .g2-b{width:min(100%,calc(100dvh - 180px))}
+body.mb-land #card:has(.sw-g,.fl-cv,.st-cv,.g2-b)>.fact{display:none}

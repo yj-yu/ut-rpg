@@ -69,7 +69,7 @@
   addEventListener("keyup", e => { if (G && e.code === "Space") e.stopImmediatePropagation(); }, true);
   K.onFrame(() => { if (G && raf) { const c = document.getElementById("card"); if (!c || c.hidden || !c.querySelector(".st-cv")) stop(); } });
   K.onBuilt(() => {
-    if (K.fun) K.fun.add({ id: "stack", icon: "📚", t: ["전공책 쌓기", "Book stack"], d: ["오가는 책을 딱 맞춰 높이 쌓기", "Drop sliding books to build a tall stack"], cat: "mini", fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
+    if (K.fun) K.fun.add({ id: "stack", icon: "📖", t: ["전공책 쌓기", "Book stack"], d: ["오가는 책을 딱 맞춰 높이 쌓기", "Drop sliding books to build a tall stack"], cat: "mini", fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
   });
   K.stack = { start, drop, step, stop, height, get game() { return G; }, get state() { return st; } };
 })();

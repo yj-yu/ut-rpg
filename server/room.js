@@ -87,6 +87,18 @@ function canStrike(a, b, now) {
 
 // Only the elected host advances the shared campus simulation. The room owns
 // membership, vehicle reservations and human-vs-human hits across host changes.
+// 끝말잇기: 앞 낱말 끝 글자로 시작하면 이어진다. 한글은 두음법칙(ㄹ→ㄴ,ㅇ / ㄴ→ㅇ)도 받는다. 영어는 끝 알파벳.
+const WC_Y = new Set([2, 3, 6, 7, 12, 17, 20]);
+export function wcHeads(word) {
+  const ch = word[word.length - 1], c = ch.charCodeAt(0) - 0xac00, out = new Set([ch]);
+  if (c < 0 || c > 11171) return out;
+  const cho = Math.floor(c / 588), jung = Math.floor(c % 588 / 28), jong = c % 28, mk = k => String.fromCharCode(0xac00 + (k * 21 + jung) * 28 + jong);
+  if (cho === 5) out.add(mk(WC_Y.has(jung) ? 11 : 2));
+  if (cho === 2 && WC_Y.has(jung)) out.add(mk(11));
+  return out;
+}
+export function wcWord(w) { w = typeof w === "string" ? w.trim().toLowerCase() : ""; return /^[가-힣]{2,8}$/.test(w) || /^[a-z]{3,14}$/.test(w) ? w : ""; }
+
 export class Room {
   constructor() {
     this.peers = new Map();
@@ -97,6 +109,10 @@ export class Room {
   }
   tagOn(now) { return !!this.tag && now < this.tag.until; }
   dashOn(now) { return !!this.dash && now < this.dash.until; }
+  wcEnd() {
+    const w = this.wc; this.wc = null;
+    this.broadcast({ t: "social", kind: "wc", done: true, n: w.n, by: w.by, last: w.last, ids: [...w.ids].slice(0, 30) });
+  }
   oxOn(now) { return !!this.ox && now < this.ox.until; }
   oxMsg(now, extra = {}) { const o = this.ox; return { t: "social", kind: "ox", by: o.by, name: o.name, q: o.q, x: o.x, z: o.z, left: Math.max(0, o.until - now), ...extra }; }
   oxJudge() {
@@ -150,6 +166,7 @@ export class Room {
     if (this.dashOn(now)) send({ t: "social", kind: "dash", id: "", name: "", x: this.dash.x, z: this.dash.z, label: this.dash.label, left: this.dash.until - now, late: true });
     if (this.balloonOn(now)) send(this.balloonMsg(now, { late: true }));
     if (this.oxOn(now)) send(this.oxMsg(now, { late: true }));
+    if (this.wc && now < this.wc.until) send({ t: "social", kind: "wc", late: true, w: this.wc.last, n: this.wc.n, left: this.wc.until - now });
     if (this.treasureOn(now)) { const h = this.peers.get(this.treasure.by); send({ t: "social", kind: "hide", by: this.treasure.by, name: h ? h.name : "", left: this.treasure.until - now, late: true }); }
     this.broadcast(this.state(), p);
     return p;
@@ -181,6 +198,7 @@ export class Room {
   tick(now) {
     this.prune(now);
     if (this.ox && now >= this.ox.until) this.oxJudge();
+    if (this.wc && now >= this.wc.until) this.wcEnd();
     for (const p of this.peers.values()) {
       if (p.respawnRequested && now >= p.respawnAt) {
         p.hp = 100; p.respawnRequested = false; p.pose = null;
@@ -330,6 +348,19 @@ export class Room {
           p.nextRps = now + 3000; p.rps = { to: t.id, c: m.c, until: now + 20000 };
           t.send({ t: "social", kind: "rps", ask: true, id: p.id, name: p.name });
         }
+      } else if (m.kind === "wcStart" && !this.wc && now >= (p.nextWc || 0) && this.players().length >= 2 && wcWord(m.w)) {
+        // 끝말잇기: 누구나 이어 말한다(차례 없음). 20초 동안 아무도 못 이으면 끝. 순위 없이 몇 개 이었는지만.
+        p.nextWc = now + 60000;
+        const w = wcWord(m.w);
+        this.wc = { last: w, used: new Set([w]), n: 0, by: {}, ids: new Set(), until: now + 20000 };
+        this.broadcast({ t: "social", kind: "wc", start: true, w, id: p.id, name: p.name, n: 0, left: 20000 });
+      } else if (m.kind === "wcSay" && this.wc && now < this.wc.until && now >= (p.nextSay || 0)) {
+        p.nextSay = now + 800;
+        const w = wcWord(m.w), why = !w ? "bad" : this.wc.used.has(w) ? "used" : !wcHeads(this.wc.last).has(w[0]) ? "head" : "";
+        if (why) { p.send({ t: "social", kind: "wcNo", w: typeof m.w === "string" ? m.w.slice(0, 14) : "", why }); return; }
+        const c = this.wc; c.used.add(w); c.last = w; c.n++; c.by[p.name] = (c.by[p.name] || 0) + 1; c.ids.add(p.id); c.until = now + 20000;
+        if (c.used.size > 300) return this.wcEnd();
+        this.broadcast({ t: "social", kind: "wc", w, id: p.id, name: p.name, n: c.n, left: 20000 });
       } else if (m.kind === "oxStart" && p.pose && !p.pose.vehicle && onMap(p.pose.x, p.pose.z) && !this.ox && now >= (p.nextOx || 0) && this.players().length >= 2
         && typeof m.ok === "boolean" && m.q && m.real && [m.q.t, m.q.en, m.real.t, m.real.en].every(v => typeof v === "string" && v.length > 0 && v.length <= 300)) {
         // 다 같이 OX 퀴즈: 출제자 둘레에 O, X 동그라미. 15초 뒤 선 자리로 채점. 답은 끝날 때만 보낸다.

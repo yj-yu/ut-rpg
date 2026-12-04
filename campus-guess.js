@@ -82,7 +82,7 @@
     card.hidden = false;
   }
   K.onBuilt(() => {
-    if (K.fun) K.fun.add({ id: "guess", icon: "🗺️", t: ["어디서 찍었게?", "Where was this?"], d: ["풍경 사진을 보고 지도에서 자리 맞히기", "Guess where on the map each photo was taken"], cat: "mini", ok: () => K.buildings.filter(B => B.b.in && B.b.n).length >= 5, fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
+    if (K.fun) K.fun.add({ id: "guess", icon: "📍", t: ["어디서 찍었게?", "Where was this?"], d: ["풍경 사진을 보고 지도에서 자리 맞히기", "Guess where on the map each photo was taken"], cat: "mini", ok: () => K.buildings.filter(B => B.b.in && B.b.n).length >= 5, fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
   });
   K.guess = { start, guess, next, toMap, fromMap, get game() { return G; }, get state() { return st; } };
 })();

@@ -60,7 +60,7 @@
     paint(); card.hidden = false;
   }
   K.onBuilt(() => {
-    if (K.fun) K.fun.add({ id: "sweeper", icon: "🌱", t: ["비 온 뒤 잔디밭", "Puddle sweeper"], d: ["숨은 물웅덩이를 피해 잔디 열기(지뢰찾기)", "Uncover the lawn without stepping in puddles"], cat: "mini", fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
+    if (K.fun) K.fun.add({ id: "sweeper", icon: "🌧️", t: ["비 온 뒤 잔디밭", "Puddle sweeper"], d: ["숨은 물웅덩이를 피해 잔디 열기(지뢰찾기)", "Uncover the lawn without stepping in puddles"], cat: "mini", fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
   });
   K.sweeper = { start, open, flag, get game() { return G; }, get state() { return st; } };
 })();

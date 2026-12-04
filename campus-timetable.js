@@ -80,7 +80,7 @@
   addEventListener("keyup", e => { if (G && KM[e.code]) e.stopImmediatePropagation(); }, true);
   K.onFrame(() => { if (G && raf && !active()) stop(); });
   K.onBuilt(() => {
-    if (K.fun) K.fun.add({ id: "timetable", icon: "🗓️", t: ["시간표 블록", "Timetable blocks"], d: ["떨어지는 수업 블록으로 줄 채워 지우기", "Fit falling class blocks to clear rows"], cat: "mini", fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
+    if (K.fun) K.fun.add({ id: "timetable", icon: "🧱", t: ["시간표 블록", "Timetable blocks"], d: ["떨어지는 수업 블록으로 줄 채워 지우기", "Fit falling class blocks to clear rows"], cat: "mini", fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
   });
   K.timetable = { start, move, rot, soft, hard, step, stop, get game() { return G; }, get state() { return st; } };
 })();

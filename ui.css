@@ -297,3 +297,13 @@ dialog.travel button.ghost{background:#1d2a3e;padding:9px 10px}
 #campus-rps .rps-row{display:flex;flex-wrap:wrap;gap:6px}
 #campus-rps button{padding:7px 12px;border-radius:8px;border:0;background:#e9a52c;color:#1b1b1b;font:inherit;font-weight:700;cursor:pointer}
 #campus-rps button.rps-no{background:#4a5566;color:#fff;font-weight:400}
+/* campus-wordchain.js 끝말잇기 칸(입력이 있어 누를 수 있다) */
+#hud #campus-wc{position:fixed;right:12px;top:calc(204px + env(safe-area-inset-top));z-index:9;width:min(280px,calc(100vw - 24px));padding:9px 11px;border-radius:12px;background:rgba(18,26,38,.92);color:#fff;font-size:13px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:auto}
+#hud #campus-wc[hidden]{display:none}
+#hud #campus-wc .wc-top{white-space:pre-line;font-weight:700;color:#ffe08a}
+#hud #campus-wc .wc-top.wc-hurry{color:#ff9a90}
+#hud #campus-wc .wc-log{white-space:pre-line;opacity:.85;margin:4px 0;font-size:12px}
+#hud #campus-wc form{display:flex;gap:6px}
+#hud #campus-wc input{flex:1;min-width:0;padding:6px 8px;border-radius:7px;border:1px solid #556;background:#0f1622;color:#fff;font:inherit;font-size:16px}
+#hud #campus-wc button{padding:6px 10px;border-radius:7px;border:0;background:#2d7fe0;color:#fff;font:inherit;font-weight:700}
+@media (max-width:700px){#hud #campus-wc{right:8px;top:calc(300px + env(safe-area-inset-top));width:min(230px,calc(100vw - 16px));font-size:12px}}

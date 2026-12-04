@@ -70,7 +70,7 @@
     paint(); card.hidden = false;
   }
   K.onBuilt(() => {
-    if (K.fun) K.fun.add({ id: "wordsearch", icon: "📝", t: ["건물 이름 낱말 찾기", "Building word search"], d: ["글자판에 숨은 우리 학교 건물 이름 찾기", "Find your campus building names in a letter grid"], cat: "mini", ok: () => words().length >= 4, fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
+    if (K.fun) K.fun.add({ id: "wordsearch", icon: "🔤", t: ["건물 이름 낱말 찾기", "Building word search"], d: ["글자판에 숨은 우리 학교 건물 이름 찾기", "Find your campus building names in a letter grid"], cat: "mini", ok: () => words().length >= 4, fn: () => start(), badge: () => st.day === new Date().toDateString() ? "" : L("오늘 XP", "XP today") });
   });
   K.wordsearch = { start, pick, words, get game() { return G; }, get state() { return st; } };
 })();

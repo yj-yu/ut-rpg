@@ -360,3 +360,18 @@ test("rock paper scissors keeps the first hand secret and tells only the two pla
   a.send({ t: "social", kind: "rps", to: b.member.id, c: 2 }); // 3초 간격
   assert.equal(a.member.rps, null);
 });
+
+test("word chain links last letters, allows initial sound rule, and ends after 20 quiet seconds", async () => {
+  const { wcHeads } = await import("./room.js");
+  assert.ok(wcHeads("기량").has("양")); assert.ok(wcHeads("나라").has("나")); assert.ok(wcHeads("기녀").has("여"));
+  const s = scene(), a = s.enter("가"), b = s.enter("나"); a.pose(0, 0); b.pose(5, 0);
+  a.send({ t: "social", kind: "wcStart", w: "캠퍼스" });
+  assert.equal(b.messages.findLast(m => m.kind === "wc").w, "캠퍼스");
+  b.send({ t: "social", kind: "wcSay", w: "사과" }); assert.equal(b.messages.findLast(m => m.kind === "wcNo").why, "head");
+  s.tick(900); b.send({ t: "social", kind: "wcSay", w: "스님" }); assert.equal(a.messages.findLast(m => m.kind === "wc").n, 1);
+  s.tick(900); a.send({ t: "social", kind: "wcSay", w: "님비" }); s.tick(900); b.send({ t: "social", kind: "wcSay", w: "스님" });
+  assert.equal(b.messages.findLast(m => m.kind === "wcNo").why, "used");
+  s.tick(19000); assert.ok(!a.messages.findLast(m => m.kind === "wc").done);
+  s.tick(1500); const d = a.messages.findLast(m => m.kind === "wc");
+  assert.ok(d.done); assert.equal(d.n, 2); assert.deepEqual(d.by, { 나: 1, 가: 1 });
+});

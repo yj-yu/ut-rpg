@@ -133,5 +133,138 @@
   {"id": "compass", "icon": "🧭", "n": "E와 W 나침반", "d": "동쪽 건물은 E, 서쪽 건물은 W. 이것만 있으면 안 헤맨다.", "at": {"near": "^중앙정보관$"}, "en": {"n": "E and W compass", "d": "East buildings start with E, west with W. With this, you won't get lost."}},
   {"id": "pebble", "icon": "🪨", "n": "요도천 조약돌", "d": "정문 앞 물길에서 주운 매끈한 돌. 해 질 녘 산책의 기념품.", "at": {"spot": "pond"}, "en": {"n": "Yodocheon pebble", "d": "A smooth stone from the stream by the gate. A souvenir of a sunset walk."}},
   {"id": "lightstick", "icon": "🔦", "n": "WE FLASH 응원봉", "d": "2026 국원대동제 밤에 대운동장에서 흔들던 응원봉.", "at": {"area": "^대운동장 \\(W19\\)$"}, "en": {"n": "WE FLASH light stick", "d": "A light stick waved on the Main Field at the 2026 Gugwon Daedongje."}}
+ ],
+ "folks": [
+  {
+   "id": "lotusdorm",
+   "icon": "🪷",
+   "n": "예성생활관 지명 탐정",
+   "role": "생활관 문패마다 옛 지명을 찾아다니는 사생",
+   "at": {
+    "near": "^예성생활관$"
+   },
+   "trail": "oldnames",
+   "find": "lotus",
+   "lines": [
+    "생활관 이름 보셨어요? 국원, 중원, 예성. 다 충주의 옛 이름이에요.",
+    "고려 때 성을 고쳐 쌓으며 주춧돌에 연꽃무늬를 새겨서 예성이라는 별명이 붙었대요.",
+    "그 무늬 닮은 돌조각 하나가 이 앞에 있어요. 기숙사에서 역사 공부하는 셈이죠.",
+    "국원생활관부터 차례로 돌아보면 천오백 년이 한 바퀴예요."
+   ],
+   "en": {
+    "n": "Yeseong dorm name detective",
+    "role": "A dorm resident who hunts for old place names on every dorm sign",
+    "lines": [
+     "Seen the dorm names? Gugwon, Jungwon, Yeseong. All old names for Chungju.",
+     "In the Goryeo era, when the fortress was rebuilt, lotus patterns were carved into the foundation stones, so it got the nickname Yeseong.",
+     "There's a stone chip with that pattern right out front. History class at the dorm.",
+     "Start from Gugwon Hall and go around in order. Fifteen hundred years in one loop."
+    ]
+   }
+  },
+  {
+   "id": "railalum",
+   "icon": "🚂",
+   "n": "철도 쪽 동문",
+   "role": "철도대학 시절 이야기를 아끼는 동문",
+   "at": {
+    "near": "^대학본부$"
+   },
+   "trail": "since1905",
+   "find": "ticket1905",
+   "lines": [
+    "2021년에 개교 116주년 기념식을 했지요. 거슬러 세면 1905년이 나와요.",
+    "그해 5월 제물포에서 철도 학교가 문을 열었어요. 운수과, 기차과에 여든 명이 처음 탔지요.",
+    "2012년 3월에 충주대학교와 한국철도대학이 합쳐 지금 이름이 됐어요. 두 노선이 한 역에서 만난 셈이에요.",
+    "옛 승차권 하나 흘렸는데, 1905년이 찍혀 있을 거예요."
+   ],
+   "en": {
+    "n": "Railway side alumnus",
+    "role": "An alumnus who treasures stories from the railway college days",
+    "lines": [
+     "In 2021 the school marked its 116th anniversary. Count back and you land in 1905.",
+     "That May a railway school opened in Jemulpo. Eighty students boarded first, in transport and locomotive courses.",
+     "In March 2012 Chungju National University and Korea National Railroad College merged into today's school. Two lines meeting at one station.",
+     "I dropped an old ticket. It should have 1905 stamped on it."
+    ]
+   }
+  },
+  {
+   "id": "breakfast",
+   "icon": "🍱",
+   "n": "천 원 아침밥 줄 맨 앞",
+   "role": "시험 기간 아침이면 편의점 앞에 제일 먼저 서는 학생",
+   "at": {
+    "near": "^종합강의관$"
+   },
+   "find": "breakfast",
+   "lines": [
+    "시험 기간 아침엔 교내 편의점에서 천 원짜리 도시락을 선착순으로 팔았어요.",
+    "저는 1교시 없는 날도 일찍 와요. 밥 먹고 나면 공부할 마음이 생기거든요.",
+    "아, 그리고 동쪽 건물은 E, 서쪽은 W로 번호가 시작해요. 노선도 읽듯 보면 안 헤매요.",
+    "도시락 하나 남은 게 이 근처에 있던데, 주우면 따뜻할 때 드세요."
+   ],
+   "en": {
+    "n": "First in the breakfast line",
+    "role": "A student who's first at the convenience store on exam mornings",
+    "lines": [
+     "On exam mornings the campus store sold thousand-won lunchboxes, first come, first served.",
+     "I come early even with no first period. After breakfast I actually feel like studying.",
+     "Oh, and east buildings start with E, west ones with W. Read it like a transit map and you won't get lost.",
+     "There's one lunchbox left around here. If you find it, eat it while it's warm."
+    ]
+   }
+  },
+  {
+   "id": "flashfest",
+   "icon": "✨",
+   "n": "국원대동제 불빛 담당",
+   "role": "축제 밤 조명 큐를 맡았던 학생회 선배",
+   "at": {
+    "area": "^대운동장 \\(W19\\)$",
+    "spot": "field"
+   },
+   "trail": "yodo",
+   "find": "lightstick",
+   "lines": [
+    "가을이면 여기 국원대동제 무대가 서. 2026년 주제는 WE FLASH였지.",
+    "마지막 곡 때 내가 조명 신호를 줬는데, 동네 분들까지 같이 불빛을 흔들더라.",
+    "그날 응원봉 하나가 운동장에 남았대. 켜 보면 아직 반짝일걸."
+   ],
+   "en": {
+    "n": "Gugwon festival light crew",
+    "role": "A student council senior who ran the light cues on festival night",
+    "lines": [
+     "Every autumn the Gugwon Daedongje stage goes up here. The 2026 theme was WE FLASH.",
+     "I gave the light cue for the last song, and even the neighbors waved their lights along.",
+     "One light stick was left on the field that night. Switch it on, it probably still glows."
+    ]
+   }
+  },
+  {
+   "id": "yodowalker",
+   "icon": "🌇",
+   "n": "요도천 둑길 산책 주민",
+   "role": "해 질 녘마다 요도천을 걷는 동네 주민",
+   "at": {
+    "spot": "pond"
+   },
+   "trail": "yodo",
+   "find": "pebble",
+   "lines": [
+    "정문 앞으로 요도천이 흘러요. 저는 해 질 녘이면 이 둑길을 한 바퀴 걸어요.",
+    "학생들도 과제 하다 막히면 여기 나와요. 물 따라 걷다 보면 생각이 좀 풀린대요.",
+    "매끈한 조약돌 하나 주워 가요. 산책 기념품으로 그만한 게 없어요."
+   ],
+   "en": {
+    "n": "Yodocheon evening walker",
+    "role": "A neighbor who walks the Yodocheon embankment at sunset",
+    "lines": [
+     "Yodocheon runs right past the main gate. At sunset I walk a loop along this bank.",
+     "Students come out here when assignments get stuck. They say walking with the water loosens things up.",
+     "Take a smooth pebble with you. There's no better souvenir of a walk."
+    ]
+   }
+  }
  ]
 }

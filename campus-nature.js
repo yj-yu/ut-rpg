@@ -680,6 +680,7 @@
       get month() { return month; }, get season() { return nameOf(month); }, get forced() { return forced; }, setSeason,
       counts: { reeds: reeds.length, pads: pads.length, trees: trees.length, street: nStreet, shrubs: shrubs.length, flowers: flowers.length, rocks: rocks.length, ponds: ponds.length, tufts: TN },
       landAt,
+      get flowerList() { return flowers; }, // 꽃 자리 {x, z, ...} (나비가 쓴다)
       vcull: vcStat,
       ponds: pondInfo.map(([a, lv]) => ({ p: a.p, lv })), // 낚시(campus-fishing.js)가 쓴다
       inPond: (x, z) => { for (const [a, lv] of pondInfo) if (pip(x, z, a.p)) return lv; return null; }

@@ -7,7 +7,7 @@
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), items = [], TKEY = window.SCHOOL.id + ".funtab";
   const TABS = [["all", "전체", "All"], ["daily", "오늘", "Today"], ["mini", "미니게임", "Mini games"], ["out", "밖에서", "Outdoors"], ["grow", "키우기", "Collect"]];
   const CAT = { advent: "daily", bingo: "daily", fortune: "daily", photohunt: "daily", quiz: "daily", race: "daily", riddle: "daily", plogging: "daily",
-    arcade: "mini", band: "mini", sugang: "mini", fireworks: "out", fishing: "out", fourcut: "out", kite: "out", plane: "out", cattreat: "grow", gacha: "grow", garden: "grow" };
+    arcade: "mini", band: "mini", sugang: "mini", fireworks: "out", fishing: "out", fourcut: "out", hoops: "out", kite: "out", plane: "out", cattreat: "grow", gacha: "grow", garden: "grow" };
   let tab = "all"; try { tab = localStorage.getItem(TKEY) || "all"; } catch (e) {}
   function add(it) { if (!it || !it.id || items.some(x => x.id === it.id)) return; items.push(it); }
   function open(t) {

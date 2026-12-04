@@ -454,7 +454,7 @@
     K.entrances = entrances;
 
     /* ---------- 6. 자전거 거치대 ---------- */
-    function rack(x, z, yaw, n, bikes) {
+    function rack(x, z, yaw, n, bikes, roof) {
       const y = gY(x, z) + .01, W = [x, y, z, yaw];
       for (let i = 0; i < n; i++) { const ox = (i - (n - 1) / 2) * .9; put(torus(.38, .03, PI, 8), "#9aa1a8", W, [ox, .45, 0], [0, PI / 2, 0]); put(box(.06, .45, .06), "#9aa1a8", W, [ox, .22, -.38]); put(box(.06, .45, .06), "#9aa1a8", W, [ox, .22, .38]); }
       put(box(n * .9, .04, .08), "#7f868d", W, [0, .02, 0]);
@@ -465,17 +465,23 @@
         put(box(.05, .05, 1.0), c, W, [ox + .18, .55, 0]); put(box(.05, .45, .05), c, W, [ox + .18, .55, -.18], [.35, 0, 0]);
         put(box(.07, .05, .22), "#222", W, [ox + .18, .82, -.2]); put(box(.5, .04, .04), "#333", W, [ox + .18, .88, .45]);
       }
-      stats.racks++;
+      if (roof) { // 자전거 보관대 지붕(반투명 판 느낌의 밝은 회색)
+        const hx = n * .45 + .25;
+        for (const sx of [-hx, hx]) for (const sz of [-.95, .95]) put(box(.07, sz < 0 ? 2.05 : 2.3, .07), "#7d848b", W, [sx, sz < 0 ? 1.03 : 1.15, sz]);
+        put(box(hx * 2 + .3, .05, 2.2), "#c3cdd4", W, [0, 2.2, 0], [-.11, 0, 0]);
+        put(box(hx * 2 + .3, .08, .08), "#7d848b", W, [0, 2.32, 1.02]);
+      }
+      stats.racks++; (K.bikeRacks = K.bikeRacks || []).push({ x, z, y: y, nx: Math.sin(yaw), nz: Math.cos(yaw), roof: !!roof });
     }
     for (const a of (D.a || []).filter(a => a.t === "bicycle_parking" && a.p && a.p.length > 2).slice(0, 12)) {
       let cx = 0, cz = 0; for (const q of a.p) { cx += q[0]; cz += q[1]; } cx /= a.p.length; cz /= a.p.length;
       if (!near(cx, cz) || !free(cx, cz, .8)) continue;
-      const e = a.p[1][0] - a.p[0][0], f = a.p[1][1] - a.p[0][1]; rack(cx, cz, Math.atan2(e, f), 6, 3);
+      const e = a.p[1][0] - a.p[0][0], f = a.p[1][1] - a.p[0][1]; rack(cx, cz, Math.atan2(e, f), 6, 3, free(cx, cz, 1.6));
     }
     entrances.slice(0, LOW ? 6 : 24).forEach((en, i) => {
       if (i % 2) return; const s = (i % 4 ? 1 : -1), yaw = en.yaw, rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const x = en.x + rx * s * 5.5, z = en.z + rz * s * 5.5; if (!free(x, z, 1.2) || onOther(x, z, null, .5)) return;
-      rack(x, z, yaw + PI / 2, 5, 2 + (i % 3));
+      rack(x, z, yaw + PI / 2, 5, 2 + (i % 3), i % 4 === 0 && free(x, z, 1.6) && !onOther(x, z, null, 1.3));
     });
 
     /* ---------- 7. 벤치, 휴지통 ---------- */
@@ -604,6 +610,7 @@
     const lots = (D.a || []).filter(a => a.t === "parking" && a.p && a.p.length > 2).map(a => { let cx = 0, cz = 0; for (const q of a.p) { cx += q[0]; cz += q[1]; } return { a, cx: cx / a.p.length, cz: cz / a.p.length }; })
       .filter(o => near(o.cx, o.cz, LOW || MOB ? 420 : R) && inB(o.cx, o.cz)).sort((a, b) => Math.hypot(a.cx - SX, a.cz - SZ) - Math.hypot(b.cx - SX, b.cz - SZ)).slice(0, LOW ? 12 : 60);
     const asphC = new T.Color("#ffffff");
+    let gates = 0;
     for (const { a } of lots) {
       const poly = a.p; if (poly.length > 200) continue;
       // 주차장 바닥은 아스팔트 띠 메시에(같은 재질) 조금 낮게 깐다
@@ -623,7 +630,34 @@
         }
       }
       stats.parking = (stats.parking || 0) + 1; stats.stalls = (stats.stalls || 0) + stalls;
+      // 들어오는 곳: 차도에 가장 붙은 변 한 곳에 차단기, 정산기, P 표지
+      if (stalls >= 6 && gates < (LOW ? 4 : 24)) {
+        let bg = null;
+        for (let i = 0; i < poly.length; i++) {
+          const p0 = poly[i], c = poly[(i + 1) % poly.length], Lg = Math.hypot(c[0] - p0[0], c[1] - p0[1]);
+          for (let s = 1.5; s < Lg - 1.5; s += 2) {
+            const x = p0[0] + (c[0] - p0[0]) * s / Lg, z = p0[1] + (c[1] - p0[1]) * s / Lg, nr = nearestRoad(x, z, 9, o => o.w >= 5);
+            if (nr && (!bg || nr.d - nr.half < bg.sc)) bg = { x, z, nr, sc: nr.d - nr.half };
+          }
+        }
+        if (bg && bg.sc < 2.5) {
+          const { nr } = bg, sd = nr.side, x = bg.x + nr.nx * sd * 1.6, z = bg.z + nr.nz * sd * 1.6;
+          if (!bAt(x, z) && !onOther(x, z, null, .3) && free(x, z, .6)) {
+            const W = [x, gY(x, z) + YR, z, Math.atan2(-nr.uz, nr.ux)];
+            put(box(.34, 1.0, .34), "#e2b21f", W, [-2, .5, 0]); put(box(.4, .08, .4), "#3a3d41", W, [-2, 1.02, 0]);
+            for (let k = 0; k < 7; k++) put(box(.5, .09, .06), k % 2 ? "#f4f4f2" : "#c8282d", W, [-1.6 + k * .5, .95, 0]);
+            put(box(.08, .7, .08), "#6d7278", W, [1.65, .35, 0]);
+            put(box(.55, 1.35, .45), "#5d6670", W, [-2.8, .68, .7 * sd]); put(box(.4, .3, .03), "#9ccbe8", W, [-2.8, 1.05, .7 * sd + .23]);
+            put(box(.08, 2.6, .08), "#80868c", W, [-3.6, 1.3, 0]);
+            // P 표지(글자 칸을 쓰지 않고 판과 막대로)
+            put(box(.62, .62, .05), "#1f5fbf", W, [-3.6, 2.85, 0]);
+            for (const zz of [.035, -.035]) { const m = zz > 0 ? 1 : -1, X = o => -3.6 + o * m; put(box(.08, .42, .02), "#ffffff", W, [X(-.1), 2.85, zz]); put(box(.2, .07, .02), "#ffffff", W, [X(-.02), 3.03, zz]); put(box(.2, .07, .02), "#ffffff", W, [X(-.02), 2.86, zz]); put(box(.07, .2, .02), "#ffffff", W, [X(.08), 2.945, zz]); }
+            gates++; (K.parkingGates = K.parkingGates || []).push({ x, z, yaw: W[3] });
+          }
+        }
+      }
     }
+    stats.parkingGates = gates;
 
     /* ---------- 10b. 주차된 차(장식, 칸의 절반 남짓) ---------- */
     {
@@ -633,7 +667,7 @@
       for (const [x, z, yaw] of parkSlots) {
         if (cars >= cmax) break;
         const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (h < .42) continue;
-        if (!free(x, z, 1.2) || entrances.some(e => Math.hypot(e.x - x, e.z - z) < 7) || placedCars.some(p => Math.hypot(p[0] - x, p[1] - z) < (Math.abs(Math.sin(p[2] - yaw)) > .3 ? 4.7 : 2.45))) continue;
+        if (!free(x, z, 1.2) || entrances.some(e => Math.hypot(e.x - x, e.z - z) < 7) || (K.parkingGates || []).some(g => Math.hypot(g.x - x, g.z - z) < 7) || placedCars.some(p => Math.hypot(p[0] - x, p[1] - z) < (Math.abs(Math.sin(p[2] - yaw)) > .3 ? 4.7 : 2.45))) continue;
         placedCars.push([x, z, yaw]);
         const W = [x, gY(x, z) + YR, z, yaw + (h > .9 ? PI : 0)], c = CAR[Math.floor(h * 97) % CAR.length], suv = h > .78;
         put(box(1.78, suv ? .78 : .62, 4.3), c, W, [0, suv ? .56 : .5, 0]);
@@ -774,7 +808,7 @@
     /* ---------- 15. 건물 둘레 포장(물받이 띠), 모서리 빗물 홈통, 길가 소화전 ---------- */
     {
       const AW_ = 1.1, AY = FY + .006, APC = new T.Color("#d3d0c8"), PLC = new T.Color("#8f8c86");
-      let aprons = 0, pipes = 0;
+      let aprons = 0, pipes = 0, gasN = 0;
       const nearB = (K.buildings || []).filter(B => near(B.c[0], B.c[1], LOW || MOB ? 360 : R)).sort((a, b) => Math.hypot(a.c[0] - SX, a.c[1] - SZ) - Math.hypot(b.c[0] - SX, b.c[1] - SZ)).slice(0, LOW ? 50 : 260);
       for (const B of nearB) {
         const p = B.p, n = p.length; if (!p || n < 3) continue;
@@ -810,7 +844,20 @@
           put(box(.16, .1, .32), "#8a8f93", [x, y, z, Math.atan2(vn[i][0], vn[i][1])], [0, .08, .12]);
           pipes++;
         }
+        // 가스 계량기와 노란 가스관: 가장 긴 변이 아닌 옆 변 하나(입구에서 떨어진 곳)
+        if (gasN < (LOW ? 12 : 90)) for (let j = 1; j < n; j++) {
+          const i = (li + j) % n, a = p[i], c = p[(i + 1) % n], Lg = Math.hypot(c[0] - a[0], c[1] - a[1]); if (Lg < 8) continue;
+          const t = .25 + ((i * 7) % 5) * .1, ex = en[i][0], ez = en[i][1], x = a[0] + (c[0] - a[0]) * t + ex * .2, z = a[1] + (c[1] - a[1]) * t + ez * .2;
+          if (bAt(x + ex * .3, z + ez * .3) || onOther(x, z, null, .3) || entrances.some(e => Math.hypot(e.x - x, e.z - z) < 6)) continue;
+          const W = [x, gY(x, z), z, Math.atan2(ex, ez)];
+          put(box(.5, .62, .26), "#a7acaf", W, [0, 1.05, .02]); put(box(.3, .16, .02), "#e8eef0", W, [0, 1.12, .16]);
+          put(cyl(.035, .035, 1, 6), "#e0b21c", W, [-.12, .37, .05], null, [1, .74, 1]);
+          put(cyl(.035, .035, 1, 6), "#e0b21c", W, [.14, 2.1, .05], null, [1, 1.5, 1]);
+          put(cyl(.035, .035, 1, 6), "#e0b21c", W, [.14 + .6, 2.85, .05], [0, 0, PI / 2], [1, 1.2, 1]);
+          gasN++; (K.gasMeters = K.gasMeters || []).push({ x, z, y: W[1], nx: ex, nz: ez }); break;
+        }
       }
+      stats.gas = gasN;
       // 소화전: 차도 가장자리 인도 위, 100m 남짓마다
       let hyd = 0; const hmax = LOW ? 10 : 50, hyds = [];
       for (const r of D.r || []) {
@@ -902,7 +949,7 @@
 
     /* ---------- 17. 캠퍼스 밖 길가 건물: 1층 가게 줄, 벽 실외기, 옥상 물탱크와 난간 ---------- */
     {
-      const GEN = [["#2f6f9e", "부동산", "Real estate"], ["#8a3b2e", "분식", "Snack bar"], ["#4b6b3a", "약국", "Pharmacy"], ["#6b4a2f", "카페", "Cafe"], ["#3e4f7a", "복사 인쇄", "Print shop"], ["#9a6a20", "치킨", "Fried chicken"], ["#5a3d6e", "노래방", "Karaoke"], ["#2e7065", "세탁소", "Laundry"], ["#7a2f4f", "미용실", "Hair salon"], ["#4a4f57", "문구", "Stationery"]];
+      const GEN = [["#2f6f9e", "부동산", "Real estate"], ["#8a3b2e", "분식", "Snack bar"], ["#4b6b3a", "약국", "Pharmacy"], ["#6b4a2f", "카페", "Cafe"], ["#3e4f7a", "복사 인쇄", "Print shop"], ["#9a6a20", "치킨", "Fried chicken"], ["#5a3d6e", "노래방", "Karaoke"], ["#2e7065", "세탁소", "Laundry"], ["#7a2f4f", "미용실", "Hair salon"], ["#4a4f57", "문구", "Stationery"], ["#1f7a52", "편의점", "Convenience store"], ["#1f7a52", "편의점", "Convenience store"]];
       const offB = (K.buildings || []).filter(B => !B.b.in && near(B.c[0], B.c[1], LOW || MOB ? 300 : 620))
         .sort((a, b) => Math.hypot(a.c[0] - SX, a.c[1] - SZ) - Math.hypot(b.c[0] - SX, b.c[1] - SZ)).slice(0, LOW ? 40 : 220);
       let fronts = 0, acs = 0, tanks = 0; const fmax = LOW ? 10 : 60;
@@ -934,6 +981,15 @@
             put(box(w, .7, .14), g[0], W, [0, 3.1, .07]);
             if (r() < .5) { put(box(w, .06, 1.1), g[0], W, [0, 2.75, .55], [.3, 0, 0]); }
             if (!LOW || fronts < 6) label(L(g[1], g[2]), W, [0, 3.1, .15], Math.min(w * .8, 3.2), .5, { bg: g[0], fg: "#ffffff", pri: 3.7 });
+            // 편의점, 치킨집 앞 플라스틱 탁자와 의자
+            const tx = px + nx * 1.7, tz = pz + nz * 1.7;
+            if ((g[1] === "편의점" || g[1] === "치킨") && w > 2.4 && !bAt(tx, tz) && !onOther(tx, tz, null, .5)) {
+              const TW = [tx, gY(tx, tz) + .01, tz, W[3]], pc = g[1] === "편의점" ? "#2d6db3" : "#c23b30";
+              put(box(.8, .04, .8), pc, TW, [0, .72, 0]); put(box(.6, .7, .6), pc, TW, [0, .36, 0], null, [.18, 1, .18]);
+              for (const [cx, cz] of [[-.62, 0], [.62, 0]]) { put(box(.4, .04, .4), pc, TW, [cx, .42, cz]); put(box(.08, .42, .08), pc, TW, [cx, .21, cz]); put(box(.04, .4, .4), pc, TW, [cx + Math.sign(cx) * .2, .64, cz]); }
+              (K.streetTables = K.streetTables || []).push({ x: tx, z: tz, y: TW[1], nx, nz });
+              if (g[1] === "편의점") { put(box(.06, 2.1, .06), "#ddd", TW, [0, 1.05, 0]); put(cyl(.02, 1.1, .35, 8), "#2f8f5a", TW, [0, 2.2, 0]); }
+            }
             fronts++; (K.streetFronts = K.streetFronts || []).push([px + nx * 2, pz + nz * 2]);
           }
         }

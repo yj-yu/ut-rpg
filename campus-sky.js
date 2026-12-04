@@ -1,6 +1,6 @@
 /* campus-sky.js: 한 가지 색이던 하늘을 위로 갈수록 짙어지는 하늘 돔으로. 지평선은 안개 색(campus-clock.js가 시간 따라 바꾼다, 톤매핑 없이 예전 배경처럼)과
    같아서 먼 땅과 이어진다. 해 둘레는 따뜻하게 번지고, 밤에는 희미한 별과 달이 보인다. 구름은 천천히 흐르고 실제 날씨가 흐리면 많아진다. 구 하나(그리기 호출 1번), 계산은 셰이더에서.
-   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). 실제 날짜의 큰 유성우(쌍둥이자리 등, 극대 앞뒤 이틀)엔 별똥별이 잦고 복사점에서 뻗는다(?shower=gem 시험). API: KRPG.skyDome, KRPG.meteors {n, shower}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.milky(은하수 진하기 0..1, ?milky=on 시험), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름)}, KRPG.moon {phase, illum, dir, alt, light} */
+   끄기: ?sky=flat. 맑은 밤엔 가끔 별똥별, 비 그친 뒤 해가 낮으면 무지개. 옅은 구름 낀 날 해무리, 달무리(?halo=on 시험), 해가 낮을 때 구름 사이 빛내림(?rays=on), 해 질 녘과 새벽 구름 밑 노을(?glow=on). 실제 날짜의 큰 유성우(쌍둥이자리 등, 극대 앞뒤 이틀)엔 별똥별이 잦고 복사점에서 뻗는다(?shower=gem 시험). API: KRPG.skyDome, KRPG.meteors {n, shower}, KRPG.rainbow(0..1), KRPG.halo(0..1), KRPG.rays(0..1), KRPG.milky(은하수 진하기 0..1, ?milky=on 시험), KRPG.glow(0..1), KRPG.sunAlt(도), KRPG.stars {lst, up(지평선 10도 위 밝은 별 이름), planets(떠 있는 행성 이름)}, KRPG.planetsRaDec(J2000 뒤 날수), KRPG.moon {phase, illum, dir, alt, light} */
 (function () {
   "use strict";
   const K = window.KRPG;
@@ -9,12 +9,12 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uPl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1, 0, 0)) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uPl[4]; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -30,6 +30,8 @@
         "  float clr = 1.0 - smoothstep(0.6, 0.85, uCover), st = 0.0, un = uNight * clr, um = uMoonVis * clr; if (un > 0.0 || um > 0.0) { vec3 q = floor(d * 380.0); st = step(0.9965, h(q)) * smoothstep(0.08, 0.35, y) * un * (0.6 + 0.4 * sin(uTime * (1.5 + 3.0 * h(q + 1.7)) + h(q + 3.1) * 40.0) * (1.0 - smoothstep(0.2, 0.7, y) * 0.6));",
         // 달: 시각 따라 하늘을 가로지르는 둥근 원판과 옅은 달무리. 원판 안에 무늬를 조금 넣는다
         "   if (un > 0.0) for (int i = 0; i < 36; i++) { vec4 S = uStars[i]; float k = dot(d, S.xyz); if (k > 0.99998) st = max(st, S.w * 1.3 * smoothstep(0.999991 - 0.000006 * S.w, 0.999997, k) * smoothstep(0.02, 0.2, y) * un * (0.85 + 0.15 * sin(uTime * 2.3 + float(i) * 1.7))); }",
+        // 행성: 별보다 크고 깜빡이지 않는다. 금성은 해 진 뒤 이른 저녁(개밥바라기)이나 새벽(샛별)에도 보인다
+        "   { float pv = clr * smoothstep(0.12, 0.45, uNight); if (pv > 0.0) for (int i = 0; i < 4; i++) { vec4 S = uPl[i]; float k = dot(d, S.xyz); if (k > 0.99998) st = max(st, S.w * 1.25 * smoothstep(0.999989 - 0.000007 * S.w, 0.999997, k) * smoothstep(0.0, 0.12, y) * pv); } }",
         // 은하수: 은하 북극(uGal.xyz)에 수직인 띠. 궁수자리 쪽(uGC, 은하 중심)이 더 굵고 밝다. 달이 밝거나 낮은 하늘이면 옅어진다
         "   if (un > 0.0 && uGal.w > 0.0) { float g = dot(d, uGal.xyz), gc = dot(d, uGC) * 0.5 + 0.5; float wd = mix(0.10, 0.2, gc * gc); float band = exp(-g * g / (wd * wd)); if (band > 0.02) { float nn = n2(d.xz * 14.0 + d.y * 9.0) * 0.6 + n2(d.zy * 31.0 + 2.3) * 0.4; float rift = 1.0 - 0.55 * exp(-pow(g - 0.02, 2.0) / 0.0009) * smoothstep(0.55, 0.9, gc); st += band * rift * (0.35 + 0.65 * nn) * (0.45 + 0.75 * gc * gc * gc) * 0.13 * uGal.w * un * smoothstep(0.05, 0.35, y); } }",
         // 밝은 별과 별자리(실제 날짜와 게임 시각의 항성시로 자리를 잡는다): 겨울 저녁 오리온, 시리우스, 여름 밤 직녀, 견우, 데네브, 늘 북쪽 북두칠성과 카시오페이아
@@ -65,9 +67,12 @@
         "  if (uRays > 0.0 && s > 0.6) { vec3 sd = normalize(uSunDir), e1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0))), e2 = cross(e1, sd); vec3 v = d - sd * dot(d, sd);",
         "   float az = atan(dot(v, e2), dot(v, e1)); float bm = smoothstep(0.35, 0.85, n2(vec2(az * 7.0 + 40.0, uTime * 0.015)) * 0.65 + n2(vec2(az * 19.0, 3.0 + uTime * 0.01)) * 0.35);",
         "   c += sc * bm * pow(s, 6.0) * (1.0 - pow(s, 300.0)) * 0.16 * uRays * uSun * smoothstep(0.0, 0.06, y); }",
-        // 해무리, 달무리: 얇은 털구름(권층운)이 낀 날 해나 달 둘레 22도에 옅은 고리. 안쪽 가장자리는 붉고 바깥은 희게 번진다
+        // 해무리, 달무리, 무리해: 얇은 털구름(권층운)이 낀 날 해나 달 둘레 22도에 옅은 고리. 안쪽 가장자리는 붉고 바깥은 희게 번진다
         "  if (uHalo > 0.0) { float ha = acos(clamp(dot(d, normalize(uSunDir)), -1.0, 1.0)) - 0.384, ma = acos(clamp(dot(d, uMoonDir), -1.0, 1.0)) - 0.384;",
         "   vec3 hr = mix(vec3(1.0, 0.72, 0.55), vec3(0.95, 0.97, 1.0), smoothstep(-0.006, 0.02, ha)) * (ha > -0.006 ? exp(-ha * ha / 0.0006) : exp(-ha * ha / 0.00002));",
+        // 무리해(환일, 해개): 해가 낮을 때(높이 35도 아래) 해와 같은 높이, 양옆 22도쯤에 무지갯빛 밝은 점. 해가 높을수록 조금 더 벌어진다
+        "   { vec3 sd = normalize(uSunDir); float es = asin(clamp(sd.y, -1.0, 1.0)); if (es < 0.62 && es > -0.02) { float ed = asin(clamp(d.y, -1.0, 1.0)), daz = acos(clamp(dot(normalize(d.xz + 1e-5), normalize(sd.xz + 1e-5)), -1.0, 1.0)) - 0.384 / cos(es);",
+        "    float dog = exp(-daz * daz / (daz < 0.0 ? 0.00012 : 0.0016) - (ed - es) * (ed - es) / 0.0009) * (1.0 - smoothstep(0.4, 0.62, es)); hr += mix(vec3(1.0, 0.5, 0.3), vec3(0.85, 0.92, 1.0), smoothstep(-0.008, 0.03, daz)) * dog * 2.2; } }",
         "   float mr = ma > -0.006 ? exp(-ma * ma / 0.0006) : exp(-ma * ma / 0.00002);",
         "   c += (hr * 0.13 * uSun * (1.0 - uNight) + vec3(0.8, 0.84, 0.95) * mr * 0.07 * uMoonVis * uNight * (0.3 + 0.7 * uPhase * (1.0 - uPhase) * 4.0) * step(0.0, uMoonDir.y)) * uHalo * smoothstep(0.0, 0.08, y); }",
         " }",
@@ -103,7 +108,21 @@
       ["Dubhe", 11.062, 61.75, 1.8], ["Merak", 11.031, 56.38, 2.4], ["Phecda", 11.897, 53.69, 2.4], ["Megrez", 12.257, 57.03, 3.3], ["Alioth", 12.9, 55.96, 1.8], ["Mizar", 13.399, 54.93, 2.2], ["Alkaid", 13.792, 49.31, 1.9], ["Polaris", 2.53, 89.26, 2],
       ["Schedar", .675, 56.54, 2.2], ["Caph", .153, 59.15, 2.3], ["Navi", .945, 60.72, 2.2], ["Ruchbah", 1.43, 60.24, 2.7], ["Segin", 1.906, 63.67, 3.4],
       ["Vega", 18.616, 38.78, .03], ["Altair", 19.846, 8.87, .77], ["Deneb", 20.69, 45.28, 1.25], ["Arcturus", 14.261, 19.18, -.05], ["Spica", 13.42, -11.16, 1], ["Antares", 16.49, -26.43, 1], ["Regulus", 10.139, 11.97, 1.35], ["Fomalhaut", 22.961, -29.62, 1.16], ["Hamal", 2.12, 23.46, 2]];
-    const starApi = K.stars = { lst: 0, up: [] }; let starT = 0;
+    // 행성 넷(금성, 화성, 목성, 토성): JPL 근사 궤도 요소(J2000, 평균 경도만 시간 따라)로 지구에서 본 적경, 적위. 몇 분의 1도 오차라 맨눈 자리로 충분하다
+    const PL = [["Venus", .72333566, .00677672, 3.39467605, 181.9790995, 58517.81538729, 131.60246718, 76.67984255, 1.9],
+      ["Mars", 1.52371034, .0933941, 1.84969142, -4.55343205, 19140.30268499, -23.94362959, 49.55953891, 1.05],
+      ["Jupiter", 5.202887, .04838624, 1.30439695, 34.39644051, 3034.74612775, 14.72847983, 100.47390909, 1.5],
+      ["Saturn", 9.53667594, .05386179, 2.48599187, 49.95424423, 1222.49362201, 92.59887831, 113.66242448, .95]];
+    const EARTH = ["Earth", 1.00000261, .01671123, 0, 100.46457166, 35999.37244981, 102.93768193, 0];
+    function helio(o, T) { const R = Math.PI / 180, a = o[1], e = o[2], I = o[3] * R, Lm = (o[4] + o[5] * T) * R, vp = o[6] * R, Om = o[7] * R, w = vp - Om;
+      const M = ((Lm - vp) % 6.283185 + 6.283185) % 6.283185; let E = M; for (let k = 0; k < 6; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E), cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(Om), sO = Math.sin(Om), cI = Math.cos(I), sI = Math.sin(I);
+      return [(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp]; }
+    function planetsRaDec(days) { const T = days / 36525, ea = helio(EARTH, T), ob = 23.4393 * Math.PI / 180;
+      return PL.map(o => { const p = helio(o, T), x = p[0] - ea[0], y = p[1] - ea[1], z = p[2] - ea[2], ye = y * Math.cos(ob) - z * Math.sin(ob), ze = y * Math.sin(ob) + z * Math.cos(ob);
+        return [o[0], ((Math.atan2(ye, x) * 12 / Math.PI) % 24 + 24) % 24, Math.atan2(ze, Math.hypot(x, ye)) * 180 / Math.PI, o[8]]; }); }
+    K.planetsRaDec = planetsRaDec;
+    const starApi = K.stars = { lst: 0, up: [], planets: [] }; let starT = 0;
     function placeStars() {
       // 오늘(실제 날짜, 한국 시각)의 게임 시각을 세계시로 바꿔 그리니치 항성시를 셈하고 캠퍼스 경도를 더한다
       const now = new Date(Date.now() + 9 * 3600e3), hr = K.clock?.hour ?? now.getUTCHours();
@@ -113,6 +132,7 @@
       // 은하 북극(적경 12.86시, 적위 27.13도)과 은하 중심(17.76시, -28.94도)
       const dirOf = (ra, dec, v) => { const H = (lst - ra) * Math.PI / 12, de = dec * Math.PI / 180, cd = Math.cos(de); return v.set(-cd * Math.sin(H), Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(de)); };
       const gp = dirOf(12.857, 27.13, new T.Vector3()); uni.uGal.value.set(gp.x, gp.y, gp.z, uni.uGal.value.w); dirOf(17.761, -28.94, uni.uGC.value);
+      starApi.planets = []; planetsRaDec(D).forEach((p, i) => { const v = dirOf(p[1], p[2], uni.uPl.value[i]); uni.uPl.value[i].w = p[3]; if (v.y > .05) starApi.planets.push(p[0]); });
       STARS.forEach((s, i) => {
         const H = (lst - s[1]) * Math.PI / 12, de = s[2] * Math.PI / 180, cd = Math.cos(de);
         const y = Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H);

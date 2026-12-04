@@ -32,6 +32,9 @@
     { id: "sugang", ev: "sugang", goal: 1, i: "📝", t: ["수강신청 한 번", "Try course registration"] },
     { id: "fortune", ev: "fortune", goal: 1, i: "🥠", t: ["운세 속 행운의 건물 가기", "Visit today's lucky building"] },
     { id: "fourcut", ev: "fourcut", goal: 1, i: "📸", t: ["캠퍼스 네컷 한 장", "Take a campus 4-cut strip"] },
+    { id: "memory", ev: "memory", goal: 1, i: "🍱", t: ["학식 짝맞추기 한 판", "Clear a cafeteria match"] },
+    { id: "g2048", ev: "g2048", goal: 1, i: "📚", t: ["학점 쌓기 한 학기", "Finish a Grade stack game"] },
+    { id: "hoop", ev: "hoop", goal: 3, i: "🏀", t: ["농구 골대에 세 골", "Sink three baskets"] },
     { id: "harvest", ev: "harvest", goal: 1, i: "🌱", t: ["텃밭에서 한 번 거두기", "Harvest from the garden"] },
     { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },
     { id: "treasure", ev: "treasure", goal: 1, i: "💰", t: ["깜짝 보물 찾기", "Find a surprise treasure"], ok: () => !navigator.webdriver }

@@ -1,0 +1,44 @@
+/* campus-dock.css: 갈래로 묶은 아래 행동 줄과 갈래 판(서울대 관악 RPG 겉모양). 학교 색은 --sc-main, --sc-accent */
+:root{--sc-main:#1a5fb4;--sc-accent:#f3c04f}
+body.dk-on #hud #hx-bar{border-top:2px solid color-mix(in srgb,var(--sc-main) 70%,#fff 0%)}
+body.dk-on #hud #hx-bar #hx-more,body.dk-on #hud #hx-bar #hx-mbmore{display:none!important}
+#hx-bar .dk-cat{position:relative}
+#hx-bar .dk-cat::before{content:"";position:absolute;left:30%;right:30%;bottom:3px;height:3px;border-radius:3px;background:transparent;transition:background .15s}
+#hx-bar .dk-cat.on{background:#ffffff1a!important;border-color:#ffffff2e!important}
+#hx-bar .dk-cat.on::before{background:var(--amber)}
+#hx-bar .dk-cat:first-of-type{margin-left:0}
+#hx-bar #hx-cat-play{border-left:1px solid #ffffff1f!important;border-top-left-radius:0;border-bottom-left-radius:0;margin-left:3px}
+#hx-bar .dk-pin .i{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--sc-accent) 70%,transparent))}
+
+#dk-panel{position:fixed;z-index:12;bottom:calc(var(--hud-bar-h,64px) + 18px + env(safe-area-inset-bottom,0px));width:min(372px,calc(100vw - 16px));max-height:min(62dvh,520px);overflow:auto;padding:10px 10px 12px;border-radius:16px;background:#17222cf5;border:1px solid var(--line);border-top:3px solid var(--sc-main);box-shadow:0 14px 40px #000a;color:var(--ink);pointer-events:auto;font-family:var(--body);touch-action:pan-y;overscroll-behavior:contain}
+#dk-panel[hidden]{display:none}
+#dk-panel .dk-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 8px}
+#dk-panel .dk-ti{font:600 17px/1.2 var(--display);color:var(--amber);letter-spacing:.02em}
+#dk-panel .dk-x{min-width:30px;min-height:30px;padding:0;border-radius:9px;background:#ffffff10;border:1px solid #ffffff22;color:var(--ink);font-size:14px;cursor:pointer}
+#dk-panel .dk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#dk-panel .dk-grid[hidden]{display:none}
+#dk-panel .dk-grid>button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:68px;padding:7px 3px;border-radius:12px;background:var(--slot,#ffffff0d);border:1px solid #ffffff17;color:var(--ink);font:12px/1.15 var(--body);text-align:center;cursor:pointer;word-break:keep-all}
+#dk-panel .dk-grid>button[hidden]{display:none}
+#dk-panel .dk-grid>button:hover,#dk-panel .dk-grid>button:focus-visible{background:#ffffff1c;border-color:color-mix(in srgb,var(--sc-accent) 60%,#fff 10%);outline:none}
+#dk-panel .dk-grid>button .i{font-size:24px;line-height:1.1}
+#dk-panel .dk-grid>button kbd{display:none}
+#dk-panel .dk-grid .dot::after,#dk-panel .dk-grid button.dot::after{content:"";position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--rose,#e9776b)}
+#dk-panel .dk-grid .hx-bdg{position:absolute;top:4px;right:5px;min-width:16px;height:16px;line-height:16px;border-radius:999px;padding:0 4px;font-size:10px;font-weight:700;background:var(--rose,#e9776b);color:#1b2733}
+#dk-panel .dk-sub{margin:12px 2px 6px;font-size:11px;color:var(--muted);letter-spacing:.06em}
+#dk-panel .dk-empty{margin:6px 2px;color:var(--muted);font-size:13px}
+#dk-panel .dk-empty[hidden]{display:none}
+/* 상태판 머리에 학교 상징물과 학교 색 */
+body.dk-themed #hud #stat{border-top:3px solid var(--sc-main)}
+.gk-status-head .dk-masc{margin-right:6px;font-size:15px;filter:drop-shadow(0 1px 2px #0008)}
+/* 휴대폰: 갈래 판은 아래에서 올라오는 판, 줄은 7칸이 한 줄에 */
+body.mb-touch #dk-panel{left:6px!important;right:6px;width:auto;bottom:calc(66px + env(safe-area-inset-bottom,0px));max-height:56dvh;border-radius:18px}
+body.mb-touch #dk-panel .dk-grid>button{min-height:72px}
+body.mb-touch.dk-on #hud #hx-bar>button{min-width:0;flex:1 1 0;padding:3px 2px}
+body.mb-touch.dk-on #hud #hx-bar{width:calc(100vw - 12px);max-width:560px}
+body.mb-touch.dk-on #hud #hx-bar>button span:not(.i){font-size:10.5px;white-space:nowrap}
+body.mb-land #dk-panel{bottom:calc(56px + env(safe-area-inset-bottom,0px));left:50%!important;right:auto;width:min(440px,calc(100vw - 24px));transform:translateX(-50%)}
+body.mb-land #dk-panel .dk-grid{grid-template-columns:repeat(5,1fr)}
+body.ui-clean #dk-panel{display:none}
+#dk-panel #hx-funmenu{display:none}
+#dk-panel .dk-extra .dk-grid>button .hx-bdg{position:absolute;top:3px;right:3px;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.mb-touch .gk-status-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.mb-touch .gk-status-head .dk-masc{margin-right:3px;font-size:13px}

@@ -88,8 +88,8 @@
   function refreshExtras() {
     if (!extras) return;
     extras.replaceChildren();
-    extras.append(mkBtn("mb-settings", "⚙️", L("설정", "Settings"), () => { openSheet(false); $("hx-more")?.click(); }));
-    extras.append(mkBtn("mb-help", "❓", L("조작법", "Controls"), () => { openSheet(false); $("b-help")?.click(); }));
+    if (!docked) extras.append(mkBtn("mb-settings", "⚙️", L("설정", "Settings"), () => { openSheet(false); $("hx-more")?.click(); }));
+    if (!docked) extras.append(mkBtn("mb-help", "❓", L("조작법", "Controls"), () => { openSheet(false); $("b-help")?.click(); }));
     extras.append(mkBtn("mb-tips", "👆", L("손가락 안내", "Touch tips"), () => { openSheet(false); coach(true); }));
     const eco = !!K.maxFps;
     extras.append(mkBtn("mb-eco", eco ? "🔋" : "🪫", eco ? L("배터리 아끼는 중", "Battery saver on") : L("배터리 아끼기", "Battery saver"), () => { openSheet(false); setEco(!K.maxFps); }));
@@ -116,8 +116,15 @@
     // 판 안 단추에 새 소식 점이나 배지가 있으면 ⋯ 에도 점
     more.classList.toggle("dot", !!sheet.querySelector(".mb-grid .dot, .mb-grid .hx-bdg"));
   }
+  let docked = false;
   function setup() {
-    const bar = $("hx-bar"); if (!bar || sheet) return !!sheet;
+    const bar = $("hx-bar"); if (!bar || sheet || docked) return !!sheet || docked;
+    // 갈래 줄(campus-dock.js)이 있으면 ⋯ 판 대신 '설정' 갈래에 휴대폰 칸을 더한다
+    if (K.dock) {
+      docked = true;
+      K.dock.section("settings", L("휴대폰", "Phone"), g => { if (!body.classList.contains("mb-touch")) return; extras = g; refreshExtras(); extras = null; });
+      return true;
+    }
     more = mkBtn("hx-mbmore", "⋯", L("더보기", "More"), e => { e.stopPropagation(); openSheet(); });
     more.setAttribute("aria-haspopup", "true"); more.setAttribute("aria-expanded", "false");
     sheet = document.createElement("div"); sheet.id = "mb-sheet"; sheet.hidden = true;
@@ -199,7 +206,8 @@
       tip($("b-act"), L("E: 차 타기, 말 걸기, 건물 보기", "E: drive, talk, building info"), "left");
       tip($("b-punch"), L("주먹(차에서는 브레이크)", "Punch (brake in a car)"), "left");
     }
-    tip($("hx-mbmore"), L("⋯ 사진, 도전, 여행은 여기", "⋯ photos, challenges, travel"), "up");
+    if (docked) tip($("hx-cat-me"), L("🎒 사진, 도전, 여행은 여기. 🎮 놀거리도 눌러 봐요", "🎒 photos, challenges, travel. Try 🎮 Play too"), "up");
+    else tip($("hx-mbmore"), L("⋯ 사진, 도전, 여행은 여기", "⋯ photos, challenges, travel"), "up");
     const look = document.createElement("div"); look.className = "mb-look";
     look.textContent = L("👋 오른쪽 화면을 끌면 둘러보기, 두 손가락으로 확대", "👋 Drag the right side to look around, pinch to zoom"); coachEl.append(look);
     const ok = document.createElement("div"); ok.className = "mb-ok";

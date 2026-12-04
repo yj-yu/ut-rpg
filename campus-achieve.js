@@ -103,6 +103,8 @@
     { id: "wordle3", icon: "🔠", t: ["낱말 사흘 연속", "Three words in a row"], d: ["오늘의 낱말을 사흘 내리 맞히기", "Solve the word of the day 3 days running"], xp: 150, goal: 3, val: () => K.wordle ? K.wordle.state.streak : 0 },
     { id: "cardgolf0", icon: "🃏", t: ["판 위가 텅", "Clean table"], d: ["카드 골프에서 카드를 다 치우기", "Clear every card in Card golf"], xp: 150, goal: 1, val: () => K.cardgolf ? K.cardgolf.state.clear : 0 },
     { id: "connect4h", icon: "🧳", t: ["선배를 넘은 사목", "Beat the senior at four"], d: ["사물함 사목 어려움에서 이기기", "Win Locker four on hard"], xp: 150, goal: 1, val: () => K.connect4 ? K.connect4.state.hard : 0 },
+    { id: "oddcolor30", icon: "🪑", t: ["색감 장인", "Eye for colour"], d: ["다른 색 의자 30개 찾기(한 판)", "Find 30 odd chairs in one run"], xp: 150, goal: 30, val: () => K.oddcolor ? K.oddcolor.state.best : 0 },
+    { id: "balloonwarh", icon: "🎈", t: ["축제 물풍선 명사수", "Balloon ace"], d: ["물풍선 대전 어려움에서 3번 이기기", "Win the balloon battle on Hard 3 times"], xp: 150, goal: 3, val: () => K.balloonwar ? K.balloonwar.state.hard : 0 },
     { id: "gold5", icon: "🥇", t: ["금메달 다섯 개", "Five golds"], d: ["내 기록장에서 금메달 다섯 개", "Earn 5 gold medals in My records"], xp: 200, goal: 5, val: () => K.records && K.records.golds ? K.records.golds() : 0 },
     { id: "postcard5", icon: "✉️", t: ["엽서 수집가", "Postcard collector"], d: ["서로 다른 건물 다섯 곳 앞에서 엽서 만들기", "Make postcards in front of 5 different buildings"], xp: 120, goal: 5, val: () => K.postcard ? K.postcard.state.places.length : 0 },
     { id: "hoops5", icon: "🏀", t: ["연속 다섯 골", "Five in a row"], d: ["농구 골대에 연속 다섯 골", "Sink five baskets in a row"], xp: 120, goal: 5, val: () => K.hoops ? K.hoops.state.best : 0 },

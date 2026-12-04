@@ -58,6 +58,7 @@
     { id: "cook10", icon: "🍛", t: ["배식의 달인", "Lunch line pro"], d: ["학식 배식 한 판에 10그릇", "Serve 10 trays in one shift"], xp: 120, goal: 1, val: () => st.n.cook10ev || 0 },
     { id: "relic8", icon: "🧲", t: ["캠퍼스 고고학자", "Campus archaeologist"], d: ["땅속 물건 여덟 가지 파내기", "Dig up 8 kinds of buried finds"], xp: 150, goal: 8, val: () => K.detector ? Object.keys(K.detector.state.got).length : 0 },
     { id: "rope30", icon: "🪢", t: ["줄넘기 서른 번", "Thirty skips"], d: ["줄넘기 한 판에 30번", "Skip 30 times in one go"], xp: 120, goal: 30, val: () => K.jumprope ? K.jumprope.state.best : 0 },
+    { id: "clubs6", icon: "🎪", t: ["동아리 순례자", "Club hopper"], d: ["동아리 박람회 도장 여섯 개 한 주에", "Get all six club fair stamps in a week"], xp: 100, goal: 1, val: () => K.clubfair && K.clubfair.state.done ? 1 : 0 },
     { id: "hoops5", icon: "🏀", t: ["연속 다섯 골", "Five in a row"], d: ["농구 골대에 연속 다섯 골", "Sink five baskets in a row"], xp: 120, goal: 5, val: () => K.hoops ? K.hoops.state.best : 0 },
     { id: "farmer10", icon: "🌱", t: ["캠퍼스 농부", "Campus farmer"], d: ["텃밭에서 열 번 거두기", "Harvest the garden 10 times"], xp: 150, goal: 10, val: () => K.garden ? K.garden.state.harvest : 0 },
     { id: "advent5", icon: "🎄", t: ["메리 캠퍼스", "Merry campus"], d: ["어드벤트 달력 다섯 칸 열기", "Open 5 advent calendar doors"], xp: 100, goal: 5, val: () => K.advent ? K.advent.state.open.length : 0, hidden: 1 },

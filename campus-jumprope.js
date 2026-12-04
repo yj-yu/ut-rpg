@@ -49,5 +49,5 @@
     }
     rope.geometry.attributes.position.needsUpdate = true;
   });
-  K.jumprope = { start, stop, jump, get phase() { return [th, period, wait]; }, get on() { return on; }, get count() { return count; }, get state() { return st; } };
+  K.jumprope = { start, stop, jump, get phase() { return [th, period, wait]; }, setPhase(t) { th = t; wait = 0; }, get on() { return on; }, get count() { return count; }, get state() { return st; } };
 })();

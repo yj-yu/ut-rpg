@@ -1,5 +1,5 @@
 /* campus-hide.js: 같은 방 보물 숨기기(campus-treasure.js의 혼자 하는 깜짝 보물 사냥과 다른 놀이). 🙌 창의 "💎 보물 숨기기"를 누르면 지금 선 자리에 보물이 숨겨지고(방에 2명 이상, 걸어서),
-   다른 사람들은 2분 동안 "뜨거워요, 따뜻해요..." 느낌만 듣고 찾는다. 3m 안에 들어가면 찾음. 자리는 서버만 알고 화면에는 안 그린다.
+   다른 사람들은 2분 동안 "뜨거워요, 따뜻해요..." 느낌만 듣고 찾는다. 남은 1분부터는 서버가 방향(각도)도 알려 줘서 칩에 카메라 기준 화살표가 뜬다. 3m 안에 들어가면 찾음. 자리는 서버만 알고 화면에는 안 그린다.
    찾은 사람 15XP, 끝까지 지킨 사람 10XP(각각 하루 3번). 서버: room.js social hideStart, sniff → kind "hide", "sniff". 시험: tests/hidetest.js */
 window.KRPG.onBuilt(K => {
   "use strict";
@@ -9,7 +9,13 @@ window.KRPG.onBuilt(K => {
   const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
   const net = () => (K.net && K.net.online ? K.net : null);
   const me = () => net() && net().id;
-  const G = { on: false, by: "", name: "", ends: 0, lvl: -1 };
+  const G = { on: false, by: "", name: "", ends: 0, lvl: -1, dir: null };
+  const ARROWS = ["⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️"], fwd = new THREE.Vector3();
+  function arrow() { // 남은 1분부터 서버가 주는 방향(atan2(dx, dz))을 카메라 기준 화살표로
+    if (G.dir === null || !K.camera) return ""; K.camera.getWorldDirection(fwd);
+    let a = G.dir - Math.atan2(fwd.x, fwd.z); a = Math.atan2(Math.sin(a), Math.cos(a));
+    return " " + ARROWS[(Math.round(-a / (Math.PI / 4)) + 8) % 8];
+  }
   const LV = [
     [L("🧊 꽁꽁 얼었어요", "🧊 Freezing"), "#5aa9e6"], [L("❄️ 차가워요", "❄️ Cold"), "#7cc0f0"], [L("🌤 미지근해요", "🌤 Lukewarm"), "#e0b050"],
     [L("☀️ 따뜻해요", "☀️ Warm"), "#f08a3c"], [L("🔥 아주 뜨거워요!", "🔥 Burning hot!"), "#e8453c"]
@@ -22,14 +28,16 @@ window.KRPG.onBuilt(K => {
     const t = fmt(G.ends - performance.now());
     if (G.by === me()) { chip.textContent = L(`💎 내 보물 ${t}  아직 아무도 못 찾았어요`, `💎 My treasure ${t}  nobody's found it yet`); chip.style.background = ""; return; }
     const lv = LV[G.lvl];
-    chip.textContent = L(`💎 보물 찾기 ${t}  `, `💎 Treasure hunt ${t}  `) + (lv ? lv[0] : L("느낌을 재는 중...", "Sensing..."));
+    chip.textContent = L(`💎 보물 찾기 ${t}  `, `💎 Treasure hunt ${t}  `) + (lv ? lv[0] : L("느낌을 재는 중...", "Sensing...")) + (G.dir !== null ? L(`  힌트${arrow()}`, `  hint${arrow()}`) : "");
     chip.style.background = lv ? lv[1] : "";
   }
   function stop(msg) { if (!G.on) return; G.on = false; draw(); if (msg) { K.toast(msg); K.chat?.sys?.(msg); } }
   K.on("netSocial", m => {
     if (!m) return;
     if (m.kind === "sniff" && G.on && Number.isInteger(m.lvl)) {
-      const up = m.lvl > G.lvl && G.lvl >= 0; G.lvl = Math.max(0, Math.min(4, m.lvl)); draw();
+      const up = m.lvl > G.lvl && G.lvl >= 0; G.lvl = Math.max(0, Math.min(4, m.lvl));
+      if (Number.isFinite(m.dir) && G.dir === null) K.toast(L("💎 1분 남았어요! 이제 보물 쪽 화살표 힌트가 보여요", "💎 One minute left! An arrow hint now points toward the treasure"));
+      G.dir = Number.isFinite(m.dir) ? m.dir : G.dir; draw();
       K.audio?.blip(300 + G.lvl * 180, .05, "sine", .03 + G.lvl * .01, up ? 600 + G.lvl * 200 : 0);
       return;
     }
@@ -42,7 +50,7 @@ window.KRPG.onBuilt(K => {
       return;
     }
     if (!(m.left > 0)) return;
-    Object.assign(G, { on: true, by: String(m.by || ""), name: String(m.name || "").slice(0, 20), ends: performance.now() + m.left, lvl: -1 });
+    Object.assign(G, { on: true, by: String(m.by || ""), name: String(m.name || "").slice(0, 20), ends: performance.now() + m.left, lvl: -1, dir: null });
     if (m.start) {
       K.toast(G.by === me() ? L("💎 여기에 보물을 숨겼어요. 2분 동안 아무도 못 찾으면 내가 이겨요. 슬쩍 자리를 떠요!", "💎 Treasure hidden right here. Keep it safe for 2 minutes. Walk away casually!")
         : L(`💎 ${G.name}님이 근처에 보물을 숨겼어요! 뜨거워지는 쪽으로 찾아가요`, `💎 ${G.name} hid a treasure nearby! Follow the heat`));

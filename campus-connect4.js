@@ -26,7 +26,7 @@
     let best = ok[0], bv = -1e9; for (const c of ok) { const r = rowOf(b, c); b[r * C + c] = 2; const v = ab(b, DEP[G.lv] - 1, -1e9, 1e9, 1) + Math.random() * .5; b[r * C + c] = 0; if (v > bv) { bv = v; best = c; } }
     return best;
   }
-  function start(o) { o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (G ? G.lv : 1) : o.lv; G = { lv, b: Array(C * R).fill(0), turn: 1, over: false, line: null, last: -1, fast: !!o.fast }; draw(); return G; }
+  function start(o) { o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (K.funlv ? K.funlv.get("connect4", G ? G.lv : 1) : G ? G.lv : 1) : o.lv; G = { lv, b: Array(C * R).fill(0), turn: 1, over: false, line: null, last: -1, fast: !!o.fast }; draw(); return G; }
   function put(c, p) { const r = rowOf(G.b, c); if (r < 0) return false; G.b[r * C + c] = p; G.last = r * C + c; K.audio?.blip?.(p === 1 ? 520 : 360, .015); const w = win(G.b); if (w) { G.line = w; end(p === 1, false); } else if (!G.b.includes(0)) end(false, true); return true; }
   function drop(c) {
     if (!G || G.over || G.turn !== 1 || !put(c, 1)) return false;

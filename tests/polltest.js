@@ -32,6 +32,8 @@ const { chromium } = require("playwright");
     console.log("goal:", g.name, Math.round(g.x), Math.round(g.z), "|", t.split("\n").filter(x => x.includes("모여요")).join(" | "));
     await b.page.evaluate(g => { const P = window.__g.player.pos; P.x = g.x + 2; P.z = g.z; }, g);
     await until(b.page, () => document.getElementById("toasts").innerText.includes("도착"));
+    await a.page.evaluate(g => { const P = window.__g.player.pos; P.x = g.x - 3; P.z = g.z + 1; }, g);
+    await until(b.page, () => document.getElementById("toasts").innerText.includes("다 모였어요"), null, 30000);
     if (a.errors.length || b.errors.length) throw Error(a.errors.concat(b.errors).join("\n"));
     ok = true; console.log("PASS polltest");
   } catch (e) { console.log("FAIL polltest", e); }

@@ -14,7 +14,7 @@
   ];
   let G = null, css = false, keyOn = false;
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 0) : o.lv, B = BOARDS[lv], idx = new Map(B.cells.map((p, i) => [p.join(","), i]));
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("peg", G ? G.lv : 0) : G ? G.lv : 0) : o.lv, B = BOARDS[lv], idx = new Map(B.cells.map((p, i) => [p.join(","), i]));
     const jumps = []; // [from, over, to]
     B.cells.forEach((p, i) => B.dirs.forEach(([dr, dc]) => { const m = idx.get([p[0] + dr, p[1] + dc].join(",")), t = idx.get([p[0] + 2 * dr, p[1] + 2 * dc].join(",")); if (m != null && t != null) jumps.push([i, m, t]); }));
     const a = B.cells.map(p => p.join(",") === B.hole.join(",") ? 0 : 1);

@@ -24,7 +24,7 @@
     return null;
   }
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 0) : o.lv, N = 7 + lv, m = make(N, rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), MIN[lv]);
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("icepath", G ? G.lv : 0) : G ? G.lv : 0) : o.lv, N = 7 + lv, m = make(N, rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), MIN[lv]);
     G = Object.assign({ lv, N, p: m.s, hist: [], moves: 0, over: false, trail: [] }, m);
     draw(); return G;
   }

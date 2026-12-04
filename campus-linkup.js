@@ -24,7 +24,7 @@
     return segs;
   }
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 0) : o.lv, N = 5 + lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed);
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("linkup", G ? G.lv : 0) : G ? G.lv : 0) : o.lv, N = 5 + lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed);
     const sol = make(N, r);
     G = { lv, N, sol, ends: sol.map(s => [s[0], s[s.length - 1]]), path: sol.map(() => []), cur: -1, over: false, hints: 2, t0: Date.now() };
     draw(); return G;

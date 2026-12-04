@@ -149,7 +149,7 @@ export class Room {
   }
   treasureOn(now) { return !!this.treasure && now < this.treasure.until; }
   balloonOn(now) { return !!this.balloon && now < this.balloon.until && this.balloon.popped.some(x => !x); }
-  balloonMsg(now, extra = {}) { const b = this.balloon; return { t: "social", kind: "balloons", pts: b.pts, popped: b.popped.map(x => x ? 1 : 0), left: Math.max(0, b.until - now), ...extra }; }
+  balloonMsg(now, extra = {}) { const b = this.balloon; return { t: "social", kind: "balloons", pts: b.pts, popped: b.popped.map(x => x ? 1 : 0), left: Math.max(0, b.until - now), wave: b.wave || 1, waves: 3, ...extra }; }
   broadcast(message, except = null) {
     for (const p of this.peers.values()) if (p !== except) p.send(message);
   }
@@ -344,26 +344,30 @@ export class Room {
         // 깃발 경주: 부른 사람이 고른 건물 앞(x, z)까지 먼저 가기. 2분. 도착은 서버가 자리(pose)로 확인한다.
         p.nextDash = now + 30000;
         const label = Array.from(String(m.label || "").replace(/[\p{C}<>]/gu, "").trim()).slice(0, 30).join("");
-        this.dash = { x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, label, until: now + 120000, done: [] };
+        this.dash = { x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, label, until: now + 120000, at: now, done: [] };
         this.broadcast({ t: "social", kind: "dash", id: p.id, name: p.name, x: this.dash.x, z: this.dash.z, label, left: 120000 });
       } else if (m.kind === "dashDone" && this.dashOn(now) && p.pose && !this.dash.done.includes(p.id)) {
         if (Math.hypot(p.pose.x - this.dash.x, p.pose.z - this.dash.z) > 8) return;
         this.dash.done.push(p.id);
-        this.broadcast({ t: "social", kind: "dashRank", id: p.id, name: p.name, n: this.dash.done.length, left: this.dash.until - now });
-      } else if (m.kind === "balloons" && p.pose && Array.isArray(m.pts) && !this.balloonOn(now) && now >= (p.nextBalloon || 0)) {
-        // 풍선 모으기(협동): 부른 사람 둘레 150m 안에 풍선 4~8개, 3분 안에 방 사람 모두가 힘을 합쳐 다 터뜨리기
+        this.broadcast({ t: "social", kind: "dashRank", id: p.id, name: p.name, n: this.dash.done.length, ms: now - (this.dash.at || now), left: this.dash.until - now });
+      } else if (m.kind === "balloons" && p.pose && Array.isArray(m.pts) && !this.balloonOn(now)
+        && (m.wave && this.balloonNext ? this.balloonNext.by === p.id && now < this.balloonNext.wait : now >= (p.nextBalloon || 0))) {
+        // 풍선 모으기(협동): 부른 사람 둘레 150m 안에 풍선 4~8개, 3분 안에 방 사람 모두가 힘을 합쳐 다 터뜨리기.
+        // 다 터뜨리면 같은 3분 안에서 다음 단계(모두 3단계): 부른 사람이 10초 안에 새 풍선을 띄운다(wave).
         const pts = m.pts.slice(0, 8).filter(q => Array.isArray(q) && onMap(q[0], q[1]) && Math.hypot(q[0] - p.pose.x, q[1] - p.pose.z) < 150).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]);
         if (pts.length < 4) return;
-        p.nextBalloon = now + 60000;
-        this.balloon = { pts, popped: pts.map(() => null), until: now + 180000 };
+        const nx = m.wave ? this.balloonNext : null; this.balloonNext = null;
+        if (!nx) p.nextBalloon = now + 60000;
+        this.balloon = { pts, popped: pts.map(() => null), until: nx ? nx.until : now + 180000, wave: nx ? nx.wave : 1, by: p.id, tally: nx ? nx.tally : {} };
         this.broadcast(this.balloonMsg(now, { start: true, id: p.id, name: p.name }));
       } else if (m.kind === "pop" && this.balloon && now < this.balloon.until && p.pose && Number.isInteger(m.i) && this.balloon.pts[m.i] && !this.balloon.popped[m.i]) {
         const q = this.balloon.pts[m.i]; if (Math.hypot(p.pose.x - q[0], p.pose.z - q[1]) > 5) return;
         this.balloon.popped[m.i] = p.id;
         const all = this.balloon.popped.every(x => x);
-        const by = {}; for (const id of this.balloon.popped) if (id) { const who = this.peers.get(id); const nm = who ? who.name : "?"; by[nm] = (by[nm] || 0) + 1; }
-        this.broadcast(this.balloonMsg(now, { pop: m.i, id: p.id, name: p.name, done: all, by: all ? by : undefined }));
-        if (all) this.balloon = null;
+        const b = this.balloon, by = b.tally || (b.tally = {}); by[p.name] = (by[p.name] || 0) + 1;
+        const more = all && (b.wave || 1) < 3 && b.until - now > 20000;
+        this.broadcast(this.balloonMsg(now, { pop: m.i, id: p.id, name: p.name, done: all, more: all ? more : undefined, by: all ? by : undefined }));
+        if (all) { this.balloon = null; if (more) this.balloonNext = { by: b.by, wave: (b.wave || 1) + 1, until: b.until, tally: by, wait: now + 10000 }; }
       } else if (m.kind === "rps" && typeof m.to === "string" && this.peers.has(m.to) && m.to !== p.id && Number.isInteger(m.c) && m.c >= 0 && m.c <= 2) {
         // 가위바위보: 먼저 낸 사람의 손은 서버만 안다. 상대가 20초 안에 내면 둘에게만 결과.
         const t = this.peers.get(m.to);
@@ -433,7 +437,11 @@ export class Room {
         if (d <= 3) {
           const h = this.peers.get(this.treasure.by); this.treasure = null;
           this.broadcast({ t: "social", kind: "hide", found: true, id: p.id, name: p.name, by: h ? h.id : "", byName: h ? h.name : "", left: 0 });
-        } else p.send({ t: "social", kind: "sniff", lvl: d < 12 ? 4 : d < 30 ? 3 : d < 60 ? 2 : d < 120 ? 1 : 0 });
+        } else {
+          // 1분이 지나면(남은 1분) 방향 힌트: 찾는 사람에서 보물 쪽 각도(라디안, atan2(dx, dz)). 자리는 여전히 안 준다.
+          const hint = this.treasure.until - now <= 60000 ? Math.round(Math.atan2(this.treasure.x - p.pose.x, this.treasure.z - p.pose.z) * 100) / 100 : undefined;
+          p.send({ t: "social", kind: "sniff", lvl: d < 12 ? 4 : d < 30 ? 3 : d < 60 ? 2 : d < 120 ? 1 : 0, dir: hint });
+        }
       } else if (m.kind === "ping" && onMap(m.x, m.z) && now >= (p.nextPing || 0)) {
         p.nextPing = now + 8000;
         this.broadcast({ t: "social", kind: "ping", id: p.id, name: p.name, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 }, p);

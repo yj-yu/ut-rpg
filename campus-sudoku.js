@@ -24,7 +24,7 @@
     return { sol, g };
   }
   function start(o = {}) {
-    const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, p = gen(lv, rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed));
+    const lv = o.lv == null ? (K.funlv ? K.funlv.get("sudoku", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, p = gen(lv, rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed));
     G = { lv, sol: p.sol, fixed: p.g.map(v => !!v), g: p.g.slice(), cur: p.g.indexOf(0), over: false, t0: performance.now() }; draw(); return G;
   }
   function sel(i) { if (!G || G.over) return; G.cur = i; paint(); }

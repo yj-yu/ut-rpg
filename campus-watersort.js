@@ -33,7 +33,7 @@
     return go() ? path.slice() : null;
   }
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, n = NS[lv], r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed);
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("watersort", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, n = NS[lv], r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed);
     let cups, sol = null;
     for (let tries = 0; tries < 40 && !sol; tries++) {
       const pool = []; for (let c = 0; c < n; c++) for (let k = 0; k < CAP; k++) pool.push(c);

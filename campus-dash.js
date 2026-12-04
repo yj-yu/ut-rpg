@@ -9,7 +9,12 @@ window.KRPG.onBuilt(K => {
   const load = () => { let o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {} if (o.day !== today()) o = { day: today(), n: 0, wins: o.wins || 0 }; return o; };
   const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
   const net = () => (K.net && K.net.online ? K.net : null);
-  const D = { on: false, x: 0, z: 0, label: "", ends: 0, sent: false, rank: 0, ranks: [] };
+  const D = { on: false, x: 0, z: 0, label: "", ends: 0, sent: false, rank: 0, ranks: [], times: [] };
+  // 깃발까지 화면 기준 방향 화살표, 건물별 내 최고 기록(<학교>.dashBest {건물: ms})
+  const ARROWS = ["⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️"], fwd = new T.Vector3();
+  const arrow = (dx, dz) => { if (!K.camera) return ""; K.camera.getWorldDirection(fwd); let a = Math.atan2(dx, dz) - Math.atan2(fwd.x, fwd.z); a = Math.atan2(Math.sin(a), Math.cos(a)); return ARROWS[(Math.round(-a / (Math.PI / 4)) + 8) % 8] + " "; };
+  const BKEY = S.id + ".dashBest", bests = () => { try { return JSON.parse(localStorage.getItem(BKEY) || "{}") || {}; } catch (e) { return {}; } };
+  const mmss = ms => { const s = Math.max(0, ms / 1000); return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
 
   const flag = new T.Group(); flag.visible = false; flag.name = "campus-dash";
   const pole = new T.Mesh(new T.CylinderGeometry(.08, .08, 4.2, 8), new T.MeshLambertMaterial({ color: 0xdddddd })); pole.position.y = 2.1; flag.add(pole);
@@ -26,30 +31,33 @@ window.KRPG.onBuilt(K => {
     chip.hidden = !D.on; if (!D.on) return;
     const P = K.player.pos, d = Math.round(Math.hypot(D.x - P.x, D.z - P.z));
     chip.textContent = D.rank ? L(`🚩 ${D.rank}등으로 도착! 남은 ${fmt(left)}`, `🚩 You finished #${D.rank}! ${fmt(left)} left`)
-      : L(`🚩 ${D.label || "깃발"}까지 ${d}m  ${fmt(left)}`, `🚩 ${d} m to ${D.label || "the flag"}  ${fmt(left)}`);
+      : arrow(D.x - P.x, D.z - P.z) + L(`🚩 ${D.label || "깃발"}까지 ${d}m  ${fmt(left)}`, `🚩 ${d} m to ${D.label || "the flag"}  ${fmt(left)}`) + (D.best ? L(`  내 최고 ${mmss(D.best)}`, `  best ${mmss(D.best)}`) : "");
   }
   function end() {
     if (!D.on) return;
     D.on = false; flag.visible = false; draw();
-    K.chat?.sys?.(D.ranks.length ? L(`🚩 깃발 경주(${D.label}): ${D.ranks.map((r, i) => `${i + 1}등 ${r}`).join(", ")}`, `🚩 Flag race (${D.label}): ${D.ranks.map((r, i) => `#${i + 1} ${r}`).join(", ")}`) : L(`🚩 깃발 경주(${D.label}): 아무도 못 닿음`, `🚩 Flag race (${D.label}): nobody made it`));
+    K.chat?.sys?.(D.ranks.length ? L(`🚩 깃발 경주(${D.label}): ${D.ranks.map((r, i) => `${i + 1}등 ${r}` + (D.times[i] ? ` ${mmss(D.times[i])}` : "")).join(", ")}`, `🚩 Flag race (${D.label}): ${D.ranks.map((r, i) => `#${i + 1} ${r}` + (D.times[i] ? ` ${mmss(D.times[i])}` : "")).join(", ")}`) : L(`🚩 깃발 경주(${D.label}): 아무도 못 닿음`, `🚩 Flag race (${D.label}): nobody made it`));
     if (D.ranks.length) K.toast(L(`🚩 깃발 경주 끝! ${D.ranks.map((r, i) => `${i + 1}등 ${r}`).join(", ")}`, `🚩 Flag race over! ${D.ranks.map((r, i) => `#${i + 1} ${r}`).join(", ")}`));
     else K.toast(L("🚩 깃발 경주 끝. 아무도 못 닿았어요", "🚩 Flag race over. Nobody made it"));
   }
   K.on("netSocial", m => {
     if (!m) return;
     if (m.kind === "dash" && Number.isFinite(m.x) && Number.isFinite(m.z) && m.left > 0) {
-      Object.assign(D, { on: true, x: m.x, z: m.z, label: String(m.label || "").slice(0, 30), ends: performance.now() + m.left, sent: false, rank: 0, ranks: [] });
+      Object.assign(D, { on: true, x: m.x, z: m.z, label: String(m.label || "").slice(0, 30), ends: performance.now() + m.left, sent: false, rank: 0, ranks: [], times: [] });
+      D.best = bests()[D.label] || 0;
       const y = K.walkHeightAt ? K.walkHeightAt(m.x, m.z) || 0 : 0; flag.position.set(m.x, y, m.z); flag.visible = true;
       if (!m.late) { K.toast(m.id === (net() && net().id) ? L(`🚩 깃발을 꽂았어요: ${D.label}. 먼저 가 닿아요!`, `🚩 Flag planted at ${D.label}. Race there!`) : L(`🚩 ${String(m.name || "").slice(0, 20)}님의 깃발 경주: ${D.label}까지 먼저 가요!`, `🚩 ${String(m.name || "").slice(0, 20)} started a flag race to ${D.label}. Go!`)); K.audio?.blip(520, .18, "square", .06, 1040); }
       draw();
     } else if (m.kind === "dashRank" && D.on) {
-      const who = String(m.name || "").slice(0, 20); D.ranks[m.n - 1] = who;
+      const who = String(m.name || "").slice(0, 20); D.ranks[m.n - 1] = who; const t = Number(m.ms) > 0 ? Number(m.ms) : 0; D.times[m.n - 1] = t;
       if (m.id === (net() && net().id)) {
         D.rank = m.n; const o = load(), xp = XP[m.n - 1] || 5;
         if (o.n < 5) { o.n++; if (m.n === 1) o.wins++; save(o); K.rpg && K.rpg.addXP(xp, L(`깃발 경주 ${m.n}등`, `Flag race #${m.n}`)); }
         else K.toast(L(`🚩 ${m.n}등으로 도착!`, `🚩 You finished #${m.n}!`));
         K.audio?.tune?.([[659, 0, .12], [880, 110, .12], [1175, 220, .3]]);
-      } else K.toast(L(`🚩 ${who}님 ${m.n}등 도착`, `🚩 ${who} finished #${m.n}`));
+        if (t && D.label) { const b = bests(), old = b[D.label]; if (!old || t < old) { b[D.label] = Math.round(t); try { localStorage.setItem(BKEY, JSON.stringify(b)); } catch (e) {}
+          K.toast(old ? L(`⏱ ${D.label} 새 기록 ${mmss(t)} (전 ${mmss(old)})`, `⏱ New best to ${D.label}: ${mmss(t)} (was ${mmss(old)})`) : L(`⏱ ${D.label}까지 ${mmss(t)}`, `⏱ ${mmss(t)} to ${D.label}`)); } }
+      } else K.toast(L(`🚩 ${who}님 ${m.n}등 도착`, `🚩 ${who} finished #${m.n}`) + (t ? ` ${mmss(t)}` : ""));
       draw();
     }
   });
@@ -95,6 +103,6 @@ window.KRPG.onBuilt(K => {
   }
   const sRow = document.querySelector("#campus-social .cs-row");
   if (sRow) { const b = document.createElement("button"); b.type = "button"; b.textContent = L("🚩 깃발 경주", "🚩 Flag race"); b.title = L("같은 방 사람들과 건물 앞 깃발까지 경주", "Race your room to a flag by a building"); b.onclick = start; sRow.insertBefore(b, sRow.querySelector(".cs-x")); }
-  K.dash = { start, get on() { return D.on; }, get rank() { return D.rank; }, get target() { return D.on ? { x: D.x, z: D.z, label: D.label } : null; } };
-  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🚩 깃발 경주: 근처 건물 앞에 깃발을 꽂고 방 사람들과 2분 안에 먼저 닿기. 걸어도 차를 타도 된다.", "🚩 Flag race in the 🙌 panel: plant a flag by a nearby building and race your room there within 2 minutes, on foot or by car."));
+  K.dash = { start, get on() { return D.on; }, get rank() { return D.rank; }, get target() { return D.on ? { x: D.x, z: D.z, label: D.label } : null; }, get times() { return D.times.slice(); }, get best() { return bests(); } };
+  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🚩 깃발 경주: 근처 건물 앞에 깃발을 꽂고 방 사람들과 2분 안에 먼저 닿기. 걸어도 차를 타도 된다. 막대의 화살표가 깃발 쪽을 가리키고, 건물마다 내 최고 기록이 남는다.", "🚩 Flag race in the 🙌 panel: plant a flag by a nearby building and race your room there within 2 minutes, on foot or by car. The arrow points to the flag, and your best time to each building is kept."));
 });

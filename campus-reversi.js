@@ -32,7 +32,7 @@
     return best;
   }
   function start(o) {
-    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, b = Array(N * N).fill(0);
+    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (K.funlv ? K.funlv.get("reversi", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, b = Array(N * N).fill(0);
     b[27] = b[36] = -1; b[28] = b[35] = 1;
     G = { lv, b, turn: 1, over: false, last: -1, fast: !!o.fast, msg: "" }; draw(); return G;
   }

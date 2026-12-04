@@ -8,7 +8,9 @@ window.KRPG.onBuilt(K => {
   const KEY = S.id + ".tag", today = () => new Date().toISOString().slice(0, 10);
   const load = () => { let o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {} if (o.day !== today()) o = { day: today(), win: 0, hit: 0, games: o.games || 0 }; return o; };
   const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
-  const G = { it: null, name: "", ends: 0, back: null, backUntil: 0, last: 0 };
+  const G = { it: null, name: "", ends: 0, back: null, backUntil: 0, last: 0, hold: {}, names: {}, since: 0, beat: 0, near: 0 };
+  // 판마다 누가 몇 초 술래였는지 센다(모두 같은 tag 알림을 받으므로 서버 일 없이). 끝나면 채팅 줄로 알려 준다.
+  const holdAdd = () => { if (G.it) G.hold[G.it] = (G.hold[G.it] || 0) + Math.max(0, performance.now() - G.since); G.since = performance.now(); };
   const net = () => K.net && K.net.online ? K.net : null;
   const me = () => net() && net().id;
 
@@ -26,13 +28,23 @@ window.KRPG.onBuilt(K => {
   function draw() {
     const left = G.ends - performance.now();
     bar.hidden = !G.it || left <= 0; if (bar.hidden) return;
+    const d = G.it !== me() && mark.visible ? Math.round(Math.hypot(mark.position.x - K.player.pos.x, mark.position.z - K.player.pos.z)) : -1;
     bar.textContent = G.it === me() ? L(`🏃 술래잡기 ${fmt(left)}  내가 술래! 가까이 가면 잡혀요`, `🏃 Tag ${fmt(left)}  You're it! Get close to tag someone`)
-      : L(`🏃 술래잡기 ${fmt(left)}  술래: ${G.name}`, `🏃 Tag ${fmt(left)}  It: ${G.name}`);
+      : L(`🏃 술래잡기 ${fmt(left)}  술래: ${G.name}`, `🏃 Tag ${fmt(left)}  It: ${G.name}`) + (d >= 0 ? L(`  ${d}m`, `  ${d} m`) : "");
+    bar.classList.toggle("near", d >= 0 && d < 10);
+    // 술래가 10m 안이면 심장 소리, 4m 안까지 왔다가 15m 밖으로 빠져나가면 "아슬아슬"
+    if (d >= 0 && d < 10 && performance.now() > G.beat) { G.beat = performance.now() + 250 + d * 70; K.audio?.blip(90, .08, "sine", .07, 70); }
+    if (d >= 0 && d < 4) G.near = 1; else if (G.near && d > 15) { G.near = 0; G.close = (G.close || 0) + 1; K.toast(L("💨 아슬아슬하게 빠져나왔어요!", "💨 That was close! You got away")); }
     bar.classList.toggle("it", G.it === me());
   }
   function end() {
     if (!G.it) return;
-    const was = G.it; G.it = null; mark.visible = false; draw();
+    holdAdd(); const was = G.it; G.it = null; mark.visible = false; draw();
+    const rows = Object.entries(G.hold).filter(([id]) => G.names[id]).sort((a, b) => a[1] - b[1]);
+    if (rows.length >= 2) {
+      K.chat?.sys?.(L(`🏃 술래였던 시간: `, `🏃 Time spent as it: `) + rows.map(([id, ms]) => `${G.names[id]} ${Math.round(ms / 1000)}${L("초", "s")}`).join(", "));
+      if (me() && rows[0][0] === me() && G.joined) K.toast(L("🏅 이번 판 제일 덜 술래였어요", "🏅 You were it the least this round"));
+    }
     if (!me() || !G.joined) return;
     G.joined = false;
     const o = load(); o.games = (o.games || 0) + 1;
@@ -40,11 +52,15 @@ window.KRPG.onBuilt(K => {
     else if (o.win < 3) { o.win++; K.rpg && K.rpg.addXP(12, L("술래잡기 끝까지 살아남음", "Survived a round of tag")); }
     else K.toast(L("술래잡기 끝! 끝까지 안 잡혔어요", "Tag's over. You made it to the end"));
     save(o); K.emit("tagEnd", { it: was });
-    K.chat?.sys?.(L(`🏃 술래잡기 끝. 마지막 술래: ${G.name}`, `🏃 Tag over. Last one it: ${G.name}`));
+    K.chat?.sys?.(L(`🏃 술래잡기 끝. 마지막 술래: ${G.name}`, `🏃 Tag over. Last one it: ${G.name}`) + (G.close ? L(` (나는 아슬아슬 ${G.close}번)`, ` (my close calls: ${G.close})`) : ""));
+    G.close = 0;
   }
   K.on("netSocial", m => {
     if (!m || m.kind !== "tag") return;
     if (!m.it || !(m.left > 0)) { end(); return; }
+    if (m.start) { G.hold = {}; G.names = {}; G.since = performance.now(); G.near = 0; } else holdAdd();
+    G.names[m.it] = String(m.name || "").slice(0, 20); if (m.from && m.fromName) G.names[m.from] = String(m.fromName).slice(0, 20);
+    if (!G.it) G.since = performance.now();
     const prev = G.it; G.it = m.it; G.name = String(m.name || "").slice(0, 20); G.ends = performance.now() + m.left; G.joined = true;
     if (m.from) { G.back = m.from; G.backUntil = performance.now() + 3000; }
     if (m.start) { K.toast(m.it === me() ? L("🏃 술래잡기 시작! 내가 술래예요. 90초 안에 다른 사람을 잡아요", "🏃 Tag started! You're it. Tag someone within 90 seconds") : L(`🏃 ${G.name}님이 술래잡기를 시작했어요. 잡히지 마세요!`, `🏃 ${G.name} started tag. Don't get caught!`)); K.audio?.blip(660, .15, "square", .05, 990); }
@@ -90,6 +106,6 @@ window.KRPG.onBuilt(K => {
     const dx = mark.position.x - pos.x, dz = mark.position.z - pos.z;
     g.beginPath(); g.arc(dx * k, dz * k, 5, 0, Math.PI * 2); g.fillStyle = "#ff3b3b"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
   });
-  K.tag = { start, get it() { return G.it; }, get on() { return !!G.it; }, get left() { return Math.max(0, G.ends - performance.now()); } };
-  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🏃 술래잡기: 같은 방 사람들과 90초. 술래는 가까이 가기만 하면 잡는다. 끝까지 안 잡히면 XP.", "🏃 Tag in the 🙌 panel: 90 seconds with your room. Whoever is it tags by getting close. Survive to the end for XP."));
+  K.tag = { start, get it() { return G.it; }, get hold() { holdAdd(); return { ...G.hold }; }, get on() { return !!G.it; }, get left() { return Math.max(0, G.ends - performance.now()); } };
+  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🏃 술래잡기: 같은 방 사람들과 90초. 술래는 가까이 가기만 하면 잡는다. 끝까지 안 잡히면 XP. 술래가 10m 안에 오면 심장 소리가 나고, 끝나면 누가 몇 초 술래였는지 나온다.", "🏃 Tag in the 🙌 panel: 90 seconds with your room. Whoever is it tags by getting close. Survive to the end for XP. A heartbeat warns you when it is within 10 m, and the round ends with how long each person was it."));
 });

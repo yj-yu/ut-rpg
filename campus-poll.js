@@ -54,10 +54,25 @@ window.KRPG.onBuilt(K => {
   K.onFrame(dt => {
     if ((acc += dt) < .3) return; acc = 0;
     if (P.on) { if (performance.now() > P.ends + 6000) { P.on = false; } draw(); }
+    const mt = P.meet, n = K.net && K.net.online ? K.net : null;
+    if (mt && n) { // 내가 닿은 뒤: 방 사람이 모두 20m 안에 오면 다 모였다고 한 번 축하
+      if (performance.now() > mt.until) P.meet = null;
+      else {
+        let c = 1; for (const [, p] of n.peers) if (p.position && Math.hypot(p.position.x - mt.x, p.position.z - mt.z) < 20) c++;
+        const all = n.peers.size + 1;
+        if (c > mt.c && c < all) K.toast(L(`🗳 ${mt.name}에 ${c}/${all}명 모였어요`, `🗳 ${c}/${all} gathered at ${mt.name}`));
+        mt.c = Math.max(mt.c, c);
+        if (all >= 2 && c >= all) {
+          P.meet = null; const o = load(); if ((o.full || 0) < 3) { o.full = (o.full || 0) + 1; save(o); K.rpg && K.rpg.addXP(6, L("투표한 곳에 다 같이 모임", "Everyone met at the voted spot")); }
+          K.toast(L(`🎉 ${all}명 다 모였어요! 한 장 찍어 볼까요?`, `🎉 All ${all} of you made it! Time for a photo?`)); K.chat?.sys?.(L(`🗳 ${mt.name}에 ${all}명 다 모임`, `🗳 All ${all} gathered at ${mt.name}`));
+          K.audio?.tune?.([[523, 0, .1], [659, 100, .1], [784, 200, .1], [1047, 300, .3]]);
+        }
+      }
+    }
     const g = P.goal; if (!g) return;
     if (performance.now() > g.until) { P.goal = null; return; }
     if (Math.hypot(g.x - K.player.pos.x, g.z - K.player.pos.z) < 15) {
-      P.goal = null; const o = load(); o.all++;
+      P.goal = null; P.meet = { x: g.x, z: g.z, until: g.until, name: g.name, c: 1 }; const o = load(); o.all++;
       if (o.n < 3) { o.n++; K.rpg && K.rpg.addXP(8, L("투표한 곳에 모임", "Met at the voted spot")); }
       save(o); K.toast(L(`🗳 ${g.name}에 도착! 다 같이 모였나요?`, `🗳 Made it to ${g.name}! Is everyone here?`)); K.audio?.tune?.([[659, 0, .08], [880, 90, .2]]);
     }
@@ -85,5 +100,5 @@ window.KRPG.onBuilt(K => {
   const sRow = document.querySelector("#campus-social .cs-row");
   if (sRow) { const b = document.createElement("button"); b.type = "button"; b.textContent = L("🗳 어디로 갈까", "🗳 Where to?"); b.title = L("근처 건물 세 곳으로 방 사람들과 20초 투표, 정해진 곳에 모이기", "20 second room vote between three nearby buildings, then meet there"); b.onclick = start; sRow.insertBefore(b, sRow.querySelector(".cs-x")); }
   K.poll = { start, pick, vote: i => { const n = net(); if (n) { P.mine = i; n.social({ kind: "vote", i }); } }, get on() { return P.on; }, get counts() { return P.counts.slice(); }, get goal() { return P.goal; } };
-  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🗳 어디로 갈까: 근처 건물 세 곳을 두고 방 사람들과 20초 투표, 뽑힌 곳에 📍가 찍힌다.", "🗳 Where to? in the 🙌 panel: a 20 second room vote between three nearby buildings; the winner gets a 📍 marker."));
+  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🗳 어디로 갈까: 근처 건물 세 곳을 두고 방 사람들과 20초 투표, 뽑힌 곳에 📍가 찍힌다. 방 사람이 다 모이면 축하가 뜬다.", "🗳 Where to? in the 🙌 panel: a 20 second room vote between three nearby buildings; the winner gets a 📍 marker, and you get a cheer when the whole room gathers there."));
 });

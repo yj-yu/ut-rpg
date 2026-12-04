@@ -10,7 +10,7 @@
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0], R = m => ((m << 1) | (m >> 3)) & 15;
   function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   function start(o = {}) {
-    const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, N = SZ[lv], r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), m = Array(N * N).fill(0), src = Math.floor(N / 2) * N + Math.floor(N / 2);
+    const lv = o.lv == null ? (K.funlv ? K.funlv.get("wires", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, N = SZ[lv], r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), m = Array(N * N).fill(0), src = Math.floor(N / 2) * N + Math.floor(N / 2);
     const seen = new Set([src]), list = [src];
     while (list.length) {
       const k = r() < .5 ? list.length - 1 : Math.floor(r() * list.length), c = list[k], x = c % N, y = Math.floor(c / N), opt = [];

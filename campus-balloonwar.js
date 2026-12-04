@@ -23,7 +23,7 @@
     return null;
   }
   function start(o) {
-    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed);
+    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (K.funlv ? K.funlv.get("balloonwar", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed);
     G = { lv, r, foe: place(r), me: place(r), seenF: Array(N * N).fill(0), seenM: Array(N * N).fill(0), turn: 1, over: false, shots: 0, aiHits: [], fast: !!o.fast, msg: "" };
     draw(); return G;
   }

@@ -33,7 +33,7 @@
     return best;
   }
   function start(o) {
-    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (G ? G.lv : 1) : o.lv;
+    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (K.funlv ? K.funlv.get("mancala", G ? G.lv : 1) : G ? G.lv : 1) : o.lv;
     G = { lv, b: [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0], turn: 1, over: false, fast: !!o.fast, last: -1, msg: "" };
     draw(); return G;
   }

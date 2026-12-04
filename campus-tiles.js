@@ -11,7 +11,7 @@
   function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   const over = (a, b) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
   function start(o = {}) {
-    const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), nt = TYPES[lv], n = nt * 6, tiles = [];
+    const lv = o.lv == null ? (K.funlv ? K.funlv.get("tiles", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), nt = TYPES[lv], n = nt * 6, tiles = [];
     for (let i = 0; i < n; i++) { const t = { x: Math.floor(r() * (GW - 1)), y: Math.floor(r() * (GH - 1)), z: 0, k: -1, gone: false }; for (const u of tiles) if (over(t, u)) t.z = Math.max(t.z, u.z + 1); tiles.push(t); }
     const order = []; for (let k = 0; k < nt; k++) order.push(k, k); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     for (let i = 0; i < n; i++) tiles[n - 1 - i].k = order[Math.floor(i / 3)];

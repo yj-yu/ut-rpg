@@ -23,13 +23,17 @@ const { chromium } = require("playwright");
     console.log("balloons:", pts.length, JSON.stringify(pts.map(q => q.map(Math.round))));
     await b.page.evaluate(q => { document.getElementById("c-close")?.click(); const P = window.__g.player.pos; P.x = q[0] + 9; P.z = q[1] + 9; }, pts[0]); await new Promise(r => setTimeout(r, 1500));
     await b.page.screenshot({ path: (process.argv[2] || "/tmp") + "/balloon-up.png" });
-    for (let i = 0; i < pts.length; i++) {
-      const pg = i % 2 ? a.page : b.page, q = pts[i];
-      await pg.evaluate(q => { const P = window.__g.player.pos; P.x = q[0] + 1; P.z = q[1]; }, q);
-      await until(a.page, n => window.__g.balloon.left <= n || !window.__g.balloon.on, pts.length - i - 1);
+    let cur = pts;
+    for (let w = 1; w <= 3; w++) {
+      if (w > 1) { await until(a.page, w => window.__g.balloon.wave === w && window.__g.balloon.left > 0, w, 30000); cur = await a.page.evaluate(() => window.__g.balloon.pts); console.log("wave", w, cur.length); }
+      for (let i = 0; i < cur.length; i++) {
+        const pg = i % 2 ? a.page : b.page, q = cur[i];
+        await pg.evaluate(q => { const P = window.__g.player.pos; P.x = q[0] + 1; P.z = q[1]; }, q);
+        await until(a.page, n => window.__g.balloon.left <= n || !window.__g.balloon.on, cur.length - i - 1);
+      }
     }
     await until(a.page, () => !window.__g.balloon.on);
-    await until(b.page, () => document.getElementById("toasts").innerText.includes("풍선을 다 터뜨렸어요"));
+    await until(b.page, () => document.getElementById("toasts").innerText.includes("3단계까지 다 깼어요"));
     await b.page.evaluate(() => { document.getElementById("c-close")?.click(); }); await new Promise(r => setTimeout(r, 800));
     await b.page.screenshot({ path: (process.argv[2] || "/tmp") + "/balloon.png" });
     if (a.errors.length || b.errors.length) throw Error(a.errors.concat(b.errors).join("\n"));

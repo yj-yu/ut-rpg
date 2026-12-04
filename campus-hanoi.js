@@ -9,7 +9,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   let G = null, css = false, keyOn = false;
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, n = NS[lv];
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("hanoi", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, n = NS[lv];
     G = { lv, n, p: [Array.from({ length: n }, (_, i) => n - i), [], []], sel: -1, moves: 0, hist: [], over: false, min: (1 << n) - 1 };
     draw(); return G;
   }

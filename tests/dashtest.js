@@ -22,7 +22,10 @@ const { chromium } = require("playwright");
     const t = await b.page.evaluate(() => window.__g.dash.target);
     console.log("flag:", JSON.stringify(t));
     await b.page.evaluate(t => { const P = window.__g.player.pos; P.x = t.x + 2; P.z = t.z; }, t); // b가 깃발 옆으로
+    if (!/^[⬆↗➡↘⬇↙⬅↖]/.test(await b.page.evaluate(() => document.getElementById("campus-dash").textContent))) throw Error("화살표 없음");
     await until(b.page, () => window.__g.dash.rank === 1);
+    const tm = await b.page.evaluate(t => [window.__g.dash.times[0], window.__g.dash.best[t.label]], t); console.log("time/best", tm);
+    if (!(tm[0] > 0 && tm[1] > 0)) throw Error("기록 없음");
     await until(a.page, () => document.getElementById("toasts").innerText.includes("1등"));
     await b.page.evaluate(() => { document.getElementById("c-close")?.click(); }); await new Promise(r => setTimeout(r, 800));
     await b.page.screenshot({ path: (process.argv[2] || "/tmp") + "/dash.png" });

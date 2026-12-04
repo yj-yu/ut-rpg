@@ -27,7 +27,8 @@ window.KRPG.onBuilt(K => {
   function draw() {
     chip.hidden = !B.on; if (!B.on) return;
     const P = K.player.pos; let d = Infinity; B.pts.forEach((q, i) => { if (!B.popped[i]) d = Math.min(d, Math.hypot(q[0] - P.x, q[1] - P.z)); });
-    chip.textContent = L(`🎈 풍선 ${B.pts.length - left()}/${B.pts.length}  가장 가까운 것 ${Math.round(d)}m  ${fmt(B.ends - performance.now())}`, `🎈 Balloons ${B.pts.length - left()}/${B.pts.length}  nearest ${Math.round(d)} m  ${fmt(B.ends - performance.now())}`);
+    const w = B.waves > 1 ? L(`${B.wave}단계  `, `Stage ${B.wave}  `) : "";
+    chip.textContent = w + L(`🎈 풍선 ${B.pts.length - left()}/${B.pts.length}  가장 가까운 것 ${Math.round(d)}m  ${fmt(B.ends - performance.now())}`, `🎈 Balloons ${B.pts.length - left()}/${B.pts.length}  nearest ${Math.round(d)} m  ${fmt(B.ends - performance.now())}`);
   }
   function layout() {
     ball.count = line.count = B.on ? B.pts.length : 0;
@@ -39,21 +40,33 @@ window.KRPG.onBuilt(K => {
     B.on = false; layout(); draw();
     if (msg) { K.toast(msg); K.chat?.sys?.(msg); }
   }
+  const mine0 = () => B.by && net() && B.by === net().id;
   K.on("netSocial", m => {
     if (!m || m.kind !== "balloons" || !Array.isArray(m.pts)) return;
     const pts = m.pts.slice(0, MAX).filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]));
     if (pts.length < 4) return;
     if (m.start || m.late || !B.on) { B.sent.clear(); B.joined = true; }
-    Object.assign(B, { on: true, pts, popped: pts.map((q, i) => !!(m.popped && m.popped[i])), ends: performance.now() + (m.left || 0) });
+    if (m.start) { B.by = m.id; B.gap = 0; }
+    Object.assign(B, { on: true, wave: Math.min(9, Number(m.wave) || 1), waves: Math.min(9, Number(m.waves) || 1), pts, popped: pts.map((q, i) => !!(m.popped && m.popped[i])), ends: performance.now() + (m.left || 0) });
     layout();
     const mine = m.id && net() && m.id === net().id, who = String(m.name || "").slice(0, 20);
-    if (m.start) { K.toast(mine ? L(`🎈 풍선 ${pts.length}개가 떴어요! 3분 안에 방 사람들과 다 터뜨려요`, `🎈 ${pts.length} balloons are up! Pop them all with your room in 3 minutes`) : L(`🎈 ${who}님이 풍선을 띄웠어요. 같이 터뜨려요!`, `🎈 ${who} released balloons. Help pop them!`)); K.audio?.blip(700, .12, "triangle", .05, 1050); }
+    if (m.start && B.wave > 1) { K.toast(L(`🎈 ${B.wave}단계! 풍선 ${pts.length}개가 더 떴어요`, `🎈 Stage ${B.wave}! ${pts.length} more balloons`)); K.audio?.blip(800, .12, "triangle", .05, 1200); }
+    else if (m.start) { K.toast(mine ? L(`🎈 풍선 ${pts.length}개가 떴어요! 3분 안에 방 사람들과 다 터뜨려요`, `🎈 ${pts.length} balloons are up! Pop them all with your room in 3 minutes`) : L(`🎈 ${who}님이 풍선을 띄웠어요. 같이 터뜨려요!`, `🎈 ${who} released balloons. Help pop them!`)); K.audio?.blip(700, .12, "triangle", .05, 1050); }
     if (Number.isInteger(m.pop)) { K.audio?.blip(mine ? 1400 : 900, .05, "square", .05, 300); if (!mine && !m.done) K.toast(L(`🎈 ${who}님이 하나 터뜨림 (남은 ${left()}개)`, `🎈 ${who} popped one (${left()} left)`)); }
+    if (m.done && m.more) {
+      // 단계를 깼다: 시간은 그대로 이어지고, 띄운 사람이 2.5초 뒤 다음 단계 풍선을 부른다.
+      K.audio?.tune?.([[784, 0, .1], [1175, 120, .2]]);
+      const msg = L(`🎈 ${B.wave}단계 성공! 곧 ${B.wave + 1}단계 풍선이 떠요`, `🎈 Stage ${B.wave} cleared! Stage ${B.wave + 1} is coming`);
+      K.toast(msg); K.chat?.sys?.(msg);
+      B.popped = B.pts.map(() => true); B.gap = performance.now() + 13000; draw();
+      if (mine0(m)) setTimeout(() => { const n = net(); if (n && !B.pts.some((q, i) => !B.popped[i])) n.social({ kind: "balloons", pts: spots(Math.min(8, 6 + B.wave)), wave: true }); }, 2500);
+      return;
+    }
     if (m.done) {
       const by = m.by && typeof m.by === "object" ? Object.entries(m.by).slice(0, 12).map(([n, c]) => `${String(n).slice(0, 20)} ${Number(c) || 0}`).join(", ") : "";
       if (B.joined) { const o = load(); if (o.n < 3) { o.n++; o.all++; save(o); K.rpg && K.rpg.addXP(15, L("풍선을 다 같이 터뜨림", "Popped every balloon together")); } else o.all++, save(o); }
       K.audio?.tune?.([[784, 0, .1], [988, 100, .1], [1175, 200, .1], [1568, 300, .3]]);
-      stop(L(`🎈 풍선을 다 터뜨렸어요! ${by}`, `🎈 All balloons popped! ${by}`));
+      stop(B.waves > 1 ? L(`🎈 ${B.waves}단계까지 다 깼어요! ${by}`, `🎈 All ${B.waves} stages cleared! ${by}`) : L(`🎈 풍선을 다 터뜨렸어요! ${by}`, `🎈 All balloons popped! ${by}`));
       return;
     }
     draw();
@@ -63,6 +76,7 @@ window.KRPG.onBuilt(K => {
   let acc = 0;
   K.onFrame(dt => {
     if (!B.on) return;
+    if (B.gap && performance.now() >= B.gap && !B.popped.some(x => !x)) { B.gap = 0; stop(L(`🎈 ${B.wave}단계까지 깼어요. 다음 풍선은 오지 않았어요`, `🎈 Cleared up to stage ${B.wave}. The next balloons never came`)); return; }
     if (performance.now() >= B.ends) { stop(L(`🎈 시간이 끝났어요. 풍선 ${left()}개가 날아갔어요`, `🎈 Time's up. ${left()} balloon${left() === 1 ? "" : "s"} floated away`)); return; }
     const t = performance.now() / 1000;
     B.pts.forEach((q, i) => {
@@ -112,6 +126,6 @@ window.KRPG.onBuilt(K => {
   }
   const sRow = document.querySelector("#campus-social .cs-row");
   if (sRow) { const b = document.createElement("button"); b.type = "button"; b.textContent = L("🎈 풍선 모으기", "🎈 Balloons"); b.title = L("방 사람들과 3분 안에 풍선 6개 다 터뜨리기", "Pop 6 balloons with your room in 3 minutes"); b.onclick = start; sRow.insertBefore(b, sRow.querySelector(".cs-x")); }
-  K.balloon = { start, get on() { return B.on; }, get left() { return left(); }, get pts() { return B.pts.slice(); } };
-  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🎈 풍선 모으기: 근처에 풍선 6개가 뜨면 방 사람들과 3분 안에 다 터뜨린다. 가까이 가면 저절로 터진다.", "🎈 Balloons in the 🙌 panel: 6 balloons appear nearby. Pop them all with your room within 3 minutes just by walking up to them."));
+  K.balloon = { start, get on() { return B.on; }, get left() { return left(); }, get pts() { return B.pts.slice(); }, get wave() { return B.wave || 1; } };
+  (K.helpLines = K.helpLines || []).push(L("🙌 창의 🎈 풍선 모으기: 근처에 풍선 6개가 뜨면 방 사람들과 3분 안에 다 터뜨린다. 가까이 가면 저절로 터지고, 다 터뜨리면 남은 시간 안에 다음 단계(모두 3단계)가 뜬다.", "🎈 Balloons in the 🙌 panel: 6 balloons appear nearby. Pop them all with your room within 3 minutes just by walking up to them. Clear a stage and the next one (3 in all) appears while time remains."));
 });

@@ -10,7 +10,7 @@
   function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   function flip(a, i) { const x = i % N, y = (i / N) | 0; a[i] ^= 1; if (x > 0) a[i - 1] ^= 1; if (x < N - 1) a[i + 1] ^= 1; if (y > 0) a[i - N] ^= 1; if (y < N - 1) a[i + N] ^= 1; }
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), a = Array(N * N).fill(0), pressed = new Set();
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("lightsout", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), a = Array(N * N).fill(0), pressed = new Set();
     while (pressed.size < MIX[lv]) pressed.add(Math.floor(r() * N * N));
     pressed.forEach(i => flip(a, i)); if (!a.some(v => v)) { flip(a, 12); pressed.add(12); }
     G = { lv, a, need: pressed, moves: 0, hints: 3, hi: -1, over: false }; draw(); return G;

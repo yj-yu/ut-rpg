@@ -284,7 +284,7 @@ test("깃발 경주: 둘 이상일 때 부르고, 깃발 8m 안에서만 도착,
   assert.deepEqual(b.latest("social"),{t:"social",kind:"dash",id:a.member.id,name:"가",x:100,z:50,label:"중앙도서관",left:120000});
   s.tick(1000); b.send({t:"social",kind:"dash",x:0,z:0}); assert.equal(c.latest("social").label,"중앙도서관"); // 진행 중에는 새로 못 부름
   b.send({t:"social",kind:"dashDone"}); assert.equal(c.latest("social").kind,"dash"); // 멀면 도착 아님
-  b.pose(95,50); b.send({t:"social",kind:"dashDone"}); assert.deepEqual([c.latest("social").kind,c.latest("social").n],["dashRank",1]);
+  b.pose(95,50); b.send({t:"social",kind:"dashDone"}); assert.deepEqual([c.latest("social").kind,c.latest("social").n,c.latest("social").ms],["dashRank",1,1000]);
   b.send({t:"social",kind:"dashDone"}); a.pose(101,51); a.send({t:"social",kind:"dashDone"});
   assert.deepEqual(c.messages.filter(m=>m.t==="social"&&m.kind==="dashRank").map(m=>m.n),[1,2]);
   const late=s.enter("라"); assert.equal(late.latest("social").late,true);
@@ -413,4 +413,23 @@ test("golden bell OX series keeps the circles, knocks out wrong answers and ends
   c.pose(-7, 0); s.tick(15100); d = c.messages.findLast(m => m.kind === "ox");
   assert.deepEqual(d.alive, []); assert.ok(d.final); assert.equal(s.room.oxSet, null); // 비는 틀렸고 씨는 이미 탈락
   ask(true); assert.equal(s.room.ox, null); // 끝난 뒤 바로 또 열 수 없다(45초)
+});
+
+test("hide treasure gives a direction hint only in the last minute", () => {
+  const s = scene(), a = s.enter("숨김"), b = s.enter("찾기"); a.pose(0, 0); b.pose(0, 50);
+  a.send({ t: "social", kind: "hideStart" }); a.pose(100, 100);
+  b.send({ t: "social", kind: "sniff" }); assert.equal(b.messages.findLast(m => m.kind === "sniff").dir, undefined);
+  s.tick(61000); b.send({ t: "social", kind: "sniff" });
+  const m = b.messages.findLast(m => m.kind === "sniff"); assert.ok(Math.abs(Math.abs(m.dir) - Math.PI) < .02); // 보물은 남쪽(-z)
+});
+
+test("풍선 단계: 다 터뜨리면 띄운 사람만 10초 안에 다음 단계, 3단계에서 끝", () => {
+  const s=scene(), a=s.enter("가"), b=s.enter("나"); a.pose(0,0); b.pose(0,0);
+  const P=[[10,0],[20,0],[30,0],[40,0]], popAll=()=>P.forEach((q,i)=>{ b.pose(q[0],q[1]); b.send({t:"social",kind:"pop",i}); });
+  a.send({t:"social",kind:"balloons",pts:P}); assert.equal(b.latest("social").wave,1);
+  popAll(); let e=b.latest("social"); assert.deepEqual([e.done,e.more],[true,true]);
+  b.pose(0,0); b.send({t:"social",kind:"balloons",pts:P,wave:true}); assert.equal(a.latest("social").done,true); // 남은 못 부름
+  a.send({t:"social",kind:"balloons",pts:P,wave:true}); assert.deepEqual([b.latest("social").start,b.latest("social").wave],[true,2]);
+  popAll(); a.send({t:"social",kind:"balloons",pts:P,wave:true}); assert.equal(b.latest("social").wave,3);
+  popAll(); e=b.latest("social"); assert.deepEqual([e.done,!!e.more,e.by["나"]],[true,false,12]);
 });

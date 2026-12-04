@@ -20,6 +20,11 @@ const { chromium } = require("playwright");
     await new Promise(r => setTimeout(r, 1500));
     for (const p of [b.page, c.page, a.page]) { await p.evaluate(() => window.__g.social.emote(4)); await new Promise(r => setTimeout(r, 400)); }
     await until(a.page, () => document.getElementById("toasts").innerText.includes("합동"));
+    const nx = await a.page.evaluate(() => window.__g.chorus.chain && window.__g.chorus.chain.next); console.log("next", nx);
+    if (!Number.isInteger(nx)) throw Error("다음 감정표현 없음");
+    for (const p of [b.page, c.page, a.page]) { await p.evaluate(e => window.__g.social.emote(e), nx); await new Promise(r => setTimeout(r, 400)); }
+    await until(a.page, () => window.__g.chorus.chain && window.__g.chorus.chain.n === 2);
+    await until(c.page, () => document.getElementById("toasts").innerText.includes("2연속"));
     console.log("made:", await a.page.evaluate(() => window.__g.chorus.made), await c.page.evaluate(() => window.__g.chorus.made));
     await b.page.evaluate(() => { document.getElementById("c-close")?.click(); }); await new Promise(r => setTimeout(r, 800));
     await b.page.screenshot({ path: (process.argv[2] || "/tmp") + "/chorus.png" });

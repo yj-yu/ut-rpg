@@ -35,7 +35,7 @@
     let best = fr[0], bv = 1e9; for (const e of fr) { const v = giveaway(S, ln, e); if (v < bv) { bv = v; best = e; } } return best;
   }
   function start(o) {
-    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (G ? G.lv : 0) : o.lv, S = build(NS[lv]);
+    o = o || {}; clearTimeout(tm); const lv = o.lv == null ? (K.funlv ? K.funlv.get("dots", G ? G.lv : 0) : G ? G.lv : 0) : o.lv, S = build(NS[lv]);
     G = { lv, S, ln: Array(S.E).fill(0), own: Array(S.n * S.n).fill(0), turn: 1, over: false, fast: !!o.fast, last: -1 }; draw(); return G;
   }
   const legal = () => G ? free(G.ln) : [];

@@ -11,7 +11,7 @@
   function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   // 칸 (cx,cy)는 격자 (2cx+1, 2cy+1). 격자 값 1 = 벽.
   function start(o = {}) {
-    const lv = o.lv == null ? (G ? G.lv : 1) : o.lv, n = SZ[lv], N = 2 * n + 1, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), g = Array(N * N).fill(1), seen = new Set([0]), stack = [0];
+    const lv = o.lv == null ? (K.funlv ? K.funlv.get("maze", G ? G.lv : 1) : G ? G.lv : 1) : o.lv, n = SZ[lv], N = 2 * n + 1, r = rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed), g = Array(N * N).fill(1), seen = new Set([0]), stack = [0];
     g[N + 1] = 0;
     while (stack.length) {
       const c = stack[stack.length - 1], cx = c % n, cy = Math.floor(c / n), opt = [];

@@ -49,7 +49,7 @@
     return null;
   }
   function start(o) {
-    o = o || {}; const lv = o.lv == null ? (G ? G.lv : 0) : o.lv, N = 4 + lv, m = make(N, rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed));
+    o = o || {}; const lv = o.lv == null ? (K.funlv ? K.funlv.get("skyline", G ? G.lv : 0) : G ? G.lv : 0) : o.lv, N = 4 + lv, m = make(N, rng(o.seed == null ? (Date.now() & 0xffffff) : o.seed));
     G = { lv, N, sol: m.g, cl: m.cl, b: Array(N * N).fill(0), sel: 0, over: false, t0: Date.now() };
     draw(); return G;
   }

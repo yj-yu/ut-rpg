@@ -6,8 +6,9 @@ module.exports = async ({ browser, base, out }) => {
   await page.goto(base + "index.html?server=off&weather=off", { waitUntil: "commit" });
   await page.waitForFunction(() => window.__g && window.__g.player && window.KRPG && KRPG.sunevent && KRPG.clock && KRPG.clock.sun, null, { timeout: 90000 });
   await page.evaluate(() => { __g.closeCard && __g.closeCard(); try { localStorage.clear(); } catch (e) {} });
-  const cross = h => page.evaluate(h => new Promise(res => { const set = x => KRPG.clock.setTime(Math.floor(x), Math.round((x % 1) * 60));
-    set(h - .1); setTimeout(() => { set(h + .05); setTimeout(() => res(KRPG.sunevent.last), 2500); }, 2500); }), h);
+  // 시계를 바꾼 뒤 프레임이 실제로 돌도록 requestAnimationFrame으로 기다린다(setTimeout만 쓰면 헤드리스에서 프레임이 안 돌 때가 있다)
+  const cross = h => page.evaluate(async h => { const set = x => KRPG.clock.setTime(Math.floor(x), Math.round((x % 1) * 60)), wait = async ms => { const t0 = performance.now(); while (performance.now() - t0 < ms) await new Promise(r => requestAnimationFrame(r)); };
+    set(h - .1); await wait(2500); set(h + .05); await wait(2500); return KRPG.sunevent.last; }, h);
   const st = await page.evaluate(() => ({ rise: KRPG.clock.sun.rise, set: KRPG.clock.sun.set }));
   const a = await cross(st.rise), b = await cross(st.set);
   console.log("INFO", JSON.stringify(st), a, b);

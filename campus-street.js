@@ -1046,6 +1046,18 @@
               (K.streetTables = K.streetTables || []).push({ x: tx, z: tz, y: TW[1], nx, nz });
               if (g[1] === "편의점") { put(box(.06, 2.1, .06), "#ddd", TW, [0, 1.05, 0]); put(cyl(.02, 1.1, .35, 8), "#2f8f5a", TW, [0, 2.2, 0]); }
             }
+            // 분식, 치킨집 앞 배달 오토바이(가게 가장자리, 길과 나란히)
+            if ((g[1] === "치킨" || g[1] === "분식") && w > 2) {
+              const bx = px + nx * 1.5 + ux * (w / 2 - .5), bz = pz + nz * 1.5 + uz * (w / 2 - .5);
+              if (!bAt(bx, bz) && !onOther(bx, bz, null, .4) && free(bx, bz, .9)) {
+                const MW = [bx, gY(bx, bz) + .01, bz, Math.atan2(ux, uz)], mc = g[1] === "치킨" ? "#d8d4cc" : "#c0392b";
+                for (const wz of [-.6, .6]) put(torus(.24, .07, 2 * PI, 10), "#1b1c1e", MW, [0, .3, wz], [0, PI / 2, 0]);
+                put(box(.34, .3, 1.0), mc, MW, [0, .5, -.05]); put(box(.3, .1, .62), "#202226", MW, [0, .72, -.15]);
+                put(box(.3, .7, .14), mc, MW, [0, .72, .5], [-.25, 0, 0]); put(box(.7, .05, .05), "#333", MW, [0, 1.12, .58]);
+                put(box(.5, .46, .5), "#e9e6df", MW, [0, 1.02, -.6]); put(box(.52, .1, .52), g[0], MW, [0, 1.1, -.6]);
+                (K.streetBikes = K.streetBikes || []).push({ x: bx, z: bz, y: MW[1], nx, nz });
+              }
+            }
             fronts++; (K.streetFronts = K.streetFronts || []).push([px + nx * 2, pz + nz * 2]);
           }
         }
@@ -1135,6 +1147,33 @@
         }
       });
       stats.recycleBays = bays;
+      // 입구 앞 게시판: 나무 틀 코르크 판에 색색 포스터(글자 없이 색 띠로)
+      let boards = 0; const POST = ["#f4e3a1", "#f7c6c7", "#bfe1f2", "#d5ecc2", "#ffffff", "#f2d1a8", "#d9cdef"];
+      entrances.slice(0, LOW ? 8 : 40).forEach((en, i) => {
+        if (i % 4 !== 3 || boards >= (LOW ? 3 : 14)) return;
+        const yaw = en.yaw, rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
+        for (const sd of [1, -1]) {
+          const x = en.x + fx * 2.2 + rx * sd * 3.6, z = en.z + fz * 2.2 + rz * sd * 3.6;
+          if (!free(x, z, 1.2) || onOther(x, z, null, .8) || bAt(x, z) || bAt(x + rx * 1.2, z + rz * 1.2) || bAt(x - rx * 1.2, z - rz * 1.2)) continue;
+          const W = [x, gY(x, z) + .02, z, yaw + sd * .35];
+          for (const px of [-1.05, 1.05]) put(box(.1, 2.1, .1), "#6b4a2f", W, [px, 1.05, 0]);
+          put(box(2.1, 1.25, .06), "#6b4a2f", W, [0, 1.45, 0]); put(box(1.95, 1.1, .02), "#b98a57", W, [0, 1.45, .035]);
+          put(box(2.3, .08, .3), "#4f3a26", W, [0, 2.12, .05], [.25, 0, 0]);
+          let k = (i * 7) % POST.length;
+          for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+            if ((r * 4 + c + i) % 5 === 4) continue;
+            const pw = .34 + ((r + c + i) % 3) * .04, ph = .42 + ((c + i) % 2) * .06, cx = -.72 + c * .48, cy = 1.72 - r * .55, col = POST[k++ % POST.length];
+            for (const fz2 of [.048, -.048]) {
+              if (fz2 < 0) continue;
+              put(box(pw, ph, .01), col, W, [cx, cy, fz2], [0, 0, ((r + c) % 3 - 1) * .05]);
+              put(box(pw * .7, .05, .01), "#3a3d44", W, [cx, cy + ph * .28, fz2 + .006]);
+              put(box(pw * .55, .03, .01), "#7a7f88", W, [cx, cy + ph * .1, fz2 + .006]);
+            }
+          }
+          boards++; (K.streetBoards = K.streetBoards || []).push({ x, z, y: gY(x, z), nx: Math.sin(W[3]), nz: Math.cos(W[3]) }); break;
+        }
+      });
+      stats.noticeBoards = boards;
       // 큰 캠퍼스 건물 꼭대기 벽에 건물 이름(가까운 몇 곳)
       let tops = 0;
       for (const en of entrances) {

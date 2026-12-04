@@ -31,7 +31,7 @@
       const go = MODE === "on" || (hr > 7 && hr < 17.5 && W.kind !== "rain" && W.kind !== "snow");
       if (!go || K.inside) { if (mesh.visible) mesh.visible = false; state.n = 0; return; }
       if (Math.hypot(P.x - nx, P.z - nz) > 25) { nx = P.x; nz = P.z; near = (K.trees.list || []).filter(tr => Math.abs(tr.x - P.x) < 40 && Math.abs(tr.z - P.z) < 40 && !tr.street).slice(0, 60);
-        if (near.length < 4) near = []; for (const s of ss) s.ok = false; }
+        if (near.length < 4) near = []; for (const s of ss) if (Math.hypot(s.x - P.x, s.z - P.z) > 45 || !near.length) s.ok = false; } // 멀어진 것만 새 자리로(눈앞에서 갑자기 사라지지 않게)
       if (!near.length) { mesh.visible = false; state.n = 0; return; }
       const busy = m >= 9 && m <= 11 ? .6 : 1; let k = 0, up = 0;
       for (const s of ss) {

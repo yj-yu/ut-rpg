@@ -66,6 +66,8 @@
     { id: "gift7", icon: "🗓️", t: ["선물판 완주", "Gift board complete"], d: ["출석 선물판 일곱 칸 채우기", "Fill all seven squares of the daily gift board"], xp: 150, goal: 1, val: () => K.loginbonus ? K.loginbonus.state.laps : 0 },
     { id: "cheer8", icon: "📣", t: ["응원단 에이스", "Cheer ace"], d: ["응원 따라하기 8단계까지", "Reach level 8 in Cheer along"], xp: 120, goal: 8, val: () => K.cheer ? K.cheer.state.best : 0 },
     { id: "whack50", icon: "🔕", t: ["알림 정리의 달인", "Notification ninja"], d: ["알림 두더지 50점", "Score 50 in Alert whack"], xp: 120, goal: 50, val: () => K.whack ? K.whack.state.best : 0 },
+    { id: "stack25", icon: "📚", t: ["책탑 건축가", "Book tower builder"], d: ["전공책 25권 쌓기", "Stack 25 books"], xp: 120, goal: 25, val: () => K.stack ? K.stack.state.best : 0 },
+    { id: "picks7", icon: "⭐", t: ["추천 놀이 단골", "Picks regular"], d: ["오늘의 추천 놀이 셋을 일곱 날 끝내기", "Finish today's picks on 7 days"], xp: 150, goal: 7, val: () => K.picks ? K.picks.state.n : 0 },
     { id: "postcard5", icon: "✉️", t: ["엽서 수집가", "Postcard collector"], d: ["서로 다른 건물 다섯 곳 앞에서 엽서 만들기", "Make postcards in front of 5 different buildings"], xp: 120, goal: 5, val: () => K.postcard ? K.postcard.state.places.length : 0 },
     { id: "hoops5", icon: "🏀", t: ["연속 다섯 골", "Five in a row"], d: ["농구 골대에 연속 다섯 골", "Sink five baskets in a row"], xp: 120, goal: 5, val: () => K.hoops ? K.hoops.state.best : 0 },
     { id: "farmer10", icon: "🌱", t: ["캠퍼스 농부", "Campus farmer"], d: ["텃밭에서 열 번 거두기", "Harvest the garden 10 times"], xp: 150, goal: 10, val: () => K.garden ? K.garden.state.harvest : 0 },

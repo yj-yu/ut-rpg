@@ -14,7 +14,7 @@ module.exports = async ({ browser, base, out }) => {
     await wait(2500); const n = KRPG.squirrels.n;
     // 청설모 하나 곁으로 간다
     const m = KRPG.scene.getObjectByName("squirrels"), mt = new KRPG.T.Matrix4(), v = new KRPG.T.Vector3(); m.getMatrixAt(0, mt); v.setFromMatrixPosition(mt); P.x = v.x + 2; P.z = v.z + 2;
-    await wait(4000); return { n, up: KRPG.squirrels.up, trees: bn }; });
+    await wait(6000); m.getMatrixAt(0, mt); const v2 = new KRPG.T.Vector3().setFromMatrixPosition(mt); return { n, up: KRPG.squirrels.up, trees: bn, d0: Math.hypot(v.x - P.x, v.z - P.z), d1: Math.hypot(v2.x - P.x, v2.z - P.z), y: [v.y, v2.y] }; });
   await page.screenshot({ path: `${out}/squirrels.png` });
   console.log("INFO", JSON.stringify(r));
   if (!(r.n >= 2)) throw Error("no squirrels");

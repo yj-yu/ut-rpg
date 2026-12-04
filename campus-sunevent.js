@@ -9,8 +9,8 @@
   const hm = h => { const m = Math.round(((h % 24) + 24) % 24 * 60); return (m / 60 | 0) + ":" + String(m % 60).padStart(2, "0"); };
   K.onBuilt(function () {
     let t = 0, prev = null;
-    K.onFrame(function (dt) {
-      if ((t += dt) < 1) return; t = 0;
+    K.onFrame(function (dt, end, wallDt) {
+      if ((t += wallDt || dt) < 1) return; t = 0; // 실제 시간으로 1초마다
       const st = K.clock?.sun, h = K.clock?.hour; if (!st || h == null) return;
       const p = prev; prev = h; if (p == null || h < p || h - p > .5) return; // 시계를 건너뛰거나 날이 바뀌면 다음부터
       let kind = ""; if (p < st.rise && h >= st.rise) kind = "rise"; else if (p < st.set && h >= st.set) kind = "set";
@@ -19,6 +19,8 @@
       if (last === day) return; try { localStorage.setItem(key + kind, day); } catch (e) {}
       const W = K.weather || {}, dull = ["rain", "snow", "fog", "cloudy"].includes(W.kind), tm = hm(kind === "rise" ? st.rise : st.set);
       state.last = kind;
+      const nd = new Date(), first = kind === "rise" && nd.getMonth() === 0 && nd.getDate() === 1; // 1월 1일 첫 해돋이
+      if (first) K.toast?.(dull ? L(`🌥️ 새해 첫 해가 구름 뒤에서 떠요(${tm}). 올해도 잘 부탁해요`, `🌥️ The first sunrise of the year is behind the clouds (${tm}). Here's to a good year`) : L(`🌅 새해 첫 해가 떠요(${tm}). 소원 하나 빌어 볼까요?`, `🌅 The first sunrise of the new year (${tm}). Make a wish?`), true); else
       K.toast?.(kind === "rise"
         ? (dull ? L(`🌥️ 구름 뒤로 해가 떠요(오늘 해돋이 ${tm})`, `🌥️ The sun is rising behind the clouds (sunrise today ${tm})`) : L(`🌅 해가 떠요(오늘 해돋이 ${tm})`, `🌅 The sun is coming up (sunrise today ${tm})`))
         : (dull ? L(`🌥️ 구름 뒤로 해가 져요(오늘 해넘이 ${tm})`, `🌥️ The sun is setting behind the clouds (sunset today ${tm})`) : L(`🌇 해가 져요(오늘 해넘이 ${tm})`, `🌇 The sun is going down (sunset today ${tm})`)));

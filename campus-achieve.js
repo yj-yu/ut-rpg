@@ -74,6 +74,7 @@
     { id: "flap20", icon: "🐦", t: ["캠퍼스 하늘길", "Campus skyway"], d: ["비둘기 날갯짓 20점", "Score 20 in Pigeon flap"], xp: 120, goal: 20, val: () => K.flap ? K.flap.state.best : 0 },
     { id: "sweeper5", icon: "🌱", t: ["뽀송한 신발", "Dry shoes"], d: ["비 온 뒤 잔디밭 다섯 번 성공", "Clear Puddle sweeper 5 times"], xp: 120, goal: 5, val: () => K.sweeper ? K.sweeper.state.w : 0 },
     { id: "reflex250", icon: "🔔", t: ["번개 손", "Lightning hands"], d: ["종소리 반응 평균 250ms 안", "Average under 250 ms in Bell reflex"], xp: 120, goal: 1, val: () => K.reflex && K.reflex.state.best && K.reflex.state.best <= 250 ? 1 : 0 },
+    { id: "bricks500", icon: "📄", t: ["할 일 다 끝냈다", "Inbox zero"], d: ["과제 벽돌깨기 500점", "Score 500 in To-do breakout"], xp: 120, goal: 500, val: () => K.bricks ? K.bricks.state.best : 0 },
     { id: "postcard5", icon: "✉️", t: ["엽서 수집가", "Postcard collector"], d: ["서로 다른 건물 다섯 곳 앞에서 엽서 만들기", "Make postcards in front of 5 different buildings"], xp: 120, goal: 5, val: () => K.postcard ? K.postcard.state.places.length : 0 },
     { id: "hoops5", icon: "🏀", t: ["연속 다섯 골", "Five in a row"], d: ["농구 골대에 연속 다섯 골", "Sink five baskets in a row"], xp: 120, goal: 5, val: () => K.hoops ? K.hoops.state.best : 0 },
     { id: "farmer10", icon: "🌱", t: ["캠퍼스 농부", "Campus farmer"], d: ["텃밭에서 열 번 거두기", "Harvest the garden 10 times"], xp: 150, goal: 10, val: () => K.garden ? K.garden.state.harvest : 0 },

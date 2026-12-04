@@ -51,6 +51,7 @@
     { id: "flap", ev: "flap", goal: 1, i: "🐦", t: ["비둘기 날갯짓 한 판", "Play Pigeon flap"] },
     { id: "sweeper", ev: "sweeper", goal: 1, i: "🌱", t: ["비 온 뒤 잔디밭 한 판", "Play Puddle sweeper"] },
     { id: "reflex", ev: "reflex", goal: 1, i: "🔔", t: ["종소리 반응 재기", "Test your Bell reflex"] },
+    { id: "bricks", ev: "bricks", goal: 1, i: "📄", t: ["과제 벽돌깨기 한 판", "Play To-do breakout"] },
     { id: "postcard", ev: "postcard", goal: 1, i: "✉️", t: ["캠퍼스 엽서 한 장", "Make a campus postcard"] },
     { id: "hoop", ev: "hoop", goal: 3, i: "🏀", t: ["농구 골대에 세 골", "Sink three baskets"] },
     { id: "harvest", ev: "harvest", goal: 1, i: "🌱", t: ["텃밭에서 한 번 거두기", "Harvest from the garden"] },

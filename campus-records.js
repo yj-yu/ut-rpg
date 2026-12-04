@@ -13,7 +13,7 @@
     ["cook", "cook", s => s.best, u("그릇", "bowls")], ["jumprope", "jumprope", s => s.best, u("번", "jumps")], ["typing", "typing", s => s.best, u("타", "cpm")],
     ["bubbles", "bubbles", s => s.best, u("점", "pts")], ["band", "band", s => s.best, u("점", "pts")], ["arcade", "arcade", s => s.best, u("점", "pts")], ["sugang", "sugang", s => s.best, u("과목", "courses")],
     ["cheer", "cheer", s => s.best, u("단계", "levels")], ["whack", "whack", s => s.best, u("점", "pts")], ["stack", "stack", s => s.best, u("권", "books")], ["guess", "guess", s => s.best, u("점", "pts")],
-    ["omok", "omok", s => s.w, u("승", "wins")], ["dodge", "dodge", s => s.best, u("점", "pts")], ["flap", "flap", s => s.best, u("점", "pts")], ["sweeper", "sweeper", s => s.best, u("초", "s")], ["reflex", "reflex", s => s.best, u("ms", "ms")],
+    ["omok", "omok", s => s.w, u("승", "wins")], ["dodge", "dodge", s => s.best, u("점", "pts")], ["flap", "flap", s => s.best, u("점", "pts")], ["sweeper", "sweeper", s => s.best, u("초", "s")], ["reflex", "reflex", s => s.best, u("ms", "ms")], ["bricks", "bricks", s => s.best, u("점", "pts")],
     ["slidepuzzle", "slidepuzzle", s => s.best3, u("수(3x3)", "moves (3x3)")], ["spotdiff", "spotdiff", s => s.wins, u("번 찾음", "solved")],
   ];
   function rows() {

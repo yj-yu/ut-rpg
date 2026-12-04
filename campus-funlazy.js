@@ -1,0 +1,19 @@
+/* campus-funlazy.js: 창 안에서만 노는 미니게임(카드 놀이)을 첫 화면 뒤에 받는다. 부팅 때 받는 양을 줄이려고 index.html에서 빼고 여기 목록으로 옮겼다.
+   세계가 다 세워지면(onBuilt) 쉬는 틈(requestIdleCallback, 늦어도 2초)에 순서대로 <script>를 붙인다. 그 뒤로는 K.onBuilt가 바로 실행되도록 바꿔서
+   늦게 온 모듈도 놀거리 창에 자기 칸을 더할 수 있다. 업적, 빙고, 추천 놀이, 기록장은 K.* 를 쓸 때 읽으므로 그대로 동작한다.
+   새 카드 놀이는 index.html 대신 LIST에 더한다(3D 장면을 부팅 때 만드는 놀이는 넣지 않는다). API: K.funlazy {list, done, ready(Promise)} . */
+(function () {
+  "use strict";
+  const K = window.KRPG;
+  const LIST = ["campus-memory.js", "campus-2048.js", "campus-cook.js", "campus-spotdiff.js", "campus-typing.js", "campus-cheer.js", "campus-whack.js", "campus-stack.js", "campus-guess.js", "campus-omok.js", "campus-flap.js", "campus-sweeper.js", "campus-reflex.js", "campus-bricks.js"];
+  let res; const ready = new Promise(r => res = r);
+  const api = K.funlazy = { list: LIST, done: false, ready };
+  function load() {
+    const run = fn => { try { fn(K); } catch (e) { console.error(e); } };
+    K.onBuilt = run; // 이미 세워진 뒤라 바로 실행
+    let left = LIST.length;
+    const fin = () => { if (--left <= 0 && !api.done) { api.done = true; res(); } };
+    for (const f of LIST) { const s = document.createElement("script"); s.src = f; s.async = false; s.onload = fin; s.onerror = () => { console.warn("funlazy", f); fin(); }; document.head.append(s); }
+  }
+  K.onBuilt(() => { const go = () => setTimeout(load, 0); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 800); });
+})();

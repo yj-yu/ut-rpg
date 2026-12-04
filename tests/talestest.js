@@ -29,7 +29,7 @@ module.exports = async ({ browser, base }) => {
     const f = p.finds[0]; let found = 0;
     if (f) { K.player.pos.x = f.c[0]; K.player.pos.z = f.c[1]; await raf(30); found = Object.keys(T.state.found).length; K.closeCard(); }
     let met = -1;
-    if (p.folks && p.folks.length) { const k = p.folks[0]; K.player.pos.x = k.c[0] + 1; K.player.pos.z = k.c[1]; for (let i = 0; i < 20 && !Object.keys(T.state.met || {}).length; i++) await raf(2); met = Object.keys(T.state.met || {}).length; K.closeCard(); }
+    if (p.folks && p.folks.length) { const k = p.folks[0]; K.player.pos.x = k.c[0] + 1; K.player.pos.z = k.c[1]; for (let i = 0; i < 30 && !Object.keys(T.state.met || {}).length; i++) { const c = document.getElementById("card"); if (!c.hidden) { if (!(window.__g.tales.data.folks || []).some(f => c.innerText.includes(f.n))) K.closeCard(); } await raf(2); } met = Object.keys(T.state.met || {}).length; K.closeCard(); }
     T.open(); const card = document.getElementById("card").innerText; K.closeCard();
     return { met, folks: (p.folks || []).length, trails: pl.trails, finds: p.finds.length, beam: !!beam, arrived, found, card: card.slice(0, 80), fun: !!(K.fun && K.fun.items.some(i => i.id === "tales")) };
   });

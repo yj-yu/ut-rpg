@@ -800,6 +800,7 @@
       if (ring.some(q => bAt(q[0], q[1]))) continue;
       if (lm.o.kind === "fountain" || waterA.some(a => ring.some(q => pip(q[0], q[1], a.p)) || pip(lm.x, lm.z, a.p))) continue; // 물 위(연못 분수)는 광장을 깔지 않는다
       fillPoly(ring, side, FY + .004, new T.Color("#e8dccb"));
+      (K.noGrass = K.noGrass || []).push([lm.x, lm.z, rr + .3]); K.grassDirty = true;
       // 광장 가장자리 화강석 테두리, 둘레 벤치와 볼라드 조명, 이름 표석
       for (let k = 0; k < ring.length; k++) {
         const a = ring[k], c = ring[(k + 1) % ring.length], ya = gY(a[0], a[1]) + FY, yc = gY(c[0], c[1]) + FY;
@@ -831,11 +832,12 @@
     }
     // 시작 자리가 잔디 한가운데(차도, 보행로에서 먼 곳)면 둥근 포장 마당과 가까운 차도까지 이어지는 길을 깐다
     {
-      const nrS = nearestRoad(SX, SZ, 14), foot = onFoot(SX, SZ);
-      if (!nrS && !foot && !bAt(SX, SZ)) {
-        const rr = 8, ring = []; for (let k = 0; k < 24; k++) { const a1 = k / 24 * 2 * PI; ring.push([SX + Math.cos(a1) * rr, SZ + Math.sin(a1) * rr]); }
+      const nrS = nearestRoad(SX, SZ, 30), foot = onFoot(SX, SZ), gap = nrS ? nrS.d - nrS.half - (SIDEW[nrS.o.t] || 0) - .6 : 99, rr = Math.min(8, gap);
+      if (rr >= 4.5 && !foot && !bAt(SX, SZ)) {
+        const ring = []; for (let k = 0; k < 24; k++) { const a1 = k / 24 * 2 * PI; ring.push([SX + Math.cos(a1) * rr, SZ + Math.sin(a1) * rr]); }
         if (!ring.some(q => bAt(q[0], q[1]))) {
           fillPoly(ring, side, FY + .003, new T.Color("#ddd6c8"));
+          (K.noGrass = K.noGrass || []).push([SX, SZ, rr + .3]); K.grassDirty = true;
           for (let k = 0; k < ring.length; k++) {
             const a = ring[k], c = ring[(k + 1) % ring.length], ya = gY(a[0], a[1]) + FY, yc = gY(c[0], c[1]) + FY, ox = (a[0] - SX) / rr, oz = (a[1] - SZ) / rr, qx = (c[0] - SX) / rr, qz = (c[1] - SZ) / rr;
             curb.quad([a[0], ya + .08, a[1]], [c[0], yc + .08, c[1]], [c[0] - qx * .3, yc + .08, c[1] - qz * .3], [a[0] - ox * .3, ya + .08, a[1] - oz * .3], [0, 1, 0], CURB);
@@ -847,6 +849,7 @@
             const dx = nr.px - SX, dz = nr.pz - SZ, dl = Math.hypot(dx, dz), ux = dx / dl, uz = dz / dl, L0 = rr - .5, L1 = dl - nr.half - .2, w = 1.6;
             if (L1 > L0 + 1) {
               let ok = true; for (let t = L0; t < L1; t += 2) if (bAt(SX + ux * t, SZ + uz * t)) ok = false;
+              if (ok) for (let t = L0; t <= L1; t += 2) (K.noGrass = K.noGrass || []).push([SX + ux * t, SZ + uz * t, w + .2]);
               if (ok) fillPoly([[SX + ux * L0 - uz * w, SZ + uz * L0 + ux * w], [SX + ux * L1 - uz * w, SZ + uz * L1 + ux * w], [SX + ux * L1 + uz * w, SZ + uz * L1 - ux * w], [SX + ux * L0 + uz * w, SZ + uz * L0 - ux * w]], side, FY + .002, new T.Color("#d6cfc1"));
             }
           }

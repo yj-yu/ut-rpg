@@ -3,6 +3,7 @@
      "trails": [{ "id", "icon", "n", "intro", "xp", "steps": [{ "at": 자리, "n": 장소 이름, "t": 도착하면 나오는 이야기 }],
                   "quiz": { "q", "o": [보기], "a": 정답 번호(0부터) }, "en": { "n", "intro" } }],
      "finds":  [{ "id", "icon", "n", "d": 설명, "at": 자리, "en": { "n", "d" } }],
+     "clubs":  [밴드, 농구, 사진, 보드게임, 과학, 요리 순서로 {"n","d","en":{"n","d"}} 또는 null]  동아리 박람회 천막에 이 학교 실제 동아리 이름을 입힌다.
      "folks":  [{ "id", "icon", "n": 이름, "role": 한 줄 소개, "at": 자리, "lines": [대사 3~5줄], "trail": 이어 줄 이야기 길 id(선택), "find": 귀띔할 명물 id(선택),
                   "en": { "n", "role", "lines" } }]   이야기 사람: 그 자리에 서 있는 지어낸 인물(실존 인물 금지). 가까이 가면 말을 건다.
    }
@@ -74,7 +75,7 @@
       FD = (DATA.finds || []).map(f => Object.assign({}, f, { c: findSpot(f) })).filter(f => f.c);
       FK = (DATA.folks || []).filter(f => f.id && Array.isArray(f.lines) && f.lines.length).map(f => Object.assign({}, f, { c: findSpot(Object.assign({}, f, { id: "folk-" + f.id })) })).filter(f => f.c);
       S.met = S.met || {};
-      build(); hook();
+      build(); hook(); clubs(j.clubs);
     }).catch(e => console.warn("tales", e));
   }
 
@@ -102,6 +103,15 @@
     gems.count = gemList.length; gems.instanceMatrix.needsUpdate = true;
   }
 
+  // 동아리 박람회(campus-clubfair.js) 천막 여섯 동에 이 학교 실제 동아리 이름과 소개를 입힌다. 순서: 밴드, 농구, 사진, 보드게임, 과학, 요리. null이면 그 천막은 그대로
+  function clubs(raw) {
+    const C = K.clubfair && K.clubfair.CLUBS; if (!Array.isArray(raw) || !Array.isArray(C)) return;
+    raw.slice(0, C.length).forEach((o, i) => {
+      if (!o || !o.n || !C[i]) return;
+      const e = (o.en && typeof o.en === "object") ? o.en : {};
+      C[i][2] = o.n; C[i][3] = e.n || o.n; if (o.d) { C[i][4] = o.d; C[i][5] = e.d || o.d; }
+    });
+  }
   // 이야기 사람: 몸, 머리, 모자, 머리 위 말풍선 표시. 부품마다 InstancedMesh 하나(그리기 호출 넷)
   function buildFolks(T) {
     const n = FK.length, jack = ["#5b6fa8", "#a8664f", "#4f8a74", "#9a7ab8", "#b8944f", "#6a8aa0"], hats = [window.SCHOOL.colors?.main || "#335", window.SCHOOL.colors?.accent || "#fc4"];

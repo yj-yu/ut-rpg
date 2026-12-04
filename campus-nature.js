@@ -445,6 +445,7 @@
           const h1 = hash2(gi * 92821 + q * 7, gj * 68917 + q * 13), h2 = hash2(gi * 3571 + q * 31, gj * 1999 - q * 17), x = gi * TC + h1 * TC, z = gj * TC + h2 * TC;
           const d = Math.hypot(x - px, z - pz); if (d > TR) continue;
           if (landAt(x, z) === 3 || (K.seaAt && sea(x, z))) continue;
+          if (K.noGrass && K.noGrass.some(c => (x - c[0]) * (x - c[0]) + (z - c[1]) * (z - c[1]) < c[2] * c[2])) continue; // 포장 마당(campus-street.js)
           const fade = Math.min(1, (TR - d) / (TR * .3)), s = (.7 + h1 * .7) * fade;
           const y = hAt(x, z), c = Math.cos(h2 * 6.28), sn = Math.sin(h2 * 6.28), o = n * 16;
           ma[o] = c * s; ma[o + 1] = 0; ma[o + 2] = -sn * s; ma[o + 3] = 0; ma[o + 4] = 0; ma[o + 5] = s * (.8 + h2 * .5); ma[o + 6] = 0; ma[o + 7] = 0;
@@ -696,6 +697,7 @@
         waterU.uIce.value += (want - waterU.uIce.value) * Math.min(1, dt * .3); waterU.uSnowI.value = Math.min(1, (K.weather?.snow || 0) * 1.2); api.ice = waterU.uIce.value; }
       const cam = K.camera, P = K.player, px = P ? P.pos.x : cam.position.x, pz = P ? P.pos.z : cam.position.z;
       if (mtn) mtn.position.set(CX + (cam.position.x - CX) * .5, 0, CZ + (cam.position.z - CZ) * .5);
+      if (K.grassDirty) { K.grassDirty = false; tuftCX = 1e9; } // 다른 모듈이 K.noGrass를 늘렸을 때 다시 심기
       if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);
       if (VC_ON && (vcN = (vcN + 1) % 3) === 0) { // 세 프레임에 한 번 카메라를 보고, 많이 움직였거나 돌았으면 다시 고른다
         const f = vcView(), c = cam.position, turned = f[0] * vcFX + f[1] * vcFZ < .97 || (f[0] === 0) !== (vcFX === 0);

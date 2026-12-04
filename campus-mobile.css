@@ -125,7 +125,7 @@ body.mb-land #card .pl-list{max-height:calc(100dvh - 150px)}
 body #hoops-btn,body #skipstone-btn,body #snowroll-btn{right:16px;bottom:120px}
 body #hoops-meter{right:80px;bottom:110px;height:110px}
 /* 세로 휴대폰: 아래 띠는 막대와 단추 위로, 단추는 주먹 위로, 위쪽 칩은 지도 판 아래로 */
-body.mb-port #detector-ui,body.mb-port #fish-ui,body.mb-port #jumprope-ui{bottom:calc(228px + env(safe-area-inset-bottom,0px))}
+body.mb-port #detector-ui,body.mb-port #fish-ui,body.mb-port #jumprope-ui,body.mb-port #golf-ui{bottom:calc(228px + env(safe-area-inset-bottom,0px))}
 body.mb-port #hoops-btn,body.mb-port #skipstone-btn,body.mb-port #snowroll-btn{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(240px + env(safe-area-inset-bottom,0px))}
 body.mb-port #hoops-meter{right:calc(84px + env(safe-area-inset-right,0px));bottom:calc(226px + env(safe-area-inset-bottom,0px))}
 body.mb-port #ach-tray{bottom:calc(300px + env(safe-area-inset-bottom,0px))}
@@ -140,7 +140,7 @@ body.mb-land #hoops-meter{right:calc(212px + env(safe-area-inset-right,0px));bot
 body.mb-land #hud #coin-chip,body.mb-land #hud #hide-chip{left:auto;right:calc(118px + env(safe-area-inset-right,0px));top:8px}
 body.mb-land #hud #hide-chip{top:44px}
 body.mb-land #hud #toasts{max-width:calc(100vw - 470px)}
-body.mb-land #detector-ui,body.mb-land #fish-ui,body.mb-land #jumprope-ui{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+body.mb-land #detector-ui,body.mb-land #fish-ui,body.mb-land #jumprope-ui,body.mb-land #golf-ui{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 /* 데스크톱: 코인과 술래 칩은 왼쪽 판들 대신 오른쪽 위 지도 판 왼쪽에 */
 @media (min-width:701px){body:not(.mb-touch) #hud #coin-chip,body:not(.mb-touch) #hud #hide-chip{left:auto;right:calc(214px + env(safe-area-inset-right,0px));top:12px}body:not(.mb-touch) #hud #hide-chip{top:48px}}
 /* 가로 화면 카드 놀이: 벽돌깨기 판은 화면 높이에 맞추고, 다른 그림 찾기 두 그림은 나란히 */
@@ -149,3 +149,9 @@ body.mb-land #hud:has(#card:not([hidden])) #card:has(.sd-w){width:min(720px,calc
 body.mb-land #card .sd-w{flex-wrap:nowrap}
 body.mb-land #card .sd-w canvas{width:auto;height:min(240px,calc(100dvh - 160px))}
 body.mb-land #card:has(.bk-cv)>.fact{display:none}
+/* 가로 화면 판 놀이(불 끄기, 셋 맞추기, 낱말 찾기, 네모 그림, 탁구, 시간표 블록): 판 크기를 화면 높이에 맞추고 첫 안내 글은 접는다 */
+body.mb-land #card .lo-g,body.mb-land #card .m3-g,body.mb-land #card .ws-g,body.mb-land #card .ng-w{width:min(100%,calc(100dvh - 175px))!important;margin-left:auto;margin-right:auto}
+body.mb-land #card .lo-g{width:min(100%,calc(100dvh - 235px))!important}
+body.mb-land #card .ws-g{width:min(100%,calc(100dvh - 225px))!important}
+body.mb-land #card .pp-cv,body.mb-land #card .tt-cv{width:auto;height:calc(100dvh - 140px)}
+body.mb-land #card:has(.lo-g,.m3-g,.ws-g,.ng-w,.pp-cv,.tt-cv)>.fact{display:none}

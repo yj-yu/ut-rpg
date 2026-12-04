@@ -114,6 +114,7 @@ window.KRPG.onBuilt(K => {
       if (m.series) {
         G.lastAlive = Array.isArray(m.aliveIds) ? m.aliveIds.slice(0, 30) : [];
         const out = G.set && G.set.aliveIds && G.set.aliveIds.includes(me()) && !G.lastAlive.includes(me());
+        if (m.revive) K.toast(L("🔔 살아 있던 사람이 모두 틀려서 이번 문제는 다 같이 부활!", "🔔 Everyone still in got it wrong, so this round everyone survives!"));
         const tail = L(` (${m.round}/${m.of}, 남은 사람 ${nm(m.alive).length}명)`, ` (${m.round}/${m.of}, ${nm(m.alive).length} still in)`) + (out || (m.round === 1 && !G.lastAlive.includes(me()) && G.by !== me()) ? L(" 나는 탈락", " You're out") : "");
         stop(`⭕❌ ${ans}${tail}`, !m.final);
         if (m.final) bellEnd(m.alive);

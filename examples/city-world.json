@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "yongam",
+  "type": "neighborhood",
+  "name": {
+    "ko": "청주 용암동",
+    "en": "Yongam-dong, Cheongju"
+  },
+  "origin": [
+    127.507625,
+    36.613539
+  ],
+  "bbox": [
+    127.49139,
+    36.6005,
+    127.52386,
+    36.62658
+  ],
+  "features": {
+    "travel": true,
+    "multiplayer": true,
+    "vehicles": true,
+    "campusActivities": false,
+    "combat": false
+  },
+  "evidence": "docs/PLACE-SOURCES.md"
+}

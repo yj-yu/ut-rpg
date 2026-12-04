@@ -11,6 +11,7 @@ window.KRPG.onBuilt(K => {
   const HANDS = [["✊", L("바위", "Rock")], ["✌️", L("가위", "Scissors")], ["🖐", L("보", "Paper")]];
   const clean = s => String(s || "").slice(0, 20);
   let card = null, cardT = 0, waiting = null, last = { to: "", name: "" };
+  const score = new Map(); // 상대 id → {w, l, at}
   function close() { card?.remove(); card = null; clearTimeout(cardT); }
   function chooser(title, to, name, onpick) {
     close();
@@ -48,14 +49,25 @@ window.KRPG.onBuilt(K => {
     if (![mine.c, other.c].every(c => Number.isInteger(c) && c >= 0 && c <= 2)) return;
     waiting = null; close();
     const on = clean(other.name), ha = HANDS[mine.c][0], hb = HANDS[other.c][0];
+    // 같은 사람과는 3판 2선승: 3분 안에 이어 하면 점수가 이어진다
+    let sc = score.get(other.id); if (!sc || performance.now() - sc.at > 180000) sc = { w: 0, l: 0 }; sc.at = performance.now(); score.set(other.id, sc);
     let msg;
     if (mine.c === other.c) msg = L(`✊ ${ha} 대 ${hb}, 비겼어요! ${on}님과 한 판 더?`, `✊ ${ha} vs ${hb}, a draw! Another round with ${on}?`);
     else if ((mine.c + 1) % 3 === other.c) {
       const o = load(); o.all++; if (o.n < 3) { o.n++; K.rpg && K.rpg.addXP(5, L("가위바위보 승리", "Won rock paper scissors")); } save(o);
-      msg = L(`✊ ${ha} 대 ${hb}, ${on}님을 이겼어요!`, `✊ ${ha} vs ${hb}, you beat ${on}!`);
+      sc.w++; msg = L(`✊ ${ha} 대 ${hb}, ${on}님을 이겼어요!`, `✊ ${ha} vs ${hb}, you beat ${on}!`);
       K.audio?.tune?.([[659, 0, .08], [988, 90, .2]]);
-    } else msg = L(`✊ ${ha} 대 ${hb}, ${on}님이 이겼어요`, `✊ ${ha} vs ${hb}, ${on} wins this one`);
+    } else { sc.l++; msg = L(`✊ ${ha} 대 ${hb}, ${on}님이 이겼어요`, `✊ ${ha} vs ${hb}, ${on} wins this one`); }
+    const over = sc.w >= 2 || sc.l >= 2;
+    if (mine.c !== other.c) msg += ` (${sc.w}:${sc.l})`;
     K.toast(msg);
+    if (over) {
+      score.delete(other.id);
+      const end = sc.w > sc.l ? L(`🏆 ${on}님과 3판 2선승에서 이겼어요! (${sc.w}:${sc.l})`, `🏆 Best of three with ${on}: you won ${sc.w}:${sc.l}!`) : L(`🤝 ${on}님과 3판 2선승에서 졌어요 (${sc.w}:${sc.l}). 다음엔 꼭!`, `🤝 Best of three with ${on}: lost ${sc.w}:${sc.l}. Next time!`);
+      setTimeout(() => { K.toast(end); K.chat?.sys?.(end); if (sc.w > sc.l) { const o = load(); o.match = (o.match || 0) + 1; if (o.match <= 3) K.rpg && K.rpg.addXP(5, L("가위바위보 3판 2선승", "Won a best of three")); save(o); K.audio?.tune?.([[659, 0, .08], [880, 90, .08], [1319, 180, .25]]); } }, 700);
+    } else if (mine.c !== other.c && other.id) {
+      setTimeout(() => chooser(L(`✊ ${sc.w}:${sc.l}, ${on}님과 다음 판!`, `✊ ${sc.w}:${sc.l}, next round with ${on}!`), other.id, on, c => { waiting = { to: other.id, until: performance.now() + 20000 }; }), 900);
+    }
     if (mine.c === other.c && other.id) {
       // 비기면 바로 한 판 더 고를 수 있게
       setTimeout(() => chooser(L(`✊ 비겼어요. ${on}님과 다시 한 번!`, `✊ Draw. Go again with ${on}!`), other.id, on, c => { waiting = { to: other.id, until: performance.now() + 20000 }; }), 900);
@@ -69,6 +81,6 @@ window.KRPG.onBuilt(K => {
     b.onclick = e => { e.stopPropagation(); K.social && K.social.close && K.social.close(); challenge(id, clean(peer && peer.name) || L("상대", "them")); };
     row.append(b);
   });
-  K.rps = { challenge, close, get waiting() { return waiting; }, get open() { return !!card; } };
-  (K.helpLines = K.helpLines || []).push(L("🙌 창 사람 줄의 ✊로 같은 방 사람에게 가위바위보를 건다. 비기면 바로 한 판 더.", "✊ in a person's row in the 🙌 panel challenges them to rock paper scissors. Draws go straight to another round."));
+  K.rps = { challenge, close, get waiting() { return waiting; }, get open() { return !!card; }, score: id => { const s = score.get(id); return s ? [s.w, s.l] : [0, 0]; } };
+  (K.helpLines = K.helpLines || []).push(L("🙌 창 사람 줄의 ✊로 같은 방 사람에게 가위바위보를 건다. 비기면 바로 한 판 더, 같은 사람과는 3판 2선승으로 이어진다.", "✊ in a person's row in the 🙌 panel challenges them to rock paper scissors. Draws go straight to another round, and rounds with the same person run as a best of three."));
 });

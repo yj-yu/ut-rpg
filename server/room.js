@@ -139,7 +139,10 @@ export class Room {
     if (set && o.set) {
       // 골든벨: 첫 문제를 맞힌 사람이 살아남고, 그 뒤로 한 번이라도 틀리거나 동그라미 밖이면 탈락. 다섯 문제 또는 모두 탈락하면 끝.
       set.round++;
-      set.alive = new Set((set.round === 1 ? ids : ids.filter(id => set.alive.has(id))));
+      // 패자 부활: 2문제부터 살아 있던 사람이 모두 틀리면 아무도 탈락하지 않는다(그 판만, 마지막 문제는 빼고).
+      const keep = set.round === 1 ? ids : ids.filter(id => set.alive.has(id));
+      const revive = set.round > 1 && set.round < set.of && !keep.length && set.alive.size > 0;
+      if (!revive) set.alive = new Set(keep); else extra.revive = true;
       for (const id of ids) { const q = this.peers.get(id); if (q) set.names.set(id, q.name); }
       const final = set.round >= set.of || !set.alive.size;
       Object.assign(extra, { series: true, round: set.round, of: set.of, alive: [...set.alive].map(id => set.names.get(id) || "?").slice(0, 20), aliveIds: [...set.alive].slice(0, 30), final });

@@ -86,7 +86,6 @@
     { id: "oddcolor", ev: "oddcolor", goal: 1, i: "🪑", t: ["다른 색 의자 찾기 한 판", "Play Odd chair out"] },
     { id: "balloonwar", ev: "balloonwar", goal: 1, i: "🎈", t: ["물풍선 대전 한 판", "Play a balloon battle"] },
     { id: "linkup", ev: "linkup", goal: 1, i: "🎌", t: ["깃발 길 한 판 완성", "Clear a Flag paths board"] },
-    { id: "simon", ev: "simon", goal: 1, i: "🎼", t: ["종탑 멜로디 한 판", "Play Bell tower melody"] },
     { id: "mancala", ev: "mancala", goal: 1, i: "🫘", t: ["콩알 만칼라 한 판", "Play Bean mancala"] },
     { id: "darts", ev: "darts", goal: 1, i: "🎯", t: ["축제 다트 한 판", "Play Festival darts"] },
     { id: "skyline", ev: "skyline", goal: 1, i: "🏙️", t: ["캠퍼스 스카이라인 한 판", "Solve a Campus skyline"] },

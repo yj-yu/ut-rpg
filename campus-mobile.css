@@ -135,8 +135,8 @@ body.mb-port #hud #coin-chip,body.mb-port #hud #hide-chip{top:calc(var(--gk-map-
 body.mb-port #hud #hide-chip{top:calc(var(--gk-map-bottom,270px) + 66px)}
 body.mb-port #hud #toasts{top:calc(var(--gk-map-bottom,270px) + 104px)}
 /* 가로 휴대폰: 놀이 단추는 주먹 왼쪽, 코인과 술래 칩은 오른쪽 지도 판 왼쪽 */
-body.mb-land #hoops-btn,body.mb-land #skipstone-btn,body.mb-land #snowroll-btn{right:calc(150px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-body.mb-land #hoops-meter{right:calc(212px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));height:96px}
+body.mb-land #hoops-btn,body.mb-land #skipstone-btn,body.mb-land #snowroll-btn{right:calc(150px + env(safe-area-inset-right,0px));bottom:calc(var(--hud-bar-h,56px) + 14px + env(safe-area-inset-bottom,0px))}
+body.mb-land #hoops-meter{right:calc(212px + env(safe-area-inset-right,0px));bottom:calc(var(--hud-bar-h,56px) + 10px + env(safe-area-inset-bottom,0px));height:96px}
 body.mb-land #hud #coin-chip,body.mb-land #hud #hide-chip{left:auto;right:calc(118px + env(safe-area-inset-right,0px));top:8px}
 body.mb-land #hud #hide-chip{top:44px}
 body.mb-land #hud #toasts{max-width:calc(100vw - 470px)}
@@ -194,3 +194,16 @@ body.mb-land #card .wd-t{width:30px;height:30px}
 body.mb-land #card .wd-kb{position:absolute;right:18px;top:120px;width:calc(100% - 300px);max-width:400px}
 body.mb-land #card:has(.bw2-g,.cg-t,.c4-g,.dt-g,.oc-g,.wt-g,.wd-g)>.fact{display:none}
 body.mb-land #card:has(.bw2-g)>h2{text-align:left}
+/* 가로 화면: 갈래 줄 판(놀거리, 함께 등)을 넓게 펴서 한눈에 */
+body.mb-land #dk-panel{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - var(--hud-bar-h,64px) - 30px - env(safe-area-inset-bottom,0px))}
+body.mb-land #dk-panel .dk-grid{grid-template-columns:repeat(6,1fr)}
+body.mb-land #dk-panel .dk-grid>button{min-height:56px}
+/* 가로 화면: 간식 받기, 다트, 언 연못, 스카이라인, 요트, 학식 짝맞추기 */
+body.mb-land #card .ct2-cv,body.mb-land #card .dr-cv{width:auto;height:calc(100dvh - 160px)}
+body.mb-land #card .ip-g{width:min(100%,calc(100dvh - 220px));margin-left:8px}
+body.mb-land #card:has(.ip-g) .ip-pad{position:absolute;right:18px;bottom:60px;margin:0}
+body.mb-land #card .sy-g{width:min(100%,calc(100dvh - 200px))}
+body.mb-land #hud:has(#card:not([hidden])) #card:has(.yc-t,.mm-grid){width:min(700px,calc(100vw - 32px))}
+body.mb-land #card .yc-t{grid-template-columns:repeat(4,1fr)}
+body.mb-land #card .mm-grid{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))!important;max-width:none}
+body.mb-land #card:has(.ct2-cv,.dr-cv,.ip-g,.sy-g,.yc-t,.mm-grid)>.fact{display:none}

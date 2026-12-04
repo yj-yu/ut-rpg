@@ -906,6 +906,32 @@
       }
       stats.emergencyBells = eb;
     }
+    // 공유 전동 킥보드: 정문 정류장, 가까운 정류장, 시작 자리 가까운 입구 앞 인도에 두세 대씩 살짝 기울어 서 있다
+    {
+      const spots = builtStops.slice(0, 4).map(b => [b[0], b[1], 6]).concat(entrances.slice(0, LOW ? 3 : 10).filter((e, i) => i % 2 === 0).map(e => [e.x, e.z, 3.5]));
+      const COLS = ["#2fb36b", "#f0c43a", "#e0733a", "#3b8fd8"];
+      let ks = 0, grp = 0; const kmax = LOW ? 6 : MOB ? 12 : 30;
+      for (const [cx, cz, rad] of spots) {
+        if (ks >= kmax) break;
+        for (let k = 0; k < 10; k++) {
+          const a = k / 10 * 2 * PI + grp, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+          if (!free(x, z, 1) || onOther(x, z, null, .3) || bAt(x, z) || (K.streetBells || []).some(b => Math.hypot(b.x - x, b.z - z) < 2)) continue;
+          const nr = nearestRoad(x, z, 25); if (nr && nr.d < nr.half + .5) continue;
+          const yaw0 = nr ? Math.atan2(nr.ux, nr.uz) : a, n = 2 + ((grp * 7 + k) % 2), colr = COLS[(grp + k) % COLS.length], y0 = gY(x, z) + (onFoot(x, z) ? YS : FY);
+          for (let j = 0; j < n && ks < kmax; j++) {
+            const off = (j - (n - 1) / 2) * .62, W = [x + Math.sin(yaw0) * off, y0, z + Math.cos(yaw0) * off, yaw0 + PI / 2 + (j % 2 ? .12 : -.08)], tilt = [0, 0, .12];
+            put(box(.17, .05, .95), "#2b2d31", W, [0, .12, 0], tilt); put(box(.15, .015, .8), "#5a5d62", W, [0, .152, .02], tilt);
+            put(box(.18, .06, .3), colr, W, [0, .13, -.5], tilt);
+            for (const wz of [.47, -.47]) put(cyl(.1, .1, .05, 10), "#1d1e20", W, [0, .1, wz], [0, 0, PI / 2]);
+            put(box(.05, 1.0, .05), colr, W, [-.07, .65, .44], [-.12, 0, .12]); put(box(.5, .04, .04), "#2b2d31", W, [-.13, 1.14, .48], [0, 0, .12]);
+            put(box(.08, .06, .06), "#f5f5f0", W, [-.12, 1.06, .49], [0, 0, .12]);
+            ks++;
+          }
+          (K.streetScooters = K.streetScooters || []).push({ x, z, y: y0 + .6, nx: Math.sin(yaw0), nz: Math.cos(yaw0) }); grp++; break;
+        }
+      }
+      stats.scooters = ks;
+    }
 
     /* ---------- 14. 길안내 표지판: 캠퍼스 보행로 갈림목에 가까운 건물 셋(방향 화살표 + 이름) ---------- */
     {

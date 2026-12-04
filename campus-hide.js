@@ -26,7 +26,11 @@ window.KRPG.onBuilt(K => {
   function draw() {
     chip.hidden = !G.on; if (!G.on) return;
     const t = fmt(G.ends - performance.now());
-    if (G.by === me()) { chip.textContent = L(`💎 내 보물 ${t}  아직 아무도 못 찾았어요`, `💎 My treasure ${t}  nobody's found it yet`); chip.style.background = ""; return; }
+    if (G.by === me()) { // 숨긴 사람: 내 보물에 가장 가까이 온 사람과 거리(남의 자리는 원래 보이니 새 정보가 아니다)
+      const n = K.net && K.net.online ? K.net : null; let who = "", d = Infinity;
+      if (n && G.at) for (const [, p] of n.peers) if (p.position) { const e = Math.hypot(p.position.x - G.at[0], p.position.z - G.at[1]); if (e < d) { d = e; who = String(p.name || "").slice(0, 20); } }
+      chip.textContent = L(`💎 내 보물 ${t}  `, `💎 My treasure ${t}  `) + (who ? L(`가장 가까운 사람 ${who} ${Math.round(d)}m`, `closest: ${who} ${Math.round(d)} m`) : L("아직 아무도 못 찾았어요", "nobody's found it yet"));
+      chip.style.background = who && d < 8 ? "#e8453c" : who && d < 20 ? "#f08a3c" : ""; return; }
     const lv = LV[G.lvl];
     chip.textContent = L(`💎 보물 찾기 ${t}  `, `💎 Treasure hunt ${t}  `) + (lv ? lv[0] : L("느낌을 재는 중...", "Sensing...")) + (G.dir !== null ? L(`  힌트${arrow()}`, `  hint${arrow()}`) : "");
     chip.style.background = lv ? lv[1] : "";
@@ -46,11 +50,13 @@ window.KRPG.onBuilt(K => {
       const finder = String(m.name || "").slice(0, 20), hider = String(m.byName || "").slice(0, 20), o = load(); o.all++;
       if (m.id === me()) { if (o.found < 3) { o.found++; K.rpg && K.rpg.addXP(15, L("보물을 찾았다", "Found the treasure")); } K.audio?.tune?.([[784, 0, .1], [1047, 100, .1], [1319, 200, .3]]); }
       save(o);
-      stop(m.by === me() ? L(`💎 ${finder}님이 내 보물을 찾았어요!`, `💎 ${finder} found your treasure!`) : L(`💎 ${finder}님이 ${hider}님의 보물을 찾았어요!`, `💎 ${finder} found ${hider}'s treasure!`));
+      const took = G.t0 ? Math.round((performance.now() - G.t0) / 1000) : 0, tk = took ? L(` (${Math.floor(took / 60)}분 ${took % 60}초 만에)`, ` (in ${Math.floor(took / 60)}:${String(took % 60).padStart(2, "0")})`) : "";
+      stop((m.by === me() ? L(`💎 ${finder}님이 내 보물을 찾았어요!`, `💎 ${finder} found your treasure!`) : L(`💎 ${finder}님이 ${hider}님의 보물을 찾았어요!`, `💎 ${finder} found ${hider}'s treasure!`)) + tk);
       return;
     }
     if (!(m.left > 0)) return;
     Object.assign(G, { on: true, by: String(m.by || ""), name: String(m.name || "").slice(0, 20), ends: performance.now() + m.left, lvl: -1, dir: null });
+    if (m.start) { G.t0 = performance.now(); G.at = G.by === me() ? [K.player.pos.x, K.player.pos.z] : null; } else if (m.late) G.t0 = 0;
     if (m.start) {
       K.toast(G.by === me() ? L("💎 여기에 보물을 숨겼어요. 2분 동안 아무도 못 찾으면 내가 이겨요. 슬쩍 자리를 떠요!", "💎 Treasure hidden right here. Keep it safe for 2 minutes. Walk away casually!")
         : L(`💎 ${G.name}님이 근처에 보물을 숨겼어요! 뜨거워지는 쪽으로 찾아가요`, `💎 ${G.name} hid a treasure nearby! Follow the heat`));

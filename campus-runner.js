@@ -68,6 +68,7 @@
       if (o.t === "pud") { x.fillStyle = "#6fa8d6"; x.beginPath(); x.ellipse(o.x + o.w / 2, GY + 2, o.w / 2, 5, 0, 0, 6.3); x.fill(); continue; }
       x.font = (o.t === "cup" ? 18 : 24) + "px sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.fillText(ICON[o.t], o.x + o.w / 2, sy(o.y) + 2);
     }
+    G.score = meters(); if (st.best > 0 && G.score < st.best) { const fx = PX + (st.best - G.bonus) * 12 - G.dist; if (fx > -20 && fx < W + 20) { x.fillStyle = "#c0392b"; x.fillRect(fx, GY - 46, 2, 46); x.font = "16px sans-serif"; x.textAlign = "left"; x.textBaseline = "bottom"; x.fillText("🚩", fx - 2, GY - 40); x.font = "bold 11px sans-serif"; x.fillStyle = "#1a2633"; x.fillText(L(`최고 ${st.best}m`, `Best ${st.best}m`), fx + 16, GY - 30); } }
     x.font = "30px sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.save(); x.translate(PX, sy(G.y) + 2); x.scale(-1, 1); x.fillText(G.over ? "🤕" : "🏃", 0, 0); x.restore();
     x.textBaseline = "middle"; x.fillStyle = "#1a2633"; x.font = "bold 16px sans-serif"; x.fillText(`${meters()}m`, W / 2, 16);
     const clock = Math.min(59, Math.floor(meters() / 20)); x.font = "12px sans-serif"; x.textAlign = "right"; x.fillText(L(`8시 ${clock}분`, `8:${String(clock).padStart(2, "0")}`), W - 8, 16);

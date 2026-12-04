@@ -27,7 +27,7 @@
     let nb;
     if (Math.abs(c.x - top.x) < 4) { G.perfect++; nb = { x: top.x, w: Math.min(W0, top.w + (G.perfect >= 3 ? 6 : 0)), c: c.c }; K.audio?.blip?.(700 + G.perfect * 60, .05); }
     else { G.perfect = 0; nb = { x: l, w, c: c.c }; G.bits.push(c.x < l ? { x: c.x, w: l - c.x, y, vy: 0, c: c.c } : { x: r, w: c.x + c.w - r, y, vy: 0, c: c.c }); K.audio?.blip?.(420, .04); }
-    G.books.push(nb); spawn(); hud(); return nb.w;
+    G.books.push(nb); G.score = G.books.length - 1; spawn(); hud(); return nb.w;
   }
   const height = () => G ? G.books.length - 1 : 0;
   function baseY(i) { const off = Math.max(0, (G.books.length - 12)) * BH; return H - 20 - (i + 1) * BH + off; }
@@ -46,6 +46,7 @@
     x.fillStyle = "#5b4636"; x.fillRect(0, H - 20, W, 20);
     const book = (b, y) => { x.fillStyle = COL[b.c]; x.fillRect(b.x, y, b.w, BH - 2); x.fillStyle = "rgba(255,255,255,.18)"; x.fillRect(b.x, y, b.w, 3); if (b.w > 46) { x.fillStyle = "rgba(255,255,255,.85)"; x.font = "10px sans-serif"; x.textAlign = "center"; x.fillText(L(...TITLE[b.c]), b.x + b.w / 2, y + 12); } };
     G.books.forEach((b, i) => { const y = baseY(i); if (y > -BH && y < H) book(b, y); });
+    if (st.best > 0 && height() < st.best) { const by = baseY(st.best); if (by > 40 && by < H - 20) { x.save(); x.strokeStyle = "rgba(255,212,71,.8)"; x.setLineDash([6, 5]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, by); x.lineTo(W, by); x.stroke(); x.restore(); x.fillStyle = "#ffd447"; x.font = "11px sans-serif"; x.textAlign = "left"; x.fillText(L(`🏆 최고 ${st.best}권`, `🏆 Best ${st.best}`), 6, by - 4); } }
     if (G.cur) book(G.cur, baseY(G.books.length) - 30);
     G.bits.forEach(b => book(b, b.y));
     x.fillStyle = "#fff"; x.font = "bold 22px sans-serif"; x.textAlign = "center"; x.fillText(String(height()), W / 2, 34);

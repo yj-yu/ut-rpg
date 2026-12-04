@@ -106,7 +106,6 @@
     { id: "oddcolor30", icon: "🪑", t: ["색감 장인", "Eye for colour"], d: ["다른 색 의자 30개 찾기(한 판)", "Find 30 odd chairs in one run"], xp: 150, goal: 30, val: () => K.oddcolor ? K.oddcolor.state.best : 0 },
     { id: "balloonwarh", icon: "🎈", t: ["축제 물풍선 명사수", "Balloon ace"], d: ["물풍선 대전 어려움에서 3번 이기기", "Win the balloon battle on Hard 3 times"], xp: 150, goal: 3, val: () => K.balloonwar ? K.balloonwar.state.hard : 0 },
     { id: "linkup7", icon: "🎌", t: ["깃발 길 장인", "Path weaver"], d: ["깃발 길 잇기 7x7 다섯 판", "Clear 5 Flag paths boards at 7x7"], xp: 150, goal: 5, val: () => K.linkup ? K.linkup.state.hard : 0 },
-    { id: "simon15", icon: "🎼", t: ["절대 음감", "Perfect pitch"], d: ["종탑 멜로디 15음 따라 하기", "Follow 15 notes in Bell tower melody"], xp: 150, goal: 15, val: () => K.simon ? K.simon.state.best : 0 },
     { id: "mancalah", icon: "🫘", t: ["곳간 부자", "Full granary"], d: ["콩알 만칼라 어려움에서 이기기", "Beat the senior at Bean mancala on Hard"], xp: 150, goal: 1, val: () => K.mancala ? K.mancala.state.hard : 0 },
     { id: "darts250", icon: "🎯", t: ["부스 명사수", "Booth sharpshooter"], d: ["축제 다트 9발 250점", "Score 250 with 9 festival darts"], xp: 150, goal: 250, val: () => K.darts ? K.darts.state.best : 0 },
     { id: "skyline5", icon: "🏙️", t: ["스카이라인 설계사", "Skyline planner"], d: ["캠퍼스 스카이라인 5x5 다섯 판", "Solve 5 Campus skyline puzzles at 5x5"], xp: 150, goal: 5, val: () => K.skyline ? K.skyline.state.w5 : 0 },

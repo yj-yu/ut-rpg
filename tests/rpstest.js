@@ -28,6 +28,14 @@ const { chromium } = require("playwright");
     const ta = await a.page.evaluate(() => document.getElementById("toasts").innerText), tb = await b.page.evaluate(() => document.getElementById("toasts").innerText);
     console.log("a:", ta.split("\n").filter(x => x.includes("대")).join(" | "), " b:", tb.split("\n").filter(x => x.includes("대")).join(" | "));
     if (!/나래님을 이겼어요/.test(ta) || !/가람님이 이겼어요/.test(tb)) throw Error("결과가 맞지 않음");
+    // 두 번째 판: 점수 이어서 2:0이면 3판 2선승
+    await until(a.page, () => !!document.querySelector("#campus-rps")); await new Promise(r => setTimeout(r, 3200));
+    await a.page.evaluate(q => document.querySelector(q).click(), "#campus-rps .rps-row button:nth-child(1)");
+    await until(b.page, () => !!document.querySelector("#campus-rps") && window.__g.rps.score && true);
+    await new Promise(r => setTimeout(r, 400));
+    await b.page.evaluate(q => document.querySelector(q).click(), "#campus-rps .rps-row button:nth-child(2)");
+    await until(a.page, () => document.getElementById("toasts").innerText.includes("2선승"));
+    console.log("a2:", (await a.page.evaluate(() => document.getElementById("toasts").innerText)).split("\n").filter(x => x.includes("2선승")).join(" | "));
     if (a.errors.length || b.errors.length) throw Error(a.errors.concat(b.errors).join("\n"));
     ok = true; console.log("PASS rpstest");
   } catch (e) { console.log("FAIL rpstest", e); }

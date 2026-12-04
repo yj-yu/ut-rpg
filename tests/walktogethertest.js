@@ -24,6 +24,8 @@ const { chromium } = require("playwright");
     await walk(a.page, 0); await walk(b.page, 3);
     await until(a.page, () => document.getElementById("toasts").innerText.includes("나란히"), null, 30000);
     await until(a.page, () => document.getElementById("toasts").innerText.includes("200m"), null, 90000);
+    console.log("pairs", JSON.stringify(await a.page.evaluate(() => window.__g.walkTogether.pairs)));
+    if (!(Object.values(await a.page.evaluate(() => window.__g.walkTogether.pairs))[0] >= 200)) throw Error("누적 없음");
     console.log("a:", await a.page.evaluate(() => [...document.querySelectorAll("#toasts *")].map(e => e.textContent).filter(t => t.includes("👣")).slice(-1)[0]));
     if (a.errors.length || b.errors.length) throw Error(a.errors.concat(b.errors).join("\n"));
     ok = true; console.log("PASS walktogethertest");

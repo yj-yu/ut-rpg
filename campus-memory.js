@@ -22,7 +22,7 @@
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     G = { lv, cols, pairs, food: pool.slice(0, pairs), deck, up: [], done: new Set(), moves: 0, t0: performance.now(), lock: false, over: false, streak: 0, top: 0, peek: false };
     const peek = o.peek != null ? o.peek : lv === 0 && seed == null;
-    if (peek) { G.peek = G.lock = true; peekT = setTimeout(() => { if (!G) return; G.peek = G.lock = false; G.t0 = performance.now(); draw(); }, 1500); }
+    if (peek) { G.peek = G.lock = true; peekT = setTimeout(() => { if (!G || !document.querySelector("#card .mm-grid")) return; G.peek = G.lock = false; G.t0 = performance.now(); draw(); }, 1500); }
     draw(); return G;
   }
   function flip(i) {
@@ -31,7 +31,7 @@
     if (G.up.length === 2) {
       G.moves++; const [a, b] = G.up;
       if (G.deck[a] === G.deck[b]) { G.done.add(a); G.done.add(b); G.up = []; G.streak++; G.top = Math.max(G.top, G.streak); K.audio?.blip?.(760 + Math.min(G.streak, 6) * 60, .05); if (G.done.size === G.deck.length) win(); }
-      else { G.streak = 0; G.lock = true; setTimeout(() => { if (!G) return; G.up = []; G.lock = false; draw(); }, 700); }
+      else { G.streak = 0; G.lock = true; setTimeout(() => { if (!G) return; G.up = []; G.lock = false; if (document.querySelector("#card .mm-grid")) draw(); }, 700); }
     }
     draw(); return true;
   }

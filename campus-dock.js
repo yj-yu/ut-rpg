@@ -212,7 +212,9 @@
     open: cat => { setup(); open(cat); }, close,
     assign: (id, cat) => { MAP[id] = cat; const b = $("hx-" + id); if (b && grids[cat] && b.parentNode !== bar) { grids[cat].append(b); badges(); } },
     section: (cat, title, fill) => { (sections[cat] || sections.play).push([title, fill]); },
-    button: cat => catBtn[cat] || null
+    button: cat => catBtn[cat] || null,
+    // 판 안 기능 단추를 보이게(그 갈래 판을 연다). 시험과 안내 말풍선이 쓴다
+    reveal: id => { setup(); const g = $(id)?.closest(".dk-grid"); if (g && cur !== g.dataset.cat) open(g.dataset.cat); return !!g; }
   };
   const wait = () => { if (!setup()) setTimeout(wait, 400); };
   window.CampusDock = K.dock;

@@ -1,0 +1,21 @@
+name: Shared character rig regression
+on:
+  push:
+    branches: [main]
+    paths: ['player.js','combat.js','vehicles.js','tests/character-rig.cjs','.github/workflows/character-rig.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: character-rig
+  cancel-in-progress: true
+jobs:
+  rig:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check player.js && node --check combat.js && node --check vehicles.js
+      - run: node tests/character-rig.cjs

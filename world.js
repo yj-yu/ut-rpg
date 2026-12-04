@@ -159,7 +159,8 @@
       const pitched = ob && rect > .72 && (tagged ? area < 3000 : !b.in && rect > .8 && area < 420 && (b.h || 8) <= 11 && st === "villa" && r * 13 % 1 < (house ? .95 : area < 160 ? .8 : .4));
       // 6m 넘는 건물(캠퍼스 밖은 휴대폰이 아닐 때만)은 지붕 가장자리에 낮은 난간(파라펫)을 같은 벽 메시에 덧붙인다(그리기 호출 그대로)
       const para = !pitched && (b.h || 8) >= 6 && (b.in || TIER !== "low") ? (b.in ? .7 : .9) : 0, pr = cr * .8, pg = cg * .8, pb = cb * .8;
-      const cor = b.in && !pitched && TIER !== "low" && st !== "glass" && (b.h || 8) >= 6;
+      const shp = b.in && !pitched && FK.shape ? FK.shape(b) : null, eave = shp && shp.eave ? Math.min(4, +shp.eave) : 0;
+      const cor = eave > 0 || (b.in && !pitched && TIER !== "low" && st !== "glass" && (b.h || 8) >= 6);
       let run = 0;
       for (let i = 0; i < p.length; i++) {
         const a = p[i], c = p[(i + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz); if (L < .05) continue;
@@ -169,11 +170,12 @@
         const quad = [[a[0], y0, a[1], u0, v0], [c[0], top, c[1], u1, v1], [c[0], y0, c[1], u1, v0], [a[0], y0, a[1], u0, v0], [a[0], top, a[1], u0, v1], [c[0], top, c[1], u1, v1]];
         for (const q of quad) pushW(q[0], q[1], q[2], nx, nz, q[3], q[4], cr, cg, cb, si, seed);
         if (cor) { // 처마 돌림띠(코니스): 벽에서 0.28m 내민 띠, 모서리는 끝을 늘여 덮는다. 아랫면도 그려 그늘이 지게
-          const ex = .28, ox = nx * ex, oz = nz * ex, tx = dx / L * ex, tz = dz / L * ex, ya = top - .45, yb = top + .15;
+          const ex = eave || .28, ox = nx * ex, oz = nz * ex, tx = dx / L * ex, tz = dz / L * ex, ya = top - (eave ? .55 : .45), yb = top + (eave ? para + .1 : .15);
           const A = [a[0] + ox - tx, a[1] + oz - tz], C = [c[0] + ox + tx, c[1] + oz + tz];
           for (const [q, y] of [[A, ya], [C, yb], [C, ya], [A, ya], [A, yb], [C, yb]]) pushW(q[0], y, q[1], nx, nz, 0, 0, cr * .93, cg * .93, cb * .93, -1, 0);
           const a0 = [a[0] - tx, a[1] - tz], c0 = [c[0] + tx, c[1] + tz];
           for (const q of [a0, C, c0, a0, A, C]) { wp.push(q[0], ya, q[1]); wn.push(0, -1, 0); wu.push(0, 0); wc.push(cr * .6, cg * .6, cb * .6); wf.push(-1, 0); }
+          if (eave) for (const q of [a0, c0, C, a0, C, A]) { wp.push(q[0], yb, q[1]); wn.push(0, 1, 0); wu.push(0, 0); wc.push(cr * .85, cg * .85, cb * .85); wf.push(-1, 0); }
         }
         if (para) { // 바깥면과 안쪽면, 무늬 없는 벽(종류 -1)
           const t1 = top + para, out = [[a, top], [c, t1], [c, top], [a, top], [a, t1], [c, t1]];

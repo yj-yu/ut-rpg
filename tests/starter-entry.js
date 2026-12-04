@@ -1,6 +1,7 @@
 // Real input regression: keyboard E and mobile action button on the actual map.
 const assert=require("node:assert/strict");
 module.exports=async({browser,base,out})=>{
+ const failures=[];
  for(const mobile of [false,true]){
   const page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1100,height:720}});
   const errors=[],consoleErrors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text());});
@@ -11,7 +12,9 @@ module.exports=async({browser,base,out})=>{
    const info=await page.evaluate(()=>{
     const K=window.__g,V=K.vehicles,P=K.player,v=V.starter,st=window.SCHOOL.start;
     K.closeCard?.();for(const d of document.querySelectorAll("dialog[open]"))d.close();document.activeElement?.blur();
-    window.starterActs=0;window.starterKeys=0;K.on("act",()=>window.starterActs++);window.addEventListener("keydown",e=>{if(e.code==="KeyE")window.starterKeys++;},true);
+    window.starterActs=0;window.starterKeys=0;window.starterTaps=0;K.on("act",()=>window.starterActs++);window.addEventListener("keydown",e=>{if(e.code==="KeyE")window.starterKeys++;},true);
+    document.getElementById("b-act").addEventListener("click",()=>window.starterTaps++,true);
+    window.starterSnapshot=()=>{const V=K.vehicles;return{active:V.active===v,phase:V.transition?.phase,speed:v.speed,impact:!!v.impact,exit:V.exitStatus,keys:window.starterKeys,taps:window.starterTaps,acts:window.starterActs,card:document.getElementById("card").hidden,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>d.id),focus:document.activeElement?.tagName,focusId:document.activeElement?.id,jumping:P.jumping,down:K.combat.down,recovering:K.combat.recovering,prompt:V.prompt(),shuttle:K.shuttleJob.prompt(),blocked:P.blocked(P.pos.x,P.pos.z),occupied:V.occupiedAt(P.pos.x,P.pos.z),toast:document.getElementById("toasts")?.textContent};};
     const hooks=K.frameHooks.splice(0);let now=performance.now();
     window.stepStarter=n=>{for(let i=0;i<n;i++){now+=1000/30;for(const h of hooks)h(1/30,now,1/30);}K.renderer.render(K.scene,K.camera);};
     const side=v.mesh.userData.doorSide,along=v.mesh.userData.handleZ-.12,off=side*(v.spec.width/2+.72);
@@ -29,11 +32,19 @@ module.exports=async({browser,base,out})=>{
    const entered=await page.evaluate(()=>{const V=window.__g.vehicles;return {active:V.active===V.starter,phase:V.transition?.phase,prompt:V.prompt()};});
    assert(entered.active,"E/action did not enter starter: "+JSON.stringify({input,entered,errors,consoleErrors:consoleErrors.slice(0,12)}));
    await page.evaluate(()=>{window.__g.vehicles.active.speed=0;});
-   if(mobile)await page.locator("#b-act").tap();else await page.keyboard.press("e");
+   const beforeExit=await page.evaluate(()=>starterSnapshot());
+   console.log("starter before exit",mobile?"mobile":"desktop",JSON.stringify(beforeExit));
+   if(mobile)await page.locator("#b-act").tap({timeout:10000});else await page.keyboard.press("e");
+   const exitInput=await page.evaluate(()=>starterSnapshot());
+   console.log("starter exit input",mobile?"mobile":"desktop",JSON.stringify(exitInput));
    await page.evaluate(()=>stepStarter(100));
-   assert(await page.evaluate(()=>!window.__g.vehicles.active&&!window.__g.vehicles.transition),"E/action did not exit starter");
+   const afterExit=await page.evaluate(()=>starterSnapshot());
+   console.log("starter after exit",mobile?"mobile":"desktop",JSON.stringify(afterExit));
+   assert(mobile?exitInput.taps>beforeExit.taps:exitInput.keys>beforeExit.keys,"Exit input not delivered");
+   assert(!afterExit.active&&!afterExit.phase&&!afterExit.blocked&&!afterExit.occupied,"E/action did not reach a safe exit: "+JSON.stringify({beforeExit,exitInput,afterExit,errors,consoleErrors:consoleErrors.slice(0,12)}));
    assert.deepEqual(errors,[]);
    await page.screenshot({path:out+"/starter-"+(mobile?"mobile":"desktop")+".png"});
-  }catch(e){await page.screenshot({path:out+"/starter-failure-"+(mobile?"mobile":"desktop")+".png"}).catch(()=>{});throw e;}finally{await page.close();}
+  }catch(e){await page.screenshot({path:out+"/starter-failure-"+(mobile?"mobile":"desktop")+".png"}).catch(()=>{});failures.push((mobile?"mobile":"desktop")+": "+(e.stack||String(e)));}finally{await page.close();}
  }
+ assert.deepEqual(failures,[],"Independent keyboard/touch cases failed");
 };

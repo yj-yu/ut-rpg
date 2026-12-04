@@ -4,7 +4,7 @@
    학교마다 school.js 에 SCHOOL.facades 를 둘 수 있다:
      { mix: {brick:.6, ribbon:.3, glass:.1},   캠퍼스 안 건물 기본 섞기(건물 kind 별 기본값을 덮는다)
        kind: {dorm:"dorm", library:"glass"},   kind(lecture lab dorm food library club admin other)별 종류 또는 섞기
-       names: [["본관|대학본부","stone"], ["도서관","glass","#f0c060"]],  건물 이름 정규식 -> 종류(앞에서부터 처음 맞는 것), 셋째 칸은 그 건물만의 색(곱함)
+       names: [["본관|대학본부","stone"], ["도서관","glass","#f0c060"]],  건물 이름 정규식 -> 종류(앞에서부터 처음 맞는 것), 셋째 칸은 그 건물만의 색(곱함, 없으면 ""), 넷째 칸은 모양 {eave: 처마 깊이 m}. 종류를 ""로 두면 종류는 다음 규칙이 고르고 색, 모양만 준다
        tint: {brick:"#b06048"},                종류별 기본 색(정점 색, 무늬에 곱함)
        brick: "#c9a45c",                       캠퍼스 벽돌 자체 색(노란 벽돌, 밤색 벽돌처럼 곱하기로 안 되는 색). 아틀라스를 그릴 때 쓴다
        roof: "green" }                         캠퍼스 밖 평지붕 색 기본(green 초록 방수 페인트, gray)
@@ -122,7 +122,7 @@
     if (bt === "dormitory") return "dorm";
     if (bt === "greenhouse") return "glass";
     if (b.in) {
-      for (const [re, st] of F.names || []) { try { if (b.n && new RegExp(re).test(b.n)) return typeof st === "string" ? st : pick(st, ctx.r); } catch (e) {} }
+      for (const [re, st] of F.names || []) { if (!st) continue; try { if (b.n && new RegExp(re).test(b.n)) return typeof st === "string" ? st : pick(st, ctx.r); } catch (e) {} }
       const k = b.k || "other";
       if (F.kind && F.kind[k]) return pick(F.kind[k], ctx.r);
       if (k === "dorm") return pick(KIND.dorm, ctx.r);
@@ -179,5 +179,8 @@
     mat.customProgramCacheKey = () => "facade-atlas-v2";
   }
 
-  K.facadeKit = { NAMES, IDX, atlas, choose, tint, patch, floorH: st => FH[st] || 3.8, bay: st => BAY[st] || 3 };
+  // 건물 모양 옵션: names 넷째 칸 {eave: 처마 깊이 m}. 그 건물만
+  const shape = b => { const F = (window.SCHOOL && window.SCHOOL.facades) || {}; if (!b || !b.n) return null;
+    for (const e of F.names || []) { if (e[3]) try { if (new RegExp(e[0]).test(b.n)) return e[3]; } catch (er) {} } return null; };
+  K.facadeKit = { NAMES, IDX, atlas, choose, tint, shape, patch, floorH: st => FH[st] || 3.8, bay: st => BAY[st] || 3 };
 })();

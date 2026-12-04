@@ -283,7 +283,10 @@
     K.on("quest", q => toast(L(`퀘스트 완료: ${q.t}  +${q.xp} XP`, `Quest complete: ${q.t}  +${q.xp} XP`), true));
     K.on("act", () => {
       if (!$("card").hidden) return closeCard();
-      if (K.combat.down || K.combat.recovering || K.seaInteract?.()) return;
+      if (K.combat.down || K.combat.recovering) return;
+      // A driver of a non-shuttle vehicle must be able to exit, even next to a shuttle desk.
+      if (K.vehicles.active && K.vehicles.active.type!=="shuttle" && K.vehicles.interact()) return;
+      if (K.seaInteract?.()) return;
       // A nearby vacant starter car takes priority over a nearby shuttle desk.
       // Keep assigned shuttle boarding/service actions otherwise unchanged.
       if (K.vehicles.starterNearby?.() && K.vehicles.interact()) return;
@@ -309,7 +312,9 @@
           if (shift.querySelector("strong").textContent!==status[0]) shift.querySelector("strong").textContent=status[0];
           if (shift.lastElementChild.textContent!==status[1]) shift.lastElementChild.textContent=status[1];
         }
-        let msg = K.seaPrompt?.() || (K.vehicles.starterNearby?.() && K.vehicles.prompt()) || K.shuttleJob.prompt() || K.vehicles.prompt();
+        const drivingNonShuttle=K.vehicles.active && K.vehicles.active.type!=="shuttle";
+        let msg = drivingNonShuttle ? K.vehicles.prompt() :
+          K.seaPrompt?.() || (K.vehicles.starterNearby?.() && K.vehicles.prompt()) || K.shuttleJob.prompt() || K.vehicles.prompt();
         if (!msg && near) {
           const b = near.b;
           msg = ((I18N.lang === "en" && b.en) || b.n || b.d || b.address || L("건물", "Building")) +

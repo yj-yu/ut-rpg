@@ -32,7 +32,8 @@
       body: sculpt([[-.32,.01,.01],[-.30,.175,.115],[-.22,.18,.125],[-.10,.175,.125],[.03,.19,.135],[.18,.222,.15],[.31,.239,.137],[.39,.20,.11],[.43,.09,.075],[.45,.001,.001]],28,cloth),
       head: sculpt([[-.17,.001,.001,.025],[-.145,.065,.075,.025],[-.105,.098,.096,.015],[-.045,.119,.116,.004],[.025,.124,.122,-.005],[.095,.119,.112,-.013],[.145,.09,.088,-.014],[.174,.001,.001,-.015]],32),
       hair: sculpt([[-.075,.108,.105,-.025],[-.035,.126,.125,-.014],[.04,.132,.131,-.009],[.105,.123,.115,-.013],[.153,.087,.085,-.02],[.18,.001,.001,-.022]],32),
-      legSegment: sculpt([[-.24,.001,.001],[-.21,.068,.073],[-.14,.082,.085],[0,.085,.094],[.12,.094,.103],[.20,.089,.09],[.24,.001,.001]],20,cloth),
+      pelvis: sculpt([[-.13,.10,.082],[-.10,.188,.109],[-.04,.213,.126],[.045,.207,.13],[.10,.175,.115],[.13,.095,.075]],20,cloth),
+      legSegment: sculpt([[-.245,.001,.001],[-.225,.051,.058],[-.175,.077,.080],[-.105,.081,.084],[0,.085,.092],[.10,.093,.101],[.175,.093,.099],[.225,.058,.065],[.245,.001,.001]],20,cloth),
       sleeve: sculpt([[-.235,.001,.001],[-.21,.071,.075],[-.12,.076,.082],[.02,.085,.088],[.12,.094,.092],[.19,.079,.079],[.23,.001,.001]],20,cloth),
       cuff: sculpt([[-.205,.001,.001],[-.18,.053,.055],[-.11,.059,.063],[.015,.07,.07],[.12,.071,.071],[.17,.001,.001]],20,cloth),
       bag: sculpt([[-.23,.001,.001],[-.215,.145,.075],[-.16,.176,.095],[.12,.176,.10],[.20,.145,.082],[.235,.001,.001]],24,cloth),
@@ -57,14 +58,15 @@
       const body = part("body", jacket); body.position.y = 1.0; body.scale.set(1, 1.18, 1);
       const head = part("head", "#f1c9a5"); head.position.y = 1.65; head.scale.set(1,1,1);
       const hair = part("hair", "#1d1d22"); hair.position.y = 1.69; hair.scale.set(1,1,1);
-      const legL = new T.Group(); legL.position.set(-.115, .36, 0);
-      const hip = new T.Group(); hip.name = "hip"; hip.position.y = .39;
+      const legL = new T.Group(); legL.name="left-hip-pivot"; legL.position.set(-.115, .75, 0);
+      const hip = new T.Group(); hip.name = "hip"; hip.position.y = 0;
       const thigh = part("legSegment", "#2b3240"); thigh.position.y = -.175;
       const knee = new T.Group(); knee.name = "knee"; knee.position.y = -.35;
       const shin=thigh.clone(); shin.scale.set(.86,1,.86); knee.add(shin);
-      const shoe=part("shoe","#26292e");shoe.position.set(0,-.35,.035);knee.add(shoe);
+      const ankle=new T.Group();ankle.name="ankle";ankle.position.y=-.35;
+      const shoe=part("shoe","#26292e");shoe.position.set(0,0,.035);ankle.add(shoe);knee.add(ankle);
       hip.add(thigh, knee); legL.add(hip);
-      const legR = legL.clone(); legR.position.x = .115;
+      const legR = legL.clone(); legR.name="right-hip-pivot";legR.position.x = .115;
       const bag = part("bag", "#e8e3d5"); bag.position.set(0, 1.08, -.23);
       const armL = new T.Group();
       armL.position.set(-.245, 1.39, 0); armL.rotation.order = "YXZ";
@@ -100,28 +102,73 @@
       }
       detail(torso,"#252c34",0,.755,.015,.177,.052,.118);
       detail(torso,"#d4d8d9",-.10,1.28,.139,.035,.023,.010);
-      const figure = new T.Group(); figure.add(torso, legL, legR); g.add(figure);
+      const pelvis=part("pelvis","#2b3240");pelvis.name="pelvis";pelvis.position.y=.75;
+      const figure = new T.Group(); figure.add(pelvis,torso, legL, legR); g.add(figure);
       g.userData = { legL, legR, body, bag, armL, armR, torso, figure,
-        hips: [hip, legR.getObjectByName("hip")], knees: [knee, legR.getObjectByName("knee")], hipRestY:.39, legLink:.35,
+        hips: [hip, legR.getObjectByName("hip")], knees: [knee, legR.getObjectByName("knee")], ankles:[ankle,legR.getObjectByName("ankle")], pelvis, rigVersion:2, legRestY:.75, hipRestY:0, legLink:.35,
         elbowL: elbow, elbowR: armR.getObjectByName("elbow") };
       g.traverse(o => { if (o.isMesh) o.castShadow = true; });
       return g;
     }
     K.makeStudent = makeStudent;
-    // Visual animation only; preserve collision root and vehicle choreography.
+    // All poses use the pelvis at .75m, never a pivot below the hip.
+    // Preserve the public rig names consumed by vehicles, combat and network peers.
+    K.resetHumanPose = mesh => {
+      const r=mesh.userData;if(r?.rigVersion!==2)return false;
+      r.figure.position.set(0,0,0);r.torso.position.set(0,0,0);r.torso.rotation.set(0,0,0);
+      r.body.position.y=1;r.body.scale.y=1.18;
+      for(const [i,leg] of [r.legL,r.legR].entries()){
+        leg.position.set(i?.115:-.115,r.legRestY,0);leg.rotation.set(0,0,0);
+        r.hips[i].position.set(0,0,0);r.hips[i].rotation.set(0,0,0);
+        r.knees[i].rotation.set(0,0,0);r.ankles[i].rotation.set(0,0,0);
+      }
+      return true;
+    };
+    // Pivot the torso at the waist while retaining the original absolute mesh coordinates.
+    function leanAtWaist(r,pitch,twist=0){
+      r.torso.rotation.set(pitch,twist,0,"YXZ");
+      r.torso.position.set(0,.75*(1-Math.cos(pitch)),-.75*Math.sin(pitch));
+      r.torso.position.x=r.torso.position.z*Math.sin(twist);
+      r.torso.position.z*=Math.cos(twist);
+    }
+    K.humanSeatPose=(mesh,knee,stride=0)=>{
+      if(!K.resetHumanPose(mesh))return false;
+      const r=mesh.userData,t=Math.max(0,Math.min(1,knee/1.2));
+      r.figure.position.y=-.36*t;
+      r.legL.rotation.x=-1.05*t+stride;r.legR.rotation.x=-1.05*t-stride;
+      for(let i=0;i<2;i++){r.knees[i].rotation.x=1.35*t;r.ankles[i].rotation.x=-(i?r.legR:r.legL).rotation.x-r.knees[i].rotation.x;}
+      leanAtWaist(r,.10*t);return true;
+    };
+    // Two-link leg IK, with alternating stance/swing phases and ankle counterrotation.
+    // The root remains at the simulation position; the existing fast traversal speeds
+    // are unchanged. This reduces float/sliding but is not world-space foot locking.
     K.humanGait = (mesh, phase, run, air, amount) => {
-      const r=mesh.userData;if(!r?.hips||!r?.knees)return;
-      const m=Math.max(0,Math.min(1,amount)),s=Math.sin(phase),c=Math.cos(phase);
-      const a=(run?.78:.48)*m;
-      r.legL.rotation.x=-s*a;r.legR.rotation.x=s*a;
-      for(let i=0;i<2;i++){const wave=i?s:-s;r.knees[i].rotation.x=(.10+Math.max(0,wave)*(.62+(run?.35:0)))*m;}
-      r.torso.rotation.x=(run?.19:.045)*m;
-      r.torso.rotation.y=.075*s*m;
-      r.torso.position.y=(.012+.020*Math.abs(c))*m + (1-m)*.006*Math.sin(performance.now()*.0025);
-      r.armL.rotation.x=s*a*.85;r.armR.rotation.x=-s*a*.85;
-      r.elbowL.rotation.x=-(run?.95:.25)*m;r.elbowR.rotation.x=-(run?.95:.25)*m;
-      r.armL.rotation.z=.055;r.armR.rotation.z=-.055;
-      if(air){r.legL.rotation.x=-.55;r.legR.rotation.x=-.28;r.knees[0].rotation.x=.85;r.knees[1].rotation.x=.55;r.torso.rotation.x=.13;r.torso.rotation.y=0;r.torso.position.y=0;r.armL.rotation.x=-.42;r.armR.rotation.x=-.30;r.elbowL.rotation.x=-.65;r.elbowR.rotation.x=-.65;}
+      if(!K.resetHumanPose(mesh))return;
+      const r=mesh.userData,m=Math.max(0,Math.min(1,amount)),s=Math.sin(phase);
+      const L=r.legLink,reach=2*L-.002,stride=(run?.30:.205)*m;
+      const lower=(run?.087:.052)*m;
+      r.figure.position.y=-lower+ .012*m*(1-Math.abs(Math.cos(phase)));
+      leanAtWaist(r,(run?.14:.035)*m,.045*s*m);
+      for(let i=0;i<2;i++){
+        const cycle=((phase/(Math.PI*2)+i*.5)%1+1)%1;
+        const stance=cycle<.58,u=stance?cycle/.58:(cycle-.58)/.42;
+        const t=stance?u:u*u*(3-2*u);
+        const z=stride*(stance?1-2*t:-1+2*t);
+        const lift=stance?0:Math.sin(Math.PI*u)*(run?.20:.115)*m;
+        const down=Math.max(.12,.75+r.figure.position.y-.052-lift);
+        const d=Math.min(reach,Math.hypot(z,down));
+        const thigh=-Math.atan2(z,down)-Math.acos(Math.max(-1,Math.min(1,d/(2*L))));
+        const knee=2*Math.acos(Math.max(-1,Math.min(1,d/(2*L))));
+        const leg=i?r.legR:r.legL;leg.rotation.x=thigh;
+        r.knees[i].rotation.x=knee;
+        r.ankles[i].rotation.x=-thigh-knee+(stance?0:.12*Math.sin(Math.PI*u)*m);
+      }
+      // Arms counter-swing with the legs, relaxed at idle.
+      r.armL.rotation.x=.58*s*m*(run?1.1:.72);r.armR.rotation.x=-r.armL.rotation.x;
+      r.elbowL.rotation.x=r.elbowR.rotation.x=-(run?.85:.22)*m;
+      r.armL.rotation.z=.04;r.armR.rotation.z=-.04;
+      if(air){r.figure.position.y=0;r.legL.rotation.x=-.48;r.legR.rotation.x=-.22;r.knees[0].rotation.x=.84;r.knees[1].rotation.x=.55;
+        r.ankles[0].rotation.x=-.36;r.ankles[1].rotation.x=-.33;leanAtWaist(r,.10);r.armL.rotation.x=-.40;r.armR.rotation.x=-.28;r.elbowL.rotation.x=r.elbowR.rotation.x=-.65;}
     };
     K.setStudentJacket = (mesh, color) => {
       const previous = mesh.userData.body?.material;
@@ -208,7 +255,7 @@
       if(P.jumping || document.querySelector("dialog[open]")) return;
       if(K.waterbirds?.possessed){ if(card.hidden) K.waterbirds.beginSiege(); else K.emit("close"); }
       else if(card.hidden && !K.combat.down && !K.combat.recovering &&
-        (K.vehicles?.starterNearby?.() || (K.vehicles?.starter && K.vehicles.active===K.vehicles.starter)) &&
+        (K.vehicles?.starterNearby?.() || (K.vehicles?.active && K.vehicles.active.type!=="shuttle")) &&
         K.vehicles.interact()) return;
       else K.emit("act");
     }

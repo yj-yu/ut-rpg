@@ -903,6 +903,23 @@
           return p;
         }
       }
+      // A nearby traffic vehicle can occupy the first standing point after
+      // boarding. Try a short, unobstructed lateral step, never through a wall,
+      // another vehicle, water or a steep height change.
+      for (const shift of [0,-.8,.8,-1.6]) {
+        for (const side of [v.mesh.userData.doorSide,-v.mesh.userData.doorSide]) {
+          let clear=true, previousY=v.mesh.position.y;
+          for (const gap of [.35,.65,.95,1.25,1.55]) {
+            const p=door(v,side,gap,shift);
+            const y=K.walkHeightAt(p.x,p.z);
+            if (P.blocked(p.x,p.z) || fleet.some(o=>o!==v && contains(o,p.x,p.z,.36)) ||
+                Math.abs(y-previousY)>.45 || Math.abs(y-v.mesh.position.y)>.8) { clear=false; break; }
+            previousY=y;
+            if (gap>=1.25 && !contains(v,p.x,p.z,.36)) return p;
+          }
+          if (!clear) continue;
+        }
+      }
       return null;
     }
     function nearest() {
@@ -1046,6 +1063,7 @@
       if (rig.armL) rig.armL.rotation.x=-arms+stride*.5;
       if (rig.armR) rig.armR.rotation.x=-arms-stride*.5;
       const seated=clamp(knee/1.20,0,1);
+      if(K.humanSeatPose?.(mesh,knee,stride))return;
       if (rig.legL && rig.legR) {
         rig.legL.rotation.x=-knee+stride; rig.legR.rotation.x=-knee-stride;
         rig.legL.position.y=rig.legR.position.y=.36+.70*seated;
@@ -1124,8 +1142,10 @@
               P.mesh.visible=false; P.mesh.rotation.set(0,v.yaw,0,"YXZ");
               const rig=P.mesh.userData;
               for (const joint of [rig.armL,rig.armR,rig.legL,rig.legR]) if (joint) joint.rotation.x=0;
-              if (rig.legL && rig.legR) rig.legL.position.y=rig.legR.position.y=.36;
-              if (rig.body) { rig.body.position.y=1; rig.body.scale.y=1; }
+              if(!K.resetHumanPose?.(P.mesh)){
+                if (rig.legL && rig.legR) rig.legL.position.y=rig.legR.position.y=.36;
+                if (rig.body) { rig.body.position.y=1; rig.body.scale.y=1; }
+              }
               if (t.bus) v.occupant.children[0].material=driverJacket;
               v.occupant.visible=true;
               setPhase("close",t.bus ? shuttleDoorTime : .38);
@@ -1172,16 +1192,21 @@
       else P.respawn();
       P.mesh.position.copy(P.pos);
     }
+    let exitStatus=null;
     function interact() {
       if (pendingClaim) return true;
       if (transition || K.combat.recovering) return true;
       if (passenger) { exitCab(); return true; }
       if (active) {
-        if (active.speed || active.alt || active.type==="shuttle" || active.modelId==="roadster") { beginExit(active); return true; }
+        exitStatus={model:active.modelId,speed:active.speed,alt:active.alt,outcome:"requested"};
+        if (active.speed || active.alt || active.type==="shuttle" || active.modelId==="roadster") {
+          beginExit(active); exitStatus.outcome=transition?.exiting ? "animated" : "blocked"; return true;
+        }
         const p=landing(active);
-        if (!p) { K.toast?.(L("문을 열 공간이 필요합니다.","Leave room to open a door.")); return true; }
+        if (!p) { exitStatus.outcome="blocked"; K.toast?.(L("문을 열 공간이 필요합니다.","Leave room to open a door.")); return true; }
         active.occupant.visible=false; active.mode=active.hp ? "parked" : "wreck"; active.speed=0; active=null;
-        P.pos.set(p.x,K.walkHeightAt(p.x,p.z),p.z); P.speed=0; return true;
+        P.pos.set(p.x,K.walkHeightAt(p.x,p.z),p.z); P.speed=0;
+        P.mesh.visible=true; P.mesh.position.copy(P.pos); exitStatus.outcome="landed"; return true;
       }
       const v=nearest();
       if (!v) return false;
@@ -1519,7 +1544,7 @@
       v.speed=speed; collide(v,v.x,v.z,v.yaw,o,true); v.speed=previous;
     }
     K.vehicles={ cloneModel, setCabRiders, exitCab, clonePatrol: () => cloneModel("ioniq5police"), setSpecial, poseSpecial, setSharedCondition, resumeAmbientCar, reportedCrash, hurtSharedCar:(v,n)=>loseCondition(v,n,0,1), bodyPoint, hitBody, birdImpact, fleet, shuttle, shuttles, stops, get active() { return active || passenger; }, get passenger() { return passenger; }, get transition() { return transition; },
-      starter, starterNearby, get entryStatus(){return entryStatus;}, prompt, interact, animateEntry, drive, occupiedAt, update, createPatrol, movePatrol, removePatrol, releasePlayer,
+      starter, starterNearby, get entryStatus(){return entryStatus;}, get exitStatus(){return exitStatus;}, prompt, interact, animateEntry, drive, occupiedAt, update, createPatrol, movePatrol, removePatrol, releasePlayer,
       dispatchShuttle, shuttleDoorTime, setDoorOpen, canOpenDoor: v=>canOpen(v,v.mesh.userData.doorSide) };
     // If an abandoned car occupies a lane, move out and rejoin gradually.
     // A manoeuvre is checked against the mapped carriageway before it starts.

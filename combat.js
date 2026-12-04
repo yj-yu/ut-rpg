@@ -59,6 +59,7 @@
         rig.legL.position.z = rig.legR.position.z = landing.legZ;
         rig.legL.rotation.x = rig.legR.rotation.x = 0;
       }
+      K.resetHumanPose?.(mesh);
       landing = null;
     }
 
@@ -78,7 +79,7 @@
         swing = 0;
         const leg = P.mesh.userData.legL;
         landing = { time: 0, duration: hp ? .8 + impact * .72 : .32,
-          distance: hp ? .8 + impact * 1.75 : .55, legY: leg?.position.y ?? .36, legZ: leg?.position.z ?? 0 };
+          distance: hp ? .8 + impact * 1.75 : .55, legY: P.mesh.userData.legRestY ?? leg?.position.y ?? .36, legZ: leg?.position.z ?? 0 };
       }
       return damage;
     }
@@ -109,10 +110,11 @@
         armPose(mesh, -1.72 * tuck, -1.95 * tuck);
         const rig = mesh.userData;
         if (rig.legL && rig.legR) {
-          rig.legL.position.y = rig.legR.position.y = move.legY + .55 * tuck;
+          if(rig.rigVersion===2){K.humanSeatPose(mesh,1.2*tuck);rig.legL.rotation.x=-1.38*tuck;rig.legR.rotation.x=-1.16*tuck;}
+          else {rig.legL.position.y = rig.legR.position.y = move.legY + .55 * tuck;
           rig.legL.position.z = rig.legR.position.z = move.legZ + .31 * tuck;
           rig.legL.rotation.x = -1.38 * tuck;
-          rig.legR.rotation.x = -1.16 * tuck;
+          rig.legR.rotation.x = -1.16 * tuck;}
         }
       }
       if (t === 1) finishLanding();
@@ -481,6 +483,7 @@
     function resetPunchPose(mesh) {
       const {figure, torso, armL, armR, elbowL, elbowR, hips, knees} = mesh.userData;
       if (!torso) return;
+      K.resetHumanPose?.(mesh);
       figure.position.z = 0; figure.position.y = 0;
       torso.position.set(0, 0, 0); torso.rotation.set(0,0,0);
       armL.rotation.y = armR.rotation.y = armL.rotation.z = armR.rotation.z = elbowL.rotation.x = elbowR.rotation.x = 0;
@@ -509,6 +512,7 @@
       const step = Math.min(.41, Math.max(0, distance - .66 - Math.min(radius, .32) + .18 * low)) * k;
       rig.figure.position.z = step / mesh.scale.z;
       if (low > 0) {
+        if(rig.rigVersion===2){rig.figure.position.y=-.23*low*k;rig.torso.position.set(0,.75*(1-Math.cos(lean)),-.75*Math.sin(lean));}
         // Bend both knees and leave the rear foot behind the lowered torso.
         const bend = low * k;
         for (let i = 0; i < rig.hips.length; i++) {
@@ -516,8 +520,9 @@
           const shin = (front ? .32 : 1.45) * bend, hip = rig.hips[i];
           hip.rotation.x = thigh;
           rig.knees[i].rotation.x = shin - thigh;
-          hip.position.y = (rig.hipRestY ?? .25) + (rig.legLink ?? .25) * (Math.cos(thigh) + Math.cos(shin) - 2);
-          hip.position.z = (front ? .04 : -.24) * bend;
+          if(rig.rigVersion===2){rig.ankles[i].rotation.x=-shin;}
+          else {hip.position.y = (rig.hipRestY ?? .25) + (rig.legLink ?? .25) * (Math.cos(thigh) + Math.cos(shin) - 2);
+          hip.position.z = (front ? .04 : -.24) * bend;}
         }
       }
       if (position) {

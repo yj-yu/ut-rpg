@@ -36,6 +36,7 @@
     { id: "g2048", ev: "g2048", goal: 1, i: "📚", t: ["학점 쌓기 한 학기", "Finish a Grade stack game"] },
     { id: "cook", ev: "cook", goal: 1, i: "🍛", t: ["학식 배식 한 판", "Work a cafeteria shift"] },
     { id: "dig", ev: "dig", goal: 2, i: "🧲", t: ["탐지기로 두 번 파내기", "Dig up 2 finds with the detector"] },
+    { id: "rope", ev: "rope", goal: 1, i: "🪢", t: ["줄넘기 한 판", "Play jump rope"] },
     { id: "hoop", ev: "hoop", goal: 3, i: "🏀", t: ["농구 골대에 세 골", "Sink three baskets"] },
     { id: "harvest", ev: "harvest", goal: 1, i: "🌱", t: ["텃밭에서 한 번 거두기", "Harvest from the garden"] },
     { id: "riddle", ev: "riddle", goal: 2, i: "🗺️", t: ["수수께끼 두 개", "Solve 2 map riddles"] },

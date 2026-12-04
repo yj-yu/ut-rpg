@@ -67,6 +67,7 @@ window.KRPG.onBuilt(K => {
 
   function emote(i) {
     bubble("me", "emote", i); K.audio?.blip(900 + i * 60, .06, "sine", .05);
+    K.emit("emoteSent", i);
     const n = net(); if (n) { n.social({ kind: "emote", e: i }); wave("me", i); if (i === 0) greetGuests(); }
     if (n && n.peers.size && !save.hello) { save.hello = 1; store(); K.rpg?.addXP(10, L("첫 인사", "First hello")); }
     close();

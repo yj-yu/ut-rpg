@@ -8,7 +8,7 @@
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".funlv";
   // 놀이 id: [단계 수, 이겼는지 판단]
   const W = e => e && e.win, ALL = () => true;
-  const GAMES = { balloonwar: [3, W], connect4: [3, W], dots: [3, W], reversi: [3, W], mancala: [3, W], hanoi: [3, ALL], peg: [2, e => e && e.left === 1], icepath: [3, ALL], lightsout: [3, ALL], linkup: [3, ALL], maze: [3, ALL], skyline: [2, ALL], sudoku: [3, ALL], tiles: [3, ALL], watersort: [3, ALL], wires: [3, ALL], memory: [3, ALL] };
+  const GAMES = { balloonwar: [3, W], connect4: [3, W], dots: [3, W], reversi: [3, W], mancala: [3, W], hanoi: [3, ALL], peg: [2, e => e && e.left === 1], icepath: [3, ALL], lightsout: [3, ALL], linkup: [3, ALL], maze: [3, ALL], skyline: [2, ALL], sudoku: [3, ALL], tiles: [3, ALL], watersort: [3, ALL], wires: [3, ALL], memory: [3, ALL], sweeper: [3, W] };
   let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const rec = id => st[id] = st[id] || { last: null, beat: [], next: null };

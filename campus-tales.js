@@ -2,7 +2,9 @@
    tales.json: {
      "trails": [{ "id", "icon", "n", "intro", "xp", "steps": [{ "at": 자리, "n": 장소 이름, "t": 도착하면 나오는 이야기 }],
                   "quiz": { "q", "o": [보기], "a": 정답 번호(0부터) }, "en": { "n", "intro" } }],
-     "finds":  [{ "id", "icon", "n", "d": 설명, "at": 자리, "en": { "n", "d" } }]
+     "finds":  [{ "id", "icon", "n", "d": 설명, "at": 자리, "en": { "n", "d" } }],
+     "folks":  [{ "id", "icon", "n": 이름, "role": 한 줄 소개, "at": 자리, "lines": [대사 3~5줄], "trail": 이어 줄 이야기 길 id(선택), "find": 귀띔할 명물 id(선택),
+                  "en": { "n", "role", "lines" } }]   이야기 사람: 그 자리에 서 있는 지어낸 인물(실존 인물 금지). 가까이 가면 말을 건다.
    }
    자리(at): {"near":"건물 이름 정규식"} | {"area":"OSM 면 이름 정규식"} | {"poi":"OSM 점 이름 정규식"} | {"spot":"roles.json 명소 id"} | {"c":[x,z]}. 여러 개를 주면 앞에서부터 찾는다.
    못 찾은 자리는 건너뛴다(지도가 바뀌어도 깨지지 않게). 이야기 길은 한 번에 하나, 다음 장소에 빛기둥과 미니맵 별(보라). 명물은 작은 보석으로 떠 있고 가까이 가면 줍는다.
@@ -14,10 +16,10 @@
   const K = window.KRPG; if (!K) return;
   const L = (a, b) => I18N.L(a, b), SID = window.SCHOOL.id, KEY = SID + ".tales.v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let S = { step: {}, done: {}, act: null, found: {} };
+  let S = { step: {}, done: {}, act: null, found: {}, met: {} };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  let DATA = null, TR = [], FD = [], beam = null, gems = null, gemList = [], tick = 0, busy = false;
+  let DATA = null, TR = [], FD = [], FK = [], beam = null, gems = null, gemList = [], folkMesh = [], tick = 0, busy = false, lastFolk = null;
   const card = () => document.getElementById("card");
 
   // 자리 찾기
@@ -70,6 +72,8 @@
       DATA = I18N.data(j);
       TR = (DATA.trails || []).map(t => Object.assign({}, t, { pts: (t.steps || []).map(s => Object.assign({ p: place(s.at, t.id) }, s)).filter(s => s.p) })).filter(t => t.pts.length);
       FD = (DATA.finds || []).map(f => Object.assign({}, f, { c: findSpot(f) })).filter(f => f.c);
+      FK = (DATA.folks || []).filter(f => f.id && Array.isArray(f.lines) && f.lines.length).map(f => Object.assign({}, f, { c: findSpot(Object.assign({}, f, { id: "folk-" + f.id })) })).filter(f => f.c);
+      S.met = S.met || {};
       build(); hook();
     }).catch(e => console.warn("tales", e));
   }
@@ -84,6 +88,7 @@
       gems = new T.InstancedMesh(new T.OctahedronGeometry(.55, 0), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .55, roughness: .3, metalness: .2 }), FD.length);
       gems.frustumCulled = false; K.scene.add(gems); placeGems(0);
     }
+    if (FK.length) buildFolks(T);
   }
   const M4 = () => new window.THREE.Matrix4();
   function placeGems(t) {
@@ -95,6 +100,54 @@
       m.compose(new T.Vector3(f.c[0], gy(f.c[0], f.c[1]) + 1.3 + Math.sin(t * 2 + i) * .18, f.c[1]), q, s); gems.setMatrixAt(i, m);
     });
     gems.count = gemList.length; gems.instanceMatrix.needsUpdate = true;
+  }
+
+  // 이야기 사람: 몸, 머리, 모자, 머리 위 말풍선 표시. 부품마다 InstancedMesh 하나(그리기 호출 넷)
+  function buildFolks(T) {
+    const n = FK.length, jack = ["#5b6fa8", "#a8664f", "#4f8a74", "#9a7ab8", "#b8944f", "#6a8aa0"], hats = [window.SCHOOL.colors?.main || "#335", window.SCHOOL.colors?.accent || "#fc4"];
+    const mk = (g, m) => { const o = new T.InstancedMesh(g, m, n); o.frustumCulled = false; K.scene.add(o); folkMesh.push(o); return o; };
+    const body = mk(new T.CylinderGeometry(.26, .34, 1.15, 8), new T.MeshStandardMaterial({ roughness: .8 }));
+    const head = mk(new T.SphereGeometry(.22, 10, 8), new T.MeshStandardMaterial({ color: "#e9c4a0", roughness: .7 }));
+    const hat = mk(new T.CylinderGeometry(.24, .26, .12, 10), new T.MeshStandardMaterial({ roughness: .6 }));
+    const mark = mk(new T.SphereGeometry(.2, 8, 6), new T.MeshBasicMaterial({ color: "#ffd54a" }));
+    const m = new T.Matrix4(), q = new T.Quaternion(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0);
+    FK.forEach((f, i) => {
+      const y = gy(f.c[0], f.c[1]); q.setFromAxisAngle(up, (hash(f.id) % 628) / 100);
+      m.compose(new T.Vector3(f.c[0], y + .62, f.c[1]), q, one); body.setMatrixAt(i, m); body.setColorAt(i, new T.Color(jack[hash(f.id) % jack.length]));
+      m.compose(new T.Vector3(f.c[0], y + 1.42, f.c[1]), q, one); head.setMatrixAt(i, m);
+      m.compose(new T.Vector3(f.c[0], y + 1.62, f.c[1]), q, one); hat.setMatrixAt(i, m); hat.setColorAt(i, new T.Color(hats[i % 2]));
+      f.y = y;
+    });
+    for (const o of folkMesh) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    placeMarks(0);
+  }
+  function placeMarks(t) {
+    const mark = folkMesh[3]; if (!mark) return;
+    const T = window.THREE, m = new T.Matrix4(), q = new T.Quaternion();
+    FK.forEach((f, i) => { const s = S.met[f.id] ? 0.001 : 1; m.compose(new T.Vector3(f.c[0], f.y + 2.15 + Math.sin(t * 2.5 + i) * .1, f.c[1]), q, new T.Vector3(s, s, s)); mark.setMatrixAt(i, m); });
+    mark.instanceMatrix.needsUpdate = true;
+  }
+  function talkFolk(f) {
+    busy = true; let k = 0;
+    const first = !S.met[f.id];
+    const step = () => {
+      const last = k >= f.lines.length - 1, btns = [];
+      if (!last) btns.push([L("다음", "Next"), () => { k++; step(); }]);
+      else {
+        const t = f.trail && trail(f.trail);
+        if (t && !S.done[t.id] && S.act !== t.id) btns.push([L(`"${t.n}" 걸어 보기`, `Walk "${t.n}"`), () => { busy = false; start(t.id); }]);
+        btns.push([L("고마워요", "Thanks"), () => { busy = false; K.closeCard(); }]);
+      }
+      const fd = last && f.find && FD.find(x => x.id === f.find && !S.found[x.id]);
+      const hint = fd ? `\n\n💡 ${esc(L(`반짝이는 ${fd.n}, 이 근처 어딘가에 있대요.`, `Somewhere near here: a sparkling ${fd.n}.`))}` : "";
+      show(`${f.icon || "🙂"} ${f.n}`, (k === 0 && f.role ? `<i style="opacity:.75">${esc(f.role)}</i>\n` : "") + esc(f.lines[k]) + hint, btns);
+    };
+    step();
+    if (first) {
+      S.met[f.id] = Date.now(); save(); placeMarks(performance.now() / 1000);
+      K.rpg && K.rpg.addXP(15, f.n); K.emit("talefolk", { id: f.id });
+      if (K.achieve && K.achieve.count) try { K.achieve.count("talefolk", 1); } catch (e) {}
+    }
   }
 
   const trail = id => TR.find(t => t.id === id);
@@ -173,6 +226,12 @@
       for (const f of FD) h += S.found[f.id] ? `<span title="${esc(f.d || "")}" style="padding:3px 8px;border-radius:10px;background:rgba(180,140,255,.18)">${esc((f.icon || "💎") + " " + f.n)}</span>` : `<span style="padding:3px 8px;border-radius:10px;background:rgba(127,127,127,.15);opacity:.7">❔ ${esc(L("반짝이는 걸 찾아보세요", "Look for a sparkle"))}</span>`;
       h += `</div>`;
     }
+    if (FK.length) {
+      const nm = FK.filter(f => S.met[f.id]).length;
+      h += `<div style="font-weight:600;margin:10px 0 4px">${esc(L("만난 이야기 사람", "Story folks met"))} ${nm}/${FK.length}</div><div style="display:flex;flex-wrap:wrap;gap:6px">`;
+      for (const f of FK) h += S.met[f.id] ? `<span style="padding:3px 8px;border-radius:10px;background:rgba(255,213,74,.18)">${esc((f.icon || "🙂") + " " + f.n)}</span>` : `<span style="padding:3px 8px;border-radius:10px;background:rgba(127,127,127,.15);opacity:.7">❔ ${esc(L("머리 위 노란 점을 찾아보세요", "Look for a yellow dot overhead"))}</span>`;
+      h += `</div>`;
+    }
     h += `<div class="row"><button id="tl-close">${esc(L("닫기", "Close"))}</button></div>`;
     c.innerHTML = h;
     const list = c.querySelector(".tl-list");
@@ -191,11 +250,12 @@
     if (K.fun && K.fun.add) K.fun.add({ id: "tales", icon: "📜", cat: "out", t: L("우리 학교 이야기", "Campus stories"), d: L("전설과 전통 따라 걷기, 학교 명물 찾기", "Walk legends and traditions, collect campus finds"),
       badge: () => { const n = TR.filter(t => S.done[t.id]).length; return S.act ? L("걷는 중", "On a trail") : n >= TR.length ? "✓" : `${n}/${TR.length}`; }, fn: open });
     (K.helpLines = K.helpLines || []).push(L("🎮 놀거리의 📜 우리 학교 이야기: 학교 전설과 전통을 따라 걷는 길, 반짝이는 학교 명물 찾기.", "📜 Campus stories in 🎮: trails through school legends and traditions, plus sparkling campus finds."));
-    K.tales = { get data() { return DATA; }, state: S, open, start, places: () => ({ trails: TR.map(t => ({ id: t.id, n: t.pts.length, all: (t.steps || []).length })), finds: FD.map(f => ({ id: f.id, c: f.c })) }) };
+    K.tales = { get data() { return DATA; }, state: S, open, start, places: () => ({ trails: TR.map(t => ({ id: t.id, n: t.pts.length, all: (t.steps || []).length })), finds: FD.map(f => ({ id: f.id, c: f.c })), folks: FK.map(f => ({ id: f.id, c: f.c })) }) };
     K.onFrame(() => {
       const P = K.player; if (!P || !P.pos) return;
       const now = performance.now() / 1000;
       if ((tick++ % 3) === 0 && gems && gemList.length) placeGems(now);
+      if (tick % 6 === 0 && folkMesh.length) placeMarks(now);
       const c = cur();
       if (beam) {
         if (c && c.s) { const p = c.s.p; beam.visible = true; beam.position.set(p.x, gy(p.x, p.z) + 30, p.z); beam.material.opacity = .22 + Math.sin(now * 3) * .06; }
@@ -203,11 +263,15 @@
       }
       if (tick % 8 === 0) {
         const cd = card();
+        if (busy && cd && cd.hidden) busy = false; // × 로 카드를 닫아도 멈추지 않게
         if (c && c.s && !busy && cd && cd.hidden) {
           const p = c.s.p, d = p.B && K.distToBuilding ? Math.min(K.distToBuilding(p.B, P.pos.x, P.pos.z), Math.hypot(P.pos.x - p.x, P.pos.z - p.z)) : Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
           if (d < p.r) arrive(c);
         } else if (c && !c.s && !busy && cd && cd.hidden) finish(c.t);
         for (const f of gemList) if (Math.hypot(P.pos.x - f.c[0], P.pos.z - f.c[1]) < 2.6) { pick(f); break; }
+        // 이야기 사람: 가까이(3m) 오면 말을 건다. 한 번 얘기한 사람은 10m 멀어졌다 오면 다시
+        if (lastFolk && Math.hypot(P.pos.x - lastFolk.c[0], P.pos.z - lastFolk.c[1]) > 10) lastFolk = null;
+        if (!busy && !lastFolk && cd && cd.hidden && !(K.vehicles && K.vehicles.active)) for (const f of FK) if (Math.hypot(P.pos.x - f.c[0], P.pos.z - f.c[1]) < 3) { lastFolk = f; talkFolk(f); break; }
       }
       // 미니맵에 다음 장소(보라 별)
       const cv = document.getElementById("mini");

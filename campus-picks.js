@@ -5,7 +5,7 @@
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".picks";
   // [이벤트, 놀거리 id]
-  const POOL = [["hoop", "hoops"], ["memory", "memory"], ["g2048", "g2048"], ["cook", "cook"], ["rope", "jumprope"], ["spotdiff", "spotdiff"], ["typing", "typing"], ["bubbles", "bubbles"], ["cheer", "cheer"], ["whack", "whack"], ["stack", "stack"], ["slide", "slidepuzzle"], ["band", "band"], ["arcade", "arcade"], ["sugang", "sugang"], ["guess", "guess"], ["omok", "omok"], ["dodge", "dodge"], ["flap", "flap"], ["sweeper", "sweeper"], ["reflex", "reflex"], ["bricks", "bricks"], ["timetable", "timetable"], ["golf", "golf"], ["pingpong", "pingpong"], ["wordsearch", "wordsearch"], ["match3", "match3"]];
+  const POOL = [["hoop", "hoops"], ["memory", "memory"], ["g2048", "g2048"], ["cook", "cook"], ["rope", "jumprope"], ["spotdiff", "spotdiff"], ["typing", "typing"], ["bubbles", "bubbles"], ["cheer", "cheer"], ["whack", "whack"], ["stack", "stack"], ["slide", "slidepuzzle"], ["band", "band"], ["arcade", "arcade"], ["sugang", "sugang"], ["guess", "guess"], ["omok", "omok"], ["dodge", "dodge"], ["flap", "flap"], ["sweeper", "sweeper"], ["reflex", "reflex"], ["bricks", "bricks"], ["timetable", "timetable"], ["golf", "golf"], ["pingpong", "pingpong"], ["wordsearch", "wordsearch"], ["match3", "match3"], ["nonogram", "nonogram"], ["sokoban", "sokoban"], ["lightsout", "lightsout"]];
   let st = { day: "", done: [], paid: false, n: 0 }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };

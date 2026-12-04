@@ -28,8 +28,10 @@ module.exports = async ({ browser, base }) => {
     K.closeCard();
     const f = p.finds[0]; let found = 0;
     if (f) { K.player.pos.x = f.c[0]; K.player.pos.z = f.c[1]; await raf(30); found = Object.keys(T.state.found).length; K.closeCard(); }
+    let met = -1;
+    if (p.folks && p.folks.length) { const k = p.folks[0]; K.player.pos.x = k.c[0] + 1; K.player.pos.z = k.c[1]; for (let i = 0; i < 20 && !Object.keys(T.state.met || {}).length; i++) await raf(2); met = Object.keys(T.state.met || {}).length; K.closeCard(); }
     T.open(); const card = document.getElementById("card").innerText; K.closeCard();
-    return { trails: pl.trails, finds: p.finds.length, beam: !!beam, arrived, found, card: card.slice(0, 80), fun: !!(K.fun && K.fun.items.some(i => i.id === "tales")) };
+    return { met, folks: (p.folks || []).length, trails: pl.trails, finds: p.finds.length, beam: !!beam, arrived, found, card: card.slice(0, 80), fun: !!(K.fun && K.fun.items.some(i => i.id === "tales")) };
   });
   console.log("tales", JSON.stringify(r));
   assert.ok(r.trails.length >= 2, "too few trails");
@@ -38,6 +40,7 @@ module.exports = async ({ browser, base }) => {
   assert.ok(r.beam, "no beam for the active trail");
   assert.ok(r.arrived, "walking to the beam did not advance the trail");
   assert.ok(r.found >= 1, "picking a find did not count");
+  assert.ok(r.met !== 0, "walking up to a story folk did not start a talk");
   assert.ok(r.fun, "no tales item in the fun menu");
   if (errors.length) throw Error(errors.join(" | "));
 };

@@ -1,7 +1,7 @@
 /* campus-solarterm.js: 24절기. 실제 날짜(한국 시각)의 해 황경이 15도 눈금을 넘는 날이 절기다. 그날 처음 들어오면 알림 한 번,
    날씨 줄(시계 아래) 옆에 "오늘 동지"처럼 적는다. 다음 절기와 남은 날도 KRPG.solarTerm에 둔다.
    해 황경은 낮은 정밀도 식(하루 안팎 오차)이라 경계 날은 하루 어긋날 수 있다. 끄기: ?solarterm=off.
-   API: KRPG.solarTerm {today, next, inDays} (각 {ko, en, deg}) */
+   API: KRPG.solarTerm {today, next, inDays} (각 {ko, en, deg}). 다가오는 유성우 극대(3~10일 뒤)도 하루 한 번 알린다 */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), QS = new URLSearchParams(location.search);
@@ -46,5 +46,8 @@
         const s = document.createElement("div"); s.id = "gk-term"; s.style.cssText = "margin-top:2px;color:#ffe7a8;font-size:11px"; s.textContent = L(`오늘 ${t.ko}`, `Today: ${t.en}`); p.appendChild(s); }
     };
     setTimeout(tell, 4000);
+    // 다가오는 유성우 극대(campus-sky.js KRPG.meteors.next): 하루 한 번 알림
+    setTimeout(() => { const n = K.meteors?.next; if (!n) return; const key = (window.SCHOOL?.id || "campus") + ".shower-next", day = n.en + new Date().toDateString(); let last = ""; try { last = localStorage.getItem(key) || ""; } catch (e) {}
+      if (last !== day) { try { localStorage.setItem(key, day); } catch (e) {} K.toast?.(L(`🌠 ${n.inDays}일 뒤 ${n.ko} 유성우가 가장 많이 떨어져요. 맑은 밤 하늘을 봐요`, `🌠 The ${n.en} meteor shower peaks in ${n.inDays} days. Look up on a clear night`)); } }, 9000);
   });
 })();

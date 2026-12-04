@@ -146,6 +146,7 @@
     function T_(k, mk) { let t = tpl.get(k); if (!t) { const g0 = mk(), g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); const pa = g.attributes.position.array; let rr = 0; for (let i = 0; i < pa.length; i++) rr = Math.max(rr, Math.abs(pa[i])); t = { p: pa, n: g.attributes.normal.array, r: rr }; tpl.set(k, t); } return t; }
     const box = (w, h, d) => T_(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d));
     const cyl = (a, b, h, n) => T_(`c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n || 8));
+    const ico = (r, d) => T_(`i${r},${d}`, () => new T.IcosahedronGeometry(r, d || 0));
     const torus = (Rr, r, arc, n) => T_(`t${Rr},${r},${arc},${n}`, () => new T.TorusGeometry(Rr, r, 5, n || 10, arc));
     const rock = () => T_("rock", () => { const g = new T.DodecahedronGeometry(1, 1); const p = g.attributes.position; const r = i => { const v = Math.sin(Math.round(p.getX(i) * 97) * 12.9898 + Math.round(p.getY(i) * 97) * 78.233 + Math.round(p.getZ(i) * 97) * 37.719) * 43758.5453; return v - Math.floor(v); }; for (let i = 0; i < p.count; i++) { const k = .9 + r(i) * .2; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
     const UPV = new T.Vector3(0, 1, 0), M4 = new T.Matrix4(), Mloc = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), SC = new T.Vector3(), NM = new T.Matrix3(), col = new T.Color();
@@ -342,7 +343,7 @@
       // 정문 앞 정류장이 지도에 없으면 시작 자리 쪽 길가, 건널목에서 14m 비켜서
       stopList.unshift({ x: startRoad.px + startRoad.ux * 16 + startRoad.nx * startRoad.side * 5, z: startRoad.pz + startRoad.uz * 16 + startRoad.nz * startRoad.side * 5, name: L(short + " 정문", short + " Main Gate") });
     }
-    let named = 0;
+    let named = 0; const builtStops = [];
     for (const s of stopList) {
       const nr = nearestRoad(s.x, s.z, 25, o => o.w >= 5); if (!nr) continue;
       const sw = SIDEW[nr.o.t] || 0, d = nr.half + .18 + (sw ? Math.min(sw, 2.6) - .9 : 1.4), sd = nr.side;
@@ -380,7 +381,62 @@
         mark.quad(Pm(-8, o0 - w), Pm(8, o0 - w), Pm(8, o0 + w), Pm(-8, o0 + w), null, YEL);
         for (const a of [-8, 8]) mark.quad(Pm(a - w, o0), Pm(a + w, o0), Pm(a + w, o1), Pm(a - w, o1), null, YEL);
       }
-      stats.stops++;
+      stats.stops++; builtStops.push([x, z]);
+    }
+    // 쉼터를 못 세운 정류장(멀거나 자리가 좁은 곳)은 표지 기둥만: 파란 판에 버스 모양, 아래 노선 판
+    {
+      let poles = 0; const pmax = LOW ? 10 : MOB ? 30 : 70;
+      for (const q of pois.filter(q => q.t === "bus_stop").sort(byNear)) {
+        if (poles >= pmax) break;
+        if (!near(q.c[0], q.c[1], LOW || MOB ? 420 : 900) || builtStops.some(b => Math.hypot(b[0] - q.c[0], b[1] - q.c[1]) < 25)) continue;
+        const nr = nearestRoad(q.c[0], q.c[1], 25, o => o.w >= 5); if (!nr) continue;
+        const sw = SIDEW[nr.o.t] || 0, sd = nr.side, d = nr.half + .18 + (sw ? .55 : .9), x = nr.px + nr.nx * sd * d, z = nr.pz + nr.nz * sd * d;
+        if (!free(x, z, .4) || onOther(x, z, null, .1) || bAt(x, z)) continue;
+        const W = [x, gY(x, z) + (sw ? YS : 0), z, Math.atan2(nr.ux, nr.uz)];
+        put(cyl(.05, .05, 2.9, 6), "#8d949a", W, [0, 1.45, 0]);
+        put(box(.05, .62, .62), "#1f5fbf", W, [0, 2.6, 0]);
+        for (const fx of [.03, -.03]) { put(box(.02, .22, .36), "#ffffff", W, [fx, 2.62, 0]); put(box(.02, .06, .32), "#1f5fbf", W, [fx * 1.2, 2.66, 0]); put(box(.02, .07, .07), "#1b1c1e", W, [fx * 1.3, 2.49, -.11]); put(box(.02, .07, .07), "#1b1c1e", W, [fx * 1.3, 2.49, .11]); }
+        put(box(.04, .7, .42), "#f2f2ee", W, [0, 1.85, 0]);
+        for (let k = 0; k < 3; k++) for (const fx of [.025, -.025]) put(box(.02, .08, .3), ["#2f7d4a", "#2c5aa0", "#c8312f"][k], W, [fx, 2.06 - k * .2, 0]);
+        poles++; builtStops.push([x, z]); (K.busPoles = K.busPoles || []).push({ x, z, y: W[1] + 1.5, nx: nr.nx * sd, nz: nr.nz * sd });
+      }
+      stats.busPoles = poles;
+    }
+    // 정문 앞 정류장 옆 빨간 우체통
+    if (builtStops.length) {
+      const [bx, bz] = builtStops[0], nr = nearestRoad(bx, bz, 20);
+      if (nr) for (const a of [3.2, -3.2, 4.6, -4.6]) {
+        const x = bx + nr.ux * a, z = bz + nr.uz * a; if (!free(x, z, .4) || onOther(x, z, null, .2) || bAt(x, z)) continue;
+        const W = [x, gY(x, z) + YS, z, Math.atan2(-nr.nx * nr.side, -nr.nz * nr.side)];
+        put(box(.5, 1.0, .45), "#d0262d", W, [0, .55, 0]); put(cyl(.25, .25, .5, 10), "#d0262d", W, [0, 1.05, 0], [0, 0, PI / 2], [1, 1, .9]);
+        put(box(.36, .03, .02), "#2a1a1a", W, [0, .85, .23]); put(box(.54, .06, .49), "#a51d23", W, [0, .06, 0]);
+        put(box(.2, .2, .02), "#ffffff", W, [0, .6, .232]); put(box(.08, .12, .02), "#d0262d", W, [0, .6, .24]);
+        K.postBox = { x, z, y: W[1] + .6, nx: Math.sin(W[3]), nz: Math.cos(W[3]) }; break;
+      }
+    }
+    // 정문 둘레 넓은 인도에 콘크리트 화분(키 작은 떨기나무), 24m 남짓마다 번갈아
+    {
+      let pl = 0; const pmax = LOW ? 12 : 60;
+      for (const o of roads) {
+        const sw = SIDEW[o.t] || 0; if (sw < 2 || pl >= pmax) continue;
+        let acc = 12, k = 0;
+        for (let i = 0; i < o.r.p.length - 1 && pl < pmax; i++) {
+          const a = o.r.p[i], b = o.r.p[i + 1], Lg = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Lg < 1) continue;
+          const ux = (b[0] - a[0]) / Lg, uz = (b[1] - a[1]) / Lg;
+          for (let t = 0; t < Lg; t += 3) {
+            acc += 3; if (acc < 24) continue;
+            const x0 = a[0] + ux * t, z0 = a[1] + uz * t; if (Math.hypot(x0 - SX, z0 - SZ) > (LOW || MOB ? 200 : 320)) continue;
+            const sd = k++ % 2 ? 1 : -1, off = o.w / 2 + sw - .55, x = x0 - uz * sd * off, z = z0 + ux * sd * off;
+            if (!free(x, z, .9) || onOther(x, z, null, .3) || bAt(x, z) || bAt(x - uz * sd * .8, z + ux * sd * .8)) continue;
+            const W = [x, gY(x, z) + YS, z, Math.atan2(ux, uz)];
+            put(box(.62, .5, 1.5), "#b8b3a8", W, [0, .25, 0]); put(box(.5, .04, 1.38), "#5a4632", W, [0, .49, 0]);
+            for (const zz of [-.45, 0, .45]) put(ico(.32, 0), "#4f7f3c", W, [0, .7, zz], null, [1, .8, 1]);
+            if (k % 3 === 0) for (const zz of [-.25, .25]) put(ico(.12, 0), "#d75b8a", W, [.12, .95, zz]);
+            pl++; acc = 0; (K.streetPlanters = K.streetPlanters || []).push({ x, z, y: W[1], nx: -uz * sd, nz: ux * sd });
+          }
+        }
+      }
+      stats.planters = pl;
     }
 
     /* ---------- 4. 신호등 ---------- */

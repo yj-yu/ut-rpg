@@ -9,12 +9,12 @@
   K.onBuilt(function () {
     const T = K.T, scene = K.scene, cam = K.camera; if (!cam || !scene.fog) return;
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
-      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uCirrus: { value: 0 }, uPl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1, 0, 0)) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 } };
+      uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uCirrus: { value: 0 }, uPl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1, 0, 0)) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 }, uEcl: { value: 0 } };
     const mat = new T.ShaderMaterial({
       uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
-        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uPl[4]; uniform float uCirrus; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; varying vec3 vDir;",
+        "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uPl[4]; uniform float uCirrus; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; uniform float uEcl; varying vec3 vDir;",
         "float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
         "float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
         " return mix(mix(h(vec3(i, 0.0)), h(vec3(i + vec2(1.0, 0.0), 0.0)), f.x), mix(h(vec3(i + vec2(0.0, 1.0), 0.0)), h(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y); }",
@@ -45,6 +45,7 @@
         "   float gal = exp(-pow(dot(d, uGal.xyz) / 0.16, 2.0)) * (1.0 - glow) * smoothstep(0.1, 0.4, y) * uGal.w;", // 은하수 띠 둘레 잔별(띠 자리는 아래 은하수와 같은 실제 은하 북극)
         "   if (gal > 0.01) { float gn = n2(d.xz * 18.0 + d.y * 7.0) * 0.6 + n2(d.zy * 41.0) * 0.4; c += vec3(0.08, 0.085, 0.115) * gal * gn * un; st = max(st, step(0.993, h(q)) * gal * un); }",
         "   vec3 mcol = mix(vec3(1.0, 0.68, 0.38), vec3(0.92, 0.94, 1.0), smoothstep(0.02, 0.22, uMoonDir.y));", // 막 떠오르거나 질 때 달은 누렇게, 높이 오르면 희게
+        "   if (uEcl > 0.0) { mcol *= 1.0 - 0.8 * uEcl; mcol = mix(mcol, vec3(0.42, 0.11, 0.05), smoothstep(0.7, 1.0, uEcl)); glow *= 1.0 - 0.85 * uEcl; }", // 월식(campus-eclipse.js): 가려질수록 어둡고 다 가리면 붉은 달
         "   c += (mcol * disk * lit * (0.82 + 0.18 * n2(d.xz * 900.0)) + vec3(0.55, 0.6, 0.75) * pow(max(m, 0.0), 260.0) * 0.18 * glow) * um; st *= 1.0 - disk;",
         // 별똥별: 맑은 밤 가끔 하늘에 짧은 빛줄기가 긋는다(uMet.y가 0이면 건너뛴다). A에서 B로 가는 큰 원 위의 꼬리 달린 선분
         "   if (uMet.y > 0.0) { vec3 mn = normalize(cross(uMA, uMB)); vec3 mh = normalize(mix(uMA, uMB, uMet.x)), mt = normalize(mix(uMA, uMB, max(0.0, uMet.x - 0.3)));",
@@ -101,8 +102,12 @@
     function shower() {
       const now = new Date(); let hit = null;
       for (const s of SHOWERS) { if (SHOW_ON === s[0]) { hit = s; break; } const pk = new Date(now.getFullYear(), s[1] - 1, s[2]); if (Math.abs(now - pk) < 2.5 * 864e5) hit = s; }
-      met.shower = hit ? hit[0] : ""; return hit ? { id: hit[0], ra: hit[3], dec: hit[4], ko: hit[5], en: hit[6], where: hit[7] } : null;
+      met.shower = hit ? hit[0] : "";
+      // 다가오는 극대(3~10일 뒤): KRPG.meteors.next {ko, en, inDays}
+      met.next = null; for (const t of SHOWERS) { for (const y of [now.getFullYear(), now.getFullYear() + 1]) { const dd = Math.round((new Date(y, t[1] - 1, t[2]) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5); if (dd >= 3 && dd <= 10 && (!met.next || dd < met.next.inDays)) met.next = { ko: t[5], en: t[6], inDays: dd }; } }
+      return hit ? { id: hit[0], ra: hit[3], dec: hit[4], ko: hit[5], en: hit[6], where: hit[7] } : null;
     }
+    shower(); // 시작할 때 한 번(다가오는 극대 알림용)
     function radiant(sh) { // 별자리와 같은 식(항성시 KRPG.stars.lst, 캠퍼스 위도)
       const lst = K.stars?.lst; if (lst == null) return null; const lat = (K.D?.origin?.[1] ?? 36) * Math.PI / 180, H = (lst - sh.ra) * Math.PI / 12, de = sh.dec * Math.PI / 180, cd = Math.cos(de);
       return new T.Vector3(-cd * Math.sin(H), Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(de)).normalize();

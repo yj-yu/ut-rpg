@@ -16,7 +16,8 @@
     fullmoon: ["🌕", L("오늘은 보름달이 떴어요", "There's a full moon tonight")],
     firstsnow: ["❄️", L("올겨울 첫눈이에요!", "First snow of the winter!")],
     sundog: ["🌞", L("무리해가 떴어요. 해 양옆에 작은 해가 하나씩", "Sun dogs! A little bright spot on each side of the sun")],
-    milky: ["🌌", L("은하수가 보여요. 달 없는 맑은 밤에만", "You can see the Milky Way, only on clear moonless nights")]
+    milky: ["🌌", L("은하수가 보여요. 달 없는 맑은 밤에만", "You can see the Milky Way, only on clear moonless nights")],
+    eclipse: ["🌑", L("붉은 달! 개기월식을 봤어요", "A blood moon! You saw a total lunar eclipse")]
   };
   let log = { seen: {}, day: {}, snowSeason: "" }; try { log = Object.assign(log, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e) {} };

@@ -229,6 +229,63 @@
       mat.customProgramCacheKey = () => "nature-" + key;
     }
 
+    /* 식생 투과광(SSS) & 수관 가장자리 하늘빛(림): 드로우콜 +0, 계절·인스턴스 색 자동 반영 */
+    const folU = {
+      uFolSun: { value: new T.Vector4(0.4, 0.8, 0.4, 1.0) },
+      uFolSunCol: { value: new T.Color("#fff1d8") },
+      uFolSky: { value: new T.Color("#b9d8ef") }
+    };
+    function foliageSSS(mat, key, sssK = 1.0, rimK = 1.0) {
+      const prev = mat.onBeforeCompile, base = T.Material.prototype.onBeforeCompile;
+      const prevKey = mat.customProgramCacheKey, baseKey = T.Material.prototype.customProgramCacheKey;
+      mat.onBeforeCompile = function (sh, r) {
+        if (prev && prev !== base) prev.call(this, sh, r);
+        sh.uniforms.uFolSun = folU.uFolSun;
+        sh.uniforms.uFolSunCol = folU.uFolSunCol;
+        sh.uniforms.uFolSky = folU.uFolSky;
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vFolW;\nvarying vec3 vFolN;")
+          .replace("#include <begin_vertex>", [
+            "#include <begin_vertex>",
+            "{ vec4 fWP = vec4(transformed, 1.0);",
+            "#ifdef USE_INSTANCING",
+            "  fWP = instanceMatrix * fWP;",
+            "#endif",
+            "  vFolW = (modelMatrix * fWP).xyz;",
+            "  vec3 fNo = objectNormal;",
+            "#ifdef USE_INSTANCING",
+            "  fNo = mat3(instanceMatrix) * fNo;",
+            "#endif",
+            "  vFolN = normalize(mat3(modelMatrix) * fNo); }"
+          ].join("\n"));
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec4 uFolSun;\nuniform vec3 uFolSunCol;\nuniform vec3 uFolSky;\nvarying vec3 vFolW;\nvarying vec3 vFolN;")
+          .replace("#include <lights_fragment_end>", [
+            "#include <lights_fragment_end>",
+            "{ vec3 fn = normalize(vFolN);",
+            "#ifdef DOUBLE_SIDED",
+            "  fn *= float(gl_FrontFacing) * 2.0 - 1.0;",
+            "#endif",
+            "  vec3 fv = normalize(cameraPosition - vFolW);",
+            "  vec3 fl = uFolSun.xyz;",
+            "  float fDay = uFolSun.w;",
+            "  vec3 fHalf = normalize(fl + fn * 0.35);",
+            "  float fBack = pow(clamp(dot(fv, -fHalf), 0.0, 1.0), 3.0);",
+            "  float fWrap = clamp(dot(fn, fl) * 0.45 + 0.55, 0.0, 1.0);",
+            "  float fUp = clamp(fn.y * 0.5 + 0.5, 0.0, 1.0);",
+            "  vec3 fSssCol = diffuseColor.rgb * vec3(1.18, 1.12, 0.72) * uFolSunCol;",
+            `  float fSss = (fBack * 0.52 + fWrap * fUp * 0.15) * fDay * ${sssK.toFixed(2)};`,
+            `  float fRim = pow(1.0 - clamp(dot(fn, fv), 0.0, 1.0), 2.8) * smoothstep(-0.2, 0.7, fn.y) * ${rimK.toFixed(2)};`,
+            "  reflectedLight.directDiffuse += fSssCol * fSss;",
+            "  reflectedLight.indirectDiffuse += diffuseColor.rgb * uFolSky * (fRim * (0.12 + 0.12 * fDay)); }"
+          ].join("\n"));
+      };
+      mat.customProgramCacheKey = function () {
+        return (prevKey && prevKey !== baseKey ? prevKey.call(this) : "") + "|folsss-" + key;
+      };
+      mat.needsUpdate = true;
+    }
+
     /* 나무 자리: world.js 가 숲, 공원 안에 고른 자리를 그대로 쓰고(카메라 가림 판정과 같게), 가로수와 잔디밭 나무를 더한다 */
     const old = K.trees || {}, basePts = old.points || [];
     for (const m of [old.trunk, old.leaf]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
@@ -286,11 +343,14 @@
 
     /* 재질 */
     const leafMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 });
+    foliageSSS(leafMat, "leaf", 1.0, 1.0);
     const trunkMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     const pineMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: T.DoubleSide });
     windify(pineMat, 0, 1, .35, "pine");
+    foliageSSS(pineMat, "pine", 0.65, 0.75);
     const shrubMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
     windify(shrubMat, -.6, .6, .3, "shrub");
+    foliageSSS(shrubMat, "shrub", 0.85, 0.85);
     const flowerMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide });
     windify(flowerMat, 0, .35, .6, "flower", f => f.replace("#include <color_fragment>", "#include <color_fragment>\n#if defined( USE_COLOR_ALPHA ) || defined( USE_COLOR )\n if (vColor.r < 0.0) diffuseColor.rgb = vec3(0.16, 0.3, 0.1) * uGrass;\n#endif").replace("void main() {", "uniform vec3 uGrass;\nvoid main() {"));
     const tuftMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
@@ -727,6 +787,10 @@
       const day = Math.max(0, Math.min(1, sd.y * 3 + .15)); mtnU.uLight.value = .25 + .75 * day; waterU.uSun.value = day * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
       // 밤에는 물에 해 대신 달이 비친다(하늘 셰이더의 밤 정도 uNight와 달 방향, 달 밝기 KRPG.moon.illum)
       const su = K.skyDome?.material?.uniforms, un = su?.uNight?.value || 0;
+      const folSunVis = day * (1 - un) * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
+      folU.uFolSun.value.set(sd.x, sd.y, sd.z, folSunVis);
+      if (K.sun?.color) folU.uFolSunCol.value.copy(K.sun.color);
+      if (fog && fog.isColor) folU.uFolSky.value.copy(fog);
       if (un > 0) mtnU.uLight.value *= 1 - .55 * un; // 밤 산은 어둡게
       if (un > 0 && su.uMoonDir) { const md = su.uMoonDir.value; waterU.uSunDir.value.lerp(md, un); waterU.uSun.value = waterU.uSun.value * (1 - un) + un * (md.y > .02 ? .35 * (K.moon?.illum ?? .5) : 0) * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .2 : 1); }
       waterU.uDeep.value.setRGB(.06 + .12 * day, .14 + .2 * day, .16 + .2 * day);

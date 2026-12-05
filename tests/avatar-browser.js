@@ -1,5 +1,22 @@
 // Actual game boot and authored GLB locomotion/wardrobe smoke, not a joint-only test.
 const assert=require("node:assert/strict");
+async function checkWardrobeSave(source){
+ const pStart=source.indexOf("function persist(){"),pEnd=source.indexOf("const playerClip",pStart);
+ const start=source.indexOf("async()=>{ok.disabled=true;const done=await apply(draft);"),end=source.indexOf(',"aw-ok");',start);
+ if(pStart<0||pEnd<0||start<0||end<0)throw Error("wardrobe save not found");
+ const run=new Function("assert",`return (async()=>{
+  const KEY="profile",INTRO="intro",profile={head:"new"},draft=profile,L=(ko,en)=>en;
+  let fail="",saved="old",marker="",wavePending=0,done=true;
+  const localStorage={setItem(k,v){if(k===fail)throw Error("quota");if(k===KEY)saved=v;else marker=v;}};
+  const apply=async()=>done,dialog={open:true,returnValue:"",close(v){this.open=false;this.returnValue=v;}},ok={disabled:false,isConnected:true},msg={textContent:""};
+  `+source.slice(pStart,pEnd)+"\nconst confirm="+source.slice(start,end)+`;
+  fail=KEY;await confirm();assert.equal(dialog.open,true,"failed profile write must leave wardrobe open");assert.equal(saved,"old");assert.equal(wavePending,0);assert.equal(ok.disabled,false);assert.match(msg.textContent,/Could not save/);
+  fail=INTRO;await confirm();assert.equal(dialog.open,false,"optional marker failure must not misreport a successful save");assert.equal(saved,JSON.stringify(profile));assert.equal(dialog.returnValue,"ok");assert.equal(wavePending,1.6);assert.equal(marker,"");
+  dialog.open=true;wavePending=0;done=false;fail="";await confirm();assert.equal(dialog.open,true);assert.equal(wavePending,0);assert.match(msg.textContent,/Could not load/);
+ })();`);
+ await run(assert);
+}
+
 function checkAvatarRelease(source){
  const start=source.indexOf(" function release(inst){"),end=source.indexOf("\n function play(",start);
  if(start<0||end<0)throw Error("avatar release not found");
@@ -76,6 +93,7 @@ async function checkPooledShadows(source){
  return checks;
 }
 module.exports=async({browser,base,out})=>{
+ await checkWardrobeSave(avatarSource);
  await checkPooledShadows(require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8"));
  for(const mobile of [false,true]){
   const name=mobile?"mobile":"desktop";
@@ -186,6 +204,20 @@ module.exports=async({browser,base,out})=>{
    await page.waitForFunction(()=>__g.avatar.status==="ready",null,{timeout:90000});
    await page.waitForTimeout(500);
    await page.screenshot({path:out+"/avatar-"+name+"-preview.png"});
+   if(!mobile){
+    const prior=await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1"));
+    await page.evaluate(()=>{
+     window.__avatarStorageSet=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(k,v){if(k==="etaverse.avatar.v1")throw new DOMException("Storage quota","QuotaExceededError");return window.__avatarStorageSet.call(this,k,v);};
+    });
+    try{
+     await wardrobe.getByRole("button",{name:"이 모습으로",exact:true}).click();
+     await page.waitForFunction(()=>document.querySelector("#avatar-wardrobe [role=status]")?.textContent.includes("외형을 저장하지 못했습니다"));
+     assert(await wardrobe.isVisible(),"save failure must not close the wardrobe");
+     assert(await wardrobe.getByRole("button",{name:"이 모습으로",exact:true}).isEnabled(),"save can be retried");
+     assert.equal(await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1")),prior);
+    }finally{await page.evaluate(()=>{Storage.prototype.setItem=window.__avatarStorageSet;delete window.__avatarStorageSet;});}
+   }
    await page.locator("#avatar-wardrobe").getByRole("button",{name:"이 모습으로",exact:true}).click();
    await page.waitForFunction(()=>!document.getElementById("avatar-wardrobe").open,null,{timeout:90000});
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.avatar.v1")));assert.equal(saved.body,"f");assert.equal(saved.colors.top,"#2f7d5b");assert(saved.head&&saved.head!=="f-casual-head",saved.head);

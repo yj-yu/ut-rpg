@@ -10,7 +10,10 @@
     const leaf = K.trees?.leaf; if (!leaf) return;
     const uni = { uWindT: { value: 0 }, uWindA: { value: .1 } };
     const mat = leaf.material;
-    mat.onBeforeCompile = function (sh) {
+    const prev = mat.onBeforeCompile, base = K.T.Material.prototype.onBeforeCompile;
+    const prevKey = mat.customProgramCacheKey, baseKey = K.T.Material.prototype.customProgramCacheKey;
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev && prev !== base) prev.call(this, sh, r);
       sh.uniforms.uWindT = uni.uWindT; sh.uniforms.uWindA = uni.uWindA;
       sh.vertexShader = "uniform float uWindT; uniform float uWindA;\n" + sh.vertexShader.replace("#include <begin_vertex>", [
         "#include <begin_vertex>",
@@ -25,7 +28,9 @@
         " transformed.z += cos(uWindT * 1.05 + ph * 1.3) * uWindA * 0.6 * wk;"
       ].join("\n"));
     };
-    mat.customProgramCacheKey = () => "campus-wind";
+    mat.customProgramCacheKey = function () {
+      return (prevKey && prevKey !== baseKey ? prevKey.call(this) : "") + "|campus-wind";
+    };
     mat.needsUpdate = true;
     const state = K.wind = { strength: .1, dx: .87, dz: .49 };
     K.onFrame(function (dt) {

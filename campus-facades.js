@@ -154,6 +154,8 @@
   /* 셰이더: 정점 속성 fsd(종류, 건물 씨앗). 1층(v < 1)은 아래 칸, 위층은 위 칸. 칸 경계 밉맵 이음새는 textureGrad 로 없앤다.
      밤 창: 유리(b > r) 자리만, 칸(창 한 칸 x 한 층)마다 해시로 켜짐과 꺼질 순위. 자홍 간판 자리는 칸마다 다른 간판 색, 밤엔 은은히 빛난다. */
   function patch(mat, U) {
+    mat.userData = mat.userData || {};
+    mat.userData.gfxSpecAA = 1;
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = "attribute vec2 fsd;\nvarying vec2 vFsd;\nvarying vec2 vRu;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n vFsd = fsd; vRu = uv;");
@@ -168,15 +170,23 @@
             "  fSign = smoothstep(0.55, 0.8, min(fcTex.r, fcTex.b) - fcTex.g); }\n" +
             "if (fSign > 0.01 && vRu.y >= 1.0 && fHash(fCell + 9.7) > 0.45) { fcTex.rgb = mix(fcTex.rgb, vec3(0.86, 0.84, 0.8), fSign); fSign = 0.0; }\n" +
             "if (fSign > 0.01) { float hs = fHash(fCell + 3.1); vec3 sc = hs < 0.2 ? vec3(0.62, 0.05, 0.05) : hs < 0.4 ? vec3(0.02, 0.18, 0.55) : hs < 0.55 ? vec3(0.95, 0.65, 0.05) : hs < 0.7 ? vec3(0.03, 0.4, 0.15) : hs < 0.85 ? vec3(0.9, 0.9, 0.88) : vec3(0.35, 0.05, 0.4);\n" +
-            "  diffuseColor.rgb *= mix(fcTex.rgb, sc, fSign); } else { diffuseColor *= fcTex; }")
+            "  diffuseColor.rgb *= mix(fcTex.rgb, sc, fSign); } else { diffuseColor *= fcTex; }\n" +
+            "float fWin = smoothstep(0.02, 0.1, fcTex.b - fcTex.r) * (1.0 - fSign);\n" +
+            "if (vFsd.x > -0.5) { diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(-0.05, 0.72, vRu.y)); }")
+          .replace("#include <roughnessmap_fragment>",
+            "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.14, fWin);")
+          .replace("#include <metalnessmap_fragment>",
+            "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.35, fWin);")
+          .replace("#include <normal_fragment_maps>",
+            "#include <normal_fragment_maps>\n{ vec3 fNw = fwidth(normal); float fNvar = clamp(dot(fNw, fNw), 0.0, 0.25); roughnessFactor = clamp(sqrt(roughnessFactor * roughnessFactor + fNvar * 0.35), 0.04, 1.0); }")
           .replace("#include <emissivemap_fragment>",
-            "{ float win = smoothstep(0.02, 0.1, fcTex.b - fcTex.r) * (1.0 - fSign); float h = fHash(fCell);\n" +
+            "{ float h = fHash(fCell);\n" +
             "  vec3 wc = h < 0.08 ? vec3(1.0, 0.85, 0.63) : h < 0.16 ? vec3(1.0, 0.94, 0.82) : h < 0.22 ? vec3(0.81, 0.89, 1.0) : vec3(1.0, 0.89, 0.69);\n" +
             "  float lit = step(h, 0.3) * step(uLateCut, fract(h * 37.13) * 0.75 + 0.25);\n" +
-            "  totalEmissiveRadiance *= wc * win * lit + fSign * diffuseColor.rgb * 0.8;\n" +
-            "  if (uGlint > 0.0) { vec3 rv = reflect(-normalize(vViewPosition), normal); totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * win * pow(max(dot(rv, uGlintDir), 0.0), 8.0) * uGlint; } }");
+            "  totalEmissiveRadiance *= wc * fWin * lit + fSign * diffuseColor.rgb * 0.8;\n" +
+            "  if (uGlint > 0.0) { vec3 rv = reflect(-normalize(vViewPosition), normal); totalEmissiveRadiance += vec3(1.0, 0.55, 0.22) * fWin * pow(max(dot(rv, uGlintDir), 0.0), 8.0) * uGlint; } }");
     };
-    mat.customProgramCacheKey = () => "facade-atlas-v2";
+    mat.customProgramCacheKey = () => "facade-atlas-v3";
   }
 
   // 건물 모양 옵션: names 넷째 칸 {eave: 처마 깊이 m}. 그 건물만

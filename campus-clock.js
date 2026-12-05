@@ -33,6 +33,8 @@ K.liveEnvironment={clock:()=>minute*60000,hour,get night(){return night();},get 
 K.onBuilt(()=>{
  const T=K.T,scene=K.scene,day=new T.Color("#b9d8ef"),dusk=new T.Color("#df9c78"),nightSky=new T.Color("#14213b"),sky=new T.Color(),cloudSky=new T.Color("#8f9cab"),hazeG=new T.Color("#a7a49a"),hazeY=new T.Color("#c4ab78");
  const sunDay=new T.Color("#fff1d8"),sunDusk=new T.Color("#f5a66b"),sunNight=new T.Color("#7789aa");
+ const hemiSkyDay=new T.Color("#dbeaff"),hemiSkyDusk=new T.Color("#b6bce0"),hemiSkyNight=new T.Color("#4e689e");
+ const hemiGndDay=new T.Color("#6b7a55"),hemiGndDusk=new T.Color("#594b3e"),hemiGndNight=new T.Color("#242632");
  const ambient=scene.children.find(o=>o.isAmbientLight);
  let lastNight=null,lastLabel="";
  const panel=document.createElement("div");panel.id="gk-time";panel.className="gk-panel";
@@ -69,11 +71,15 @@ K.onBuilt(()=>{
     else{const H=(clamp(h,st.rise-.4,st.set+.4)-st.noon)*Math.PI/12,lat=st.lat,dec=st.dec;
      const cd=Math.cos(dec);K.sunDir.set(-cd*Math.sin(H),Math.max(.12,Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*cd*Math.cos(H)),Math.sin(lat)*cd*Math.cos(H)-Math.cos(lat)*Math.sin(dec)+.12).normalize();}}
    // 밤빛은 달의 위상(campus-sky.js의 K.moon)을 따른다. 그믐밤은 보름밤보다 어둡다
-   K.sun.intensity=(.055+2.15*light)*(wx.light??1)*(1-(1-light)*.6*(1-(K.moon?.light??K.moon?.illum??1)));
-   K.sun.color.copy(sunNight).lerp(sunDay,light).lerp(sunDusk,clamp(warm,0,1)*.65);
-   const streetFill=(1-light)*.5; // 밤에도 길이 보이게 고르게 조금 밝힌다
-   K.hemi.intensity=.24+.86*light+.52*streetFill;if(ambient)ambient.intensity=.12+.33*light+.23*streetFill;
-   K.renderer.toneMappingExposure=.86+.2*light;
+   const warmK=clamp(warm,0,1);
+   K.sun.intensity=(.18+2.07*light)*(wx.light??1)*(1-(1-light)*.6*(1-(K.moon?.light??K.moon?.illum??1)));
+   K.sun.color.copy(sunNight).lerp(sunDay,light).lerp(sunDusk,warmK*.65);
+   // 밤에는 차분한 남색 하늘광·어두운 바닥 반사로 대비를 살리고, 노출을 약간 올려 창문·가로등 불빛이 또렷하게 드러나게 한다
+   K.hemi.color.copy(hemiSkyNight).lerp(hemiSkyDay,light).lerp(hemiSkyDusk,warmK*.45);
+   K.hemi.groundColor.copy(hemiGndNight).lerp(hemiGndDay,light).lerp(hemiGndDusk,warmK*.45);
+   K.hemi.intensity=.42+.68*light;
+   if(ambient)ambient.intensity=.08+.34*light;
+   K.renderer.toneMappingExposure=1.18-.14*light+.06*warmK;
    if(lastNight!==night()){lastNight=night();K.emit("worldtime",{minute,hour:h,night:lastNight,day:Math.floor(minute/DAY)});}
    const label=dateLabel()+"  "+timeLabel();if(label!==lastLabel){date.textContent=dateLabel();clock.textContent=timeLabel();lastLabel=label;}
    renderControls();

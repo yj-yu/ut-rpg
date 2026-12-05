@@ -32,6 +32,7 @@ const st=id=>{const d=data[device()];return d[id]||(d[id]={});};
 const P=new Map();const subs=[];const emit=()=>{for(const f of subs)try{f();}catch(_){}};
 const snd=n=>{try{window.__audio&&__audio.play(n);}catch(_){}};
 const M=8,SNAP=14;
+const L=(k,e)=>window.I18N&&I18N.lang==="en"?e:k;
 /* 끄는 동안(그리고 배치 편집 중) 게임 입력 막기: 눌린 이동 키를 풀고, 키 입력은 F2/Esc 말고 게임에 안 넘긴다. keyup은 통과(키가 눌린 채 남지 않게) */
 const releaseKeys=()=>{try{window.KRPG?.player?.clearInput?.();}catch(_){}};
 addEventListener("keydown",e=>{const b=document.body;if(!b||!(b.classList.contains("pn-drag-any")||b.classList.contains("pn-edit")))return;if(e.key==="F2"||e.key==="Escape")return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;e.stopImmediatePropagation();e.preventDefault();},true);
@@ -57,6 +58,7 @@ function css(){if(document.getElementById("pn-css"))return;const s=document.crea
 .pn.pn-min .pn-ctl{margin-left:0}
 body.pn-edit .pn{outline:2px dashed #f0b33aaa!important;outline-offset:2px;cursor:move}
 body.pn-edit .pn::after{content:"⠿ 끌어서 옮기기";position:absolute;left:50%;top:-11px;transform:translateX(-50%);font:600 10.5px var(--body,system-ui);background:#f0b33a;color:#1b2733;border-radius:999px;padding:1px 8px;pointer-events:none;white-space:nowrap;z-index:2}
+html[lang=en] body.pn-edit .pn::after{content:"⠿ Drag to move"}
 body.pn-edit .pn *{pointer-events:none}
 body.pn-edit .pn .pn-ctl,body.pn-edit .pn .pn-ctl *{pointer-events:auto}
 body.pn-lock .pn-grip{display:none}
@@ -75,7 +77,7 @@ const clearPos=el=>{for(const k of ["left","top","right","bottom","transform","m
 
 function applyOne(p){const s=st(p.id),el=p.el;
   const mn=s.min!=null?!!s.min:defOf(p.o.defMin);el.classList.toggle("pn-min",mn);el.classList.toggle("pn-closed",!!s.closed);
-  if(p.minB)p.minB.textContent=mn?"▢":"—",p.minB.title=mn?"펼치기":"최소화";
+  if(p.minB)p.minB.textContent=mn?"▢":"—",p.minB.title=mn?L("펼치기","Expand"):L("최소화","Minimize");
   if(s.fx!=null&&s.fy!=null){const r=el.getBoundingClientRect();if(!r.width&&!r.height){clearPos(el);el.classList.add("pn-moved");return;}
     const x=s.fx*Math.max(0,vw()-r.width),y=s.fy*Math.max(0,vh()-r.height);setPos(p,clamp(x,0,vw()-r.width),clamp(y,0,vh()-r.height));}
   else if(el.classList.contains("pn-moved"))clearPos(el);}
@@ -130,9 +132,9 @@ function make(el,o){if(!el||!o||!o.id)return null;css();if(P.has(o.id)){const q=
   let keep=handle;while(keep.parentElement&&keep.parentElement!==el)keep=keep.parentElement;if(keep!==el)keep.classList.add("pn-keep");
   const p={id:o.id,el,o,handle};
   if(o.min||o.close){const ctl=document.createElement("span");ctl.className="pn-ctl";
-    const chip=document.createElement("span");chip.className="pn-chipl";chip.textContent=(o.icon?o.icon+" ":"")+(o.title||"");chip.title="펼치기";chip.onclick=e=>{e.stopPropagation();api.minimize(false);};ctl.appendChild(chip);
-    if(o.min){const b=document.createElement("button");b.type="button";b.className="pn-minb";b.setAttribute("aria-label",(o.title||"패널")+" 최소화/펼치기");b.onclick=e=>{e.stopPropagation();api.minimize(!el.classList.contains("pn-min"));};ctl.appendChild(b);p.minB=b;}
-    if(o.close){const b=document.createElement("button");b.type="button";b.className="pn-xb";b.textContent="✕";b.title="닫기 (더보기 › 패널에서 다시 열기)";b.setAttribute("aria-label",(o.title||"패널")+" 닫기");b.onclick=e=>{e.stopPropagation();api.close();};ctl.appendChild(b);}
+    const chip=document.createElement("span");chip.className="pn-chipl";chip.textContent=(o.icon?o.icon+" ":"")+(o.title||"");chip.title=L("펼치기","Expand");chip.onclick=e=>{e.stopPropagation();api.minimize(false);};ctl.appendChild(chip);
+    if(o.min){const b=document.createElement("button");b.type="button";b.className="pn-minb";b.setAttribute("aria-label",L((o.title||"패널")+" 최소화/펼치기","Minimize or expand "+(o.title||"panel")));b.onclick=e=>{e.stopPropagation();api.minimize(!el.classList.contains("pn-min"));};ctl.appendChild(b);p.minB=b;}
+    if(o.close){const b=document.createElement("button");b.type="button";b.className="pn-xb";b.textContent="✕";b.title=L("닫기 (더보기 › 패널에서 다시 열기)","Close (reopen from More › Panels)");b.setAttribute("aria-label",L((o.title||"패널")+" 닫기","Close "+(o.title||"panel")));b.onclick=e=>{e.stopPropagation();api.close();};ctl.appendChild(b);}
     (o.ctlInto?(typeof o.ctlInto==="string"?el.querySelector(o.ctlInto):o.ctlInto):handle).appendChild(ctl);p.ctl=ctl;}
   // 더블클릭(데스크톱)으로 접고 펴기
   if(o.min)handle.addEventListener("dblclick",e=>{if(e.target.closest("button,input"))return;api.minimize(!el.classList.contains("pn-min"));});
@@ -155,8 +157,8 @@ addEventListener("resize",()=>{clearTimeout(rT);rT=setTimeout(()=>{if(device()!=
 let bar=null;
 function edit(on){if(on===undefined)on=!document.body.classList.contains("pn-edit");css();document.body.classList.toggle("pn-edit",!!on);
   if(on){if(data.lock){data.lock=false;save();document.body.classList.remove("pn-lock");}
-    if(!bar){bar=document.createElement("div");bar.id="pn-editbar";bar.setAttribute("role","dialog");bar.setAttribute("aria-label","UI 배치 편집");
-      bar.innerHTML=`<b>✥ UI 배치 편집</b><span style="color:var(--muted,#a7b3bd)">패널을 끌어서 옮기세요. 가장자리에 붙어요.</span><button type="button" data-a="reset">배치 초기화</button><button type="button" class="pri" data-a="done">완료 (F2)</button>`;
+    if(!bar){bar=document.createElement("div");bar.id="pn-editbar";bar.setAttribute("role","dialog");bar.setAttribute("aria-label",L("UI 배치 편집","Edit UI layout"));
+      bar.innerHTML=`<b>✥ ${L("UI 배치 편집","Edit UI layout")}</b><span style="color:var(--muted,#a7b3bd)">${L("패널을 끌어서 옮기세요. 가장자리에 붙어요.","Drag panels to move them. They snap to edges.")}</span><button type="button" data-a="reset">${L("배치 초기화","Reset layout")}</button><button type="button" class="pri" data-a="done">${L("완료 (F2)","Done (F2)")}</button>`;
       bar.querySelector('[data-a="reset"]').onclick=()=>resetAll();bar.querySelector('[data-a="done"]').onclick=()=>edit(false);
       // 편집바 자체도 끌 수 있게(가운데를 가리면 옮긴다)
       document.body.appendChild(bar);}
@@ -199,7 +201,7 @@ function closeWin(sh){if(!sh)return false;
 function ensureWinX(sh){if(!sh||sh.hidden)return;const cs=getComputedStyle(sh);if(cs.display==="none"||cs.visibility==="hidden")return;
   if(sh.querySelector(CLOSE_SEL))return;
   if(cs.position==="static")sh.style.position="relative";
-  const b=document.createElement("button");b.type="button";b.className="pn-winx";b.textContent="✕";b.title="창 닫기 (Esc)";b.setAttribute("aria-label","창 닫기");
+  const b=document.createElement("button");b.type="button";b.className="pn-winx";b.textContent="✕";b.title=L("창 닫기 (Esc)","Close window (Esc)");b.setAttribute("aria-label",L("창 닫기","Close window"));
   b.onclick=e=>{e.stopPropagation();closeWin(sh);};sh.appendChild(b);}
 // 팝업 창 머리 드래그로 이동 (데스크톱)
 document.addEventListener("pointerdown",e=>{

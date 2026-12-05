@@ -198,7 +198,8 @@
   }
 
   K.onBuilt(function () {
-    $("b-help").onclick = help;
+    $("b-help").onclick = help; $("b-help").setAttribute("aria-label", L("도움말", "Help"));
+    $("b-lang").setAttribute("aria-label", I18N.lang === "en" ? "한국어로 보기" : "Switch to English");
     $("b-shuttle-map").textContent=L("노선도","Route map");
     $("b-shuttle-map").onclick=openShuttleMap;
     $("b-lang").textContent = I18N.lang === "en" ? "한" : "EN";

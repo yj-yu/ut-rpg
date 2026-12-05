@@ -6,7 +6,7 @@
    - 처음 들어온 사람은 꾸미기 창이 먼저 열리고, 고른 모습은 이 기기에 저장되어 다음에도 그대로다.
    - 기존 관절 리그(K.makeStudent)는 충돌, 차 타기, 주먹 판정용으로 그대로 두고 보이는 몸만 바꾼다.
    - 거리와 개수 예산 안에서만 입히고, 먼 보행자는 기존 인스턴스 군중 그대로(그리기 호출 예산).
-   - ?avatar=classic 이면 예전 모습. 원본 Quaternius CC0, 로더는 three.js r160 GLTFLoader(MIT). */
+   - 먼 사람, 인원 한도를 넘는 사람은 새 캐릭터를 한 자세로 구운 InstancedMesh로 그린다(예전 인형은 보이지 않는 뼈대로만 남음). 원본 Quaternius CC0, 로더는 three.js r160 GLTFLoader(MIT). */
 (function(){
  "use strict";
  const K=window.KRPG, T=window.THREE, L=(ko,en)=>window.I18N?.L(ko,en)||ko;
@@ -24,10 +24,10 @@
   shoes:["#f2f2f2","#1d1d1d","#6b4426","#c0392b","#1a5fb4","#7a7a7a","#e9a23b","#2f7d5b"],
   skin:["#f6d7bd","#f1c9a5","#e0b48d","#cead87","#b98d66","#9c7150","#7a5238","#5b3a28"]
  };
- // 학교(세계)마다 다른 시대 옷차림: SCHOOL.avatar = {everyday, outfits, presets, replacePresets, start, swatch, crowd:{hats,back,outer,faces,hair,skin}, seed(raw,h,seed), lookFor(rig), material(mat,info), varsity}
+ // 학교(세계)마다 다른 시대 옷차림: SCHOOL.avatar = {far(look)->{top,legs,feet} 먼 캐릭터 색, everyday, outfits, presets, replacePresets, start, swatch, crowd:{hats,back,outer,faces,hair,skin}, seed(raw,h,seed), lookFor(rig), material(mat,info), varsity}
  const AV=()=>window.SCHOOL?.avatar||{};
  const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h;};
- const qs=new URLSearchParams(location.search),classic=qs.get("avatar")==="classic";
+ const qs=new URLSearchParams(location.search);
  // 조금 더 귀엽게: 머리를 살짝 키우고 팔다리를 조금 굵게(뼈 크기만 바꿔 옷 부품과 동작은 그대로 맞는다).
  // 각진 면은 smooth()가 둥글게 비춘다. ?avatarprop=real 이면 원본 그대로.
  const V=(x,y,z)=>new T.Vector3(x,y??x,z??x);
@@ -508,6 +508,7 @@
    const g=K.style.make(id);if(!shadow)g.traverse(o=>{o.castShadow=false;});at.add(g);inst.props.push(g);}
  }
  function release(inst){
+  globalThis.KRPG?.avatarBake?.unbake(inst); // 구운 몸(campus-avatarbake.js)은 풀어서 돌려놓는다(옷장 미리보기가 같은 묶음을 다시 쓴다)
   wearProps(inst,[]);inst.mixer.stopAllAction();inst.clip=null;inst.wrapper.removeFromParent();inst.wrapper.rotation.set(0,0,0);inst.wrapper.position.set(0,0,0); // 미리보기에서 돌린 각도가 남으면 다음에 입는 사람이 거꾸로 걷는다
   const list=pool.get(inst.key)||[];if(list.length<4){list.push(inst);pool.set(inst.key,list);}
   else{inst.mixer.uncacheRoot(inst.model);for(const p of inst.pieces)p.mesh.skeleton?.dispose();}
@@ -545,9 +546,9 @@
 
  K.onBuilt(()=>{
   const P=K.player,cam=K.camera,low=K.tier==="low";
-  // 보행자는 꽤 멀리까지 새 캐릭터로(가까이서 갑자기 바뀌지 않게). 먼 사람만 예전 인스턴스 군중.
+  // 보행자는 꽤 멀리까지 새 캐릭터로(가까이서 갑자기 바뀌지 않게). 그 밖은 drawFar()의 구운 캐릭터.
   const budget={peer:low?6:12,other:low?4:8,crowd:low?10:22},range={peer:140,other:90,crowd:low?60:100};
-  let profile=null,status=classic?"classic":"loading",error="",pending=null,player=null,playerHost=null;
+  let profile=null,status="loading",error="",pending=null,player=null,playerHost=null;
   const make0=K.makeStudent;if(typeof make0==="function")K.makeStudent=(...a)=>track(make0(...a));
   K.scene.traverse(o=>{if(o!==P.mesh)track(o);});
 
@@ -565,14 +566,14 @@
   async function wear(p){
    const id=++loads;status="loading";error="";
    try{
-    const inst=sameParts(player,p)?player:await make(p);
+    const inst=sameParts(player?.parts,p)?player:await make(p);
     if(id!==loads){if(inst!==player)release(inst);return false;}
     paint(inst,p);
     if(inst!==player){play(inst,"idle");inst.mixer.update(0);const old=player;player=inst;playerHost=null;attachPlayer();if(old)release(old);}
     profile=p;status="ready";sendLook();return true;
    }catch(e){if(id===loads){status=player?"ready":"failed";error=String(e.message||e);console.warn("Avatar fallback:",error);}return false;}
   }
-  function apply(raw){if(classic)return Promise.resolve(false);pending=wear(normalize(raw));return pending;}
+  function apply(raw){pending=wear(normalize(raw));return pending;}
   function persist(){try{localStorage.setItem(KEY,JSON.stringify(profile));localStorage.setItem(INTRO,"1");return true;}catch(_){return false;}}
   const playerClip=()=>K.combat?.down?"death":P.jumping?"run":K.vehicles?.transition?"interact":K.combat?.reacting?"interact":P.speed>.15&&!K.vehicles?.active?(P.run?"run":"walk"):"idle";
 
@@ -580,12 +581,12 @@
   let wrapped=null,lastSent="";
   function wrapNet(){
    const n=K.net;if(!n?.look||wrapped===n)return;wrapped=n;const orig=n.look.bind(n);
-   n.look=(list,home)=>{const rest=(Array.isArray(list)?list:[]).filter(x=>!isCode(x));if(!profile||classic)return orig(rest.slice(0,3),home);return orig(encode(profile,K.style?.worn?.()||rest).slice(0,3),home);};
+   n.look=(list,home)=>{const rest=(Array.isArray(list)?list:[]).filter(x=>!isCode(x));if(!profile)return orig(rest.slice(0,3),home);return orig(encode(profile,K.style?.worn?.()||rest).slice(0,3),home);};
   }
   function sendLook(){wrapNet();const n=K.net;if(!n?.online||!profile)return;const code=encode(profile,K.style?.worn?.()||[]).join();if(code===lastSent)return;lastSent=code;n.look(K.style?.worn?.()||[],K.travel?.home?.());}
   K.on?.("netStatus",()=>{lastSent="";sendLook();});
   K.on?.("levelup",e=>{const opened=Object.entries(unlocks).filter(([,lv])=>lv===e?.level).map(([o])=>o);
-   if(opened.length&&!classic)K.toast?.(L("새 옷이 열렸어요! 내 생활 → 꾸미기에서 입어 보세요.","New outfits unlocked! Try them in My life → Wardrobe."));});
+   if(opened.length)K.toast?.(L("새 옷이 열렸어요! 내 생활 → 꾸미기에서 입어 보세요.","New outfits unlocked! Try them in My life → Wardrobe."));});
 
   /* 다른 사람들 */
   const dressed=new Map(),loading=new Set(),scratch=new T.Vector3();let wanted=new Set(),choose=0;
@@ -625,7 +626,7 @@
   }
   function undress(key){
    const r=dressed.get(key);if(!r)return;dressed.delete(key);
-   if(r.host?.userData?.figure){r.host.userData.figure.visible=true;setAnchor(r.host,null);}
+   if(r.host?.userData?.figure){r.host.userData.figure.visible=!farReady;setAnchor(r.host,null);}
    if(r.kind==="crowd")r.obj.avatarDressed=false;
    release(r.inst);
   }
@@ -659,7 +660,82 @@
    else if(r.speed>.25){clip="walk";rate=Math.min(1.5,Math.max(.7,r.speed/2.4));}
    play(r.inst,clip,rate);tick(r.inst,dt);
   }
-  K.avatarCrowd=person=>!!person.avatarDressed;
+   /* 먼 사람: 예전 관절 인형 대신 새 캐릭터를 한 자세로 구워 InstancedMesh 하나로 그린다(몸 하나에 서기, 앉기 두 개).
+     가까운 사람은 위의 스켈레탈 캐릭터, 그 밖은 모두 이것. 상의, 하의, 신발, 피부, 머리 색은 사람마다 인스턴스 값으로. */
+  const FAR_SLOT={top:1,legs:2,feet:3},farKinds=new Map(),farLook=new WeakMap(),farMat=new Map();let farBaking=null,farReady=false,farCap=0;
+  const isHairName=n=>/hair|moustache/i.test(n||"");
+  function farMaterial(){
+   const m=new T.MeshLambertMaterial({vertexColors:true});
+   m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace("#include <common>","#include <common>\nattribute float slot;attribute vec3 iTop,iLegs,iFeet,iSkin,iHair;attribute vec2 iLeg;")
+    .replace("#include <begin_vertex>","#include <begin_vertex>\nif(transformed.y<.86&&abs(transformed.x)<.2){float a=transformed.x>0.?iLeg.x:iLeg.y,c=cos(a),s=sin(a),y=transformed.y-.86;transformed.y=.86+c*y-s*transformed.z;transformed.z=s*y+c*transformed.z;}")
+    .replace("#include <color_vertex>","#include <color_vertex>\nif(slot>.5)vColor=slot<1.5?iTop:slot<2.5?iLegs:slot<3.5?iFeet:slot<4.5?iSkin:iHair;");};
+   m.customProgramCacheKey=()=>"etaverse-far-avatar";return m;
+  }
+  async function bakeFar(body,seated){
+   const look=normalize({...(firstPreset(body)||{}),body,colors:{}}),inst=await make(look);
+   play(inst,"idle");inst.mixer.update(.4);reshape(inst);fit(inst,1.75);if(seated)sit(inst,1);inst.wrapper.updateMatrixWorld(true);
+   const P3=[],C3=[],S1=[],I=[],v=new T.Vector3(),base={};
+   for(const pc of inst.pieces){
+    const mesh=pc.mesh;if(!mesh.visible||pc.builtinHat)continue;
+    const g=mesh.geometry,pos=g.attributes.position,start=P3.length/3,mats=pc.src;
+    const vs=new Int8Array(pos.count).fill(-1); // 정점별 재질 번호(그룹에서)
+    const groups=g.groups.length?g.groups:[{start:0,count:g.index?g.index.count:pos.count,materialIndex:0}];
+    for(const gr of groups)for(let k=gr.start;k<gr.start+gr.count;k++){const i=g.index?g.index.getX(k):k;if(vs[i]<0)vs[i]=gr.materialIndex;}
+    for(let i=0;i<pos.count;i++){
+     v.fromBufferAttribute(pos,i);if(mesh.isSkinnedMesh)mesh.applyBoneTransform(i,v);v.applyMatrix4(mesh.matrixWorld);P3.push(v.x,v.y,v.z);
+     const mi=Math.max(0,vs[i]),m=mats[mi]||mats[0],c=m?.color||{r:.5,g:.5,b:.5};
+     const slot=isSkin(m?.name)?4:pc.slot==="head"?(isHairName(m?.name)?5:0):mi===pc.main?FAR_SLOT[pc.slot]||0:0;
+     if(slot&&!base[slot])base[slot]=[c.r,c.g,c.b];
+     C3.push(c.r,c.g,c.b);S1.push(slot);
+    }
+    if(g.index)for(const gr of groups)for(let k=gr.start;k<gr.start+gr.count;k++)I.push(start+g.index.getX(k));
+    else for(let k=0;k<pos.count;k++)I.push(start+k);
+   }
+   release(inst);
+   const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(P3,3));g.setAttribute("color",new T.Float32BufferAttribute(C3,3));g.setAttribute("slot",new T.Float32BufferAttribute(S1,1));
+   g.setIndex(I);g.computeVertexNormals();
+   const mesh=new T.InstancedMesh(g,farMat.get("m")||farMat.set("m",farMaterial()).get("m"),1);mesh.name="etaverse-far-avatar";mesh.frustumCulled=false;mesh.castShadow=false;mesh.count=0;
+   const kind={mesh,base,n:0,cap:0,attrs:null};grow(kind,64);K.scene.add(kind.mesh);return kind;
+  }
+  function grow(kind,cap){
+   if(kind.cap>=cap)return;cap=Math.max(cap,kind.cap*2);const old=kind.mesh;
+   const m=new T.InstancedMesh(old.geometry,old.material,cap);m.name=old.name;m.frustumCulled=false;m.castShadow=false;m.count=0;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   kind.attrs={};for(const a of ["iTop","iLegs","iFeet","iSkin","iHair","iLeg"]){const n=a==="iLeg"?2:3,at=new T.InstancedBufferAttribute(new Float32Array(cap*n),n);at.setUsage(T.DynamicDrawUsage);old.geometry.setAttribute(a,at);kind.attrs[a]=at;}
+   if(old.parent){old.parent.add(m);old.removeFromParent();old.dispose();}kind.mesh=m;kind.cap=cap;
+  }
+  function startFar(){
+   if(farBaking)return;
+   farBaking=Promise.all([...bodies.keys()].flatMap(b=>[false,true].map(s=>bakeFar(b,s).then(k=>farKinds.set(b+(s?"|sit":""),k)))))
+    .then(()=>{farReady=true;},e=>{console.warn("Avatar far fallback:",e.message||e);farKinds.clear();});
+  }
+  const farPhase=new WeakMap(),tmpC=new T.Color(),mFar=new T.Matrix4(),qFar=new T.Quaternion(),sFar=new T.Vector3(),eFar=new T.Euler();
+  const hex3=(h,d)=>h?(tmpC.set(h),[tmpC.r,tmpC.g,tmpC.b]):d||[.5,.5,.5];
+  function farPut(look,seated,matrix,legL=0,legR=0){
+   const kind=farKinds.get(look.body+(seated?"|sit":""))||farKinds.get(look.body);if(!kind)return false;
+   if(kind.n>=kind.cap)grow(kind,kind.n+1);const i=kind.n++,c=look.colors||{},b=kind.base,f=AV().far?.(look)||{};
+   kind.mesh.setMatrixAt(i,matrix);
+   const put=(a,h,d)=>{const x=hex3(h,d);kind.attrs[a].setXYZ(i,x[0],x[1],x[2]);};
+   put("iTop",f.top||c.top,b[1]);put("iLegs",f.legs||c.bottom,b[2]);put("iFeet",f.feet||c.shoes,b[3]);put("iSkin",c.skin,b[4]);put("iHair",c.hair||BLACK_HAIR,b[5]);kind.attrs.iLeg.setXY(i,seated?0:legL,seated?0:legR);
+   return true;
+  }
+  function farLookOf(c){let l=farLook.get(c.key);if(!l||c.kind==="peer"){l=lookOf(c);farLook.set(c.key,l);}return l;}
+  // 매 프레임: 가까이 입힌 사람을 뺀 나머지를 먼 캐릭터로
+  function drawFar(){
+   if(!farReady)return;
+   for(const k of farKinds.values())k.n=0;
+   const peers=K.net?.peers;
+   if(peers)for(const peer of peers.values()){const m=peer.mesh;if(!m||dressed.has(m)||!shown(m)||!m.userData?.figure)continue;
+    m.userData.figure.visible=!farPut(farLookOf({kind:"peer",key:m,host:m,obj:peer}),seatAmount(m)>.5,m.matrixWorld,m.userData.legL?.rotation.x||0,m.userData.legR?.rotation.x||0);}
+   for(const rig of rigs){if(rig===P.mesh||dressed.has(rig)||!rig.parent||!shown(rig))continue;
+    rig.userData.figure.visible=!farPut(farLookOf({kind:"other",key:rig,host:rig,obj:rig}),seatAmount(rig)>.5,rig.matrixWorld,rig.userData.legL?.rotation.x||0,rig.userData.legR?.rotation.x||0);}
+   K.combat?.pedestrians?.forEach((p,i)=>{
+    p.index??=i;p.avatarFar=false;if(dressed.has(p)||p.driver)return;
+    const s=1.75*(p.stature||1)/1.75;eFar.set(p.prone?-Math.PI/2*Math.min(1,p.prone/.35):0,p.yaw,0,"YXZ");
+    mFar.compose(p.position,qFar.setFromEuler(eFar),sFar.set(s,s,s));const ph=farPhase.get(p),mv=ph!=null&&ph!==p.phase&&!p.prone;farPhase.set(p,p.phase);const sw=mv?Math.sin(p.phase||0)*.42:0;
+    p.avatarFar=farPut(farLookOf({kind:"crowd",key:p,host:null,obj:p}),false,mFar,-sw,sw);});
+   for(const k of farKinds.values()){k.mesh.count=k.n;if(k.n){k.mesh.instanceMatrix.needsUpdate=true;for(const a of Object.values(k.attrs))a.needsUpdate=true;}}
+  }
+  K.avatarCrowd=person=>!!(person.avatarDressed||person.avatarFar);
 
   K.avatar={
    get status(){return status},get error(){return error},get profile(){return structuredClone(profile)},
@@ -674,7 +750,7 @@
 
   K.onFrame(dt=>{
    dt=Math.min(.1,Math.max(0,Number(dt)||0));
-   if(classic||!parts.size)return;
+   if(!parts.size)return;
    wrapNet();
    if(player){
     if(P.mesh!==playerHost)attachPlayer();
@@ -688,12 +764,15 @@
    if((choose-=dt)<=0){choose=.4;
     const pick=candidates();wanted=new Set(pick.map(c=>c.key));
     for(const key of [...dressed.keys()])if(!wanted.has(key))undress(key);
+    if(K.avatarBake){for(const r of dressed.values())K.avatarBake.check(r.inst);if(player)K.avatarBake.check(player);} // 캐릭터를 그리기 호출 몇 번으로 굽는다(campus-avatarbake.js)
     for(const c of pick)dress(c);
    }
    for(const [key,r] of dressed){
     if(r.kind==="crowd"){if(!K.combat?.pedestrians?.includes(r.obj)){undress(key);continue;}animateCrowd(r,dt);}
     else{if(!shown(r.host)){undress(key);continue;}animateRig(r,dt);}
    }
+   if(!farBaking&&status==="ready")startFar();
+   drawFar();
    if(firstRun)firstRunTick(dt);
   });
 
@@ -884,7 +963,7 @@
     if(done){persist();wavePending=1.6;dialog.close("ok");}else msg.textContent=L("불러오지 못했습니다. 다른 부품을 골라 보세요.","Could not load. Try another part.");},"aw-ok");
   }
   function open(first){
-   if(dialog.open||!parts.size||classic)return;
+   if(dialog.open||!parts.size)return;
    if(document.querySelector("dialog[open]"))return;
    P.clearInput?.();K.dock?.close?.();K.closeCard?.();
    const restored=finishWardrobe(),base=restored||profile;
@@ -911,7 +990,6 @@
    firstRun=false;try{localStorage.setItem(INTRO,"1");}catch(_){}open(true);
   }
 
-  if(classic)return;
   const school=window.SCHOOL?.avatar;
   pending=fetch(url("manifest.json")).then(r=>{if(!r.ok)throw Error("manifest "+r.status);return r.json();}).then(m=>{
    clipNames={...clipNames,...m.clips};everyday=school?.everyday||m.everyday||null;unlocks={...(m.unlocks||{}),...(school?.unlocks||{})};

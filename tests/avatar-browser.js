@@ -43,12 +43,14 @@ module.exports=async({browser,base,out})=>{
    // Closing immediately after confirming must not persist an abandoned draft.
    // Force the close/promise ordering in one browser task, rather than relying on timing.
    if(!mobile){
-    const initial=await page.evaluate(()=>({profile:__g.avatar.profile,stored:localStorage.getItem("etaverse.avatar.v1")}));
+    const initial=await page.evaluate(()=>{window.__avatarRecolorModel=__g.avatar.model;window.__avatarRecolorMixer=__g.avatar.mixer;return {profile:__g.avatar.profile,stored:localStorage.getItem("etaverse.avatar.v1")};});
     await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().click();
     await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile.colors.top==="#2f7d5b");
+    assert(await page.evaluate(()=>__g.avatar.model===window.__avatarRecolorModel&&__g.avatar.mixer===window.__avatarRecolorMixer),"recolor must retain the live skeleton and mixer");
     await page.evaluate(()=>{const d=document.getElementById("avatar-wardrobe");d.querySelector(".aw-ok").click();d.close("cancel");});
     await page.waitForFunction(p=>!document.getElementById("avatar-wardrobe").open&&__g.avatar.status==="ready"&&JSON.stringify(__g.avatar.profile)===JSON.stringify(p),initial.profile);
     assert.equal(await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1")),initial.stored,"cancelled confirmation must not overwrite the saved look");
+    assert(await page.evaluate(()=>{const same=__g.avatar.model===window.__avatarRecolorModel&&__g.avatar.mixer===window.__avatarRecolorMixer;delete window.__avatarRecolorModel;delete window.__avatarRecolorMixer;return same;}),"color-only cancel must retain the live skeleton and mixer");
     await page.evaluate(()=>__g.avatar.open());
     await page.locator("#avatar-wardrobe").waitFor({state:"visible"});
     // Native close is deferred: immediately reopening must use the pre-cancel look,

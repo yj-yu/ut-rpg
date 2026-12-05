@@ -722,10 +722,11 @@
         if (hp <= 0) mesh.position.y = P.pos.y + .22;
       }
       if (pedestrians.length > capacity) sizeBatches();
-      let visible = 0;
-      for (const person of pedestrians) if (updatePerson(person, visible, dt)) visible++;
+      let visible = 0, drawn = 0;
+      for (const person of pedestrians) if (updatePerson(person, visible, dt)) { visible++; if (!K.avatarCrowd?.(person)) drawn++; }
+      // 모두 새 캐릭터(가까이 입힌 사람, 먼 구운 사람)로 그려지면 예전 인형 묶음은 그리기 호출도 하지 않는다.
       for (const batch of batches) {
-        batch.count = visible;
+        batch.count = drawn ? visible : 0;
         if (visible) {
           batch.instanceMatrix.needsUpdate = true;
           if (batch.instanceColor) batch.instanceColor.needsUpdate = true;

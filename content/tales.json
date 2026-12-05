@@ -292,6 +292,92 @@
     "n": "A Campus Map for Everyone",
     "intro": "Fictional quest: join a mock mobility design club project. Collect four design clues to make a campus map that welcomes newcomers. This is an in-game exercise, not a real accessibility survey or rating."
    }
+  },
+  {
+   "id": "paperFlightLog",
+   "icon": "✈️",
+   "n": "종이 비행기의 블랙박스",
+   "intro": "교통대 항공운항학과의 실제 시뮬레이터와 운항실습 교육에서 영감을 받은 창작 전시다. 가상 종이비행기 대회의 기록이 뒤섞였다. 캠퍼스 네 곳을 걸으며 기록 카드의 순서를 복원하자. 실제 항공기 조작이나 비행 훈련은 아니다.",
+   "xp": 90,
+   "steps": [
+    {
+     "at": {
+      "near": "^경영항공관$"
+     },
+     "n": "경영항공관",
+     "t": "가상 전시의 기록 카드 C에는 종이비행기가 착지한 뒤 측정한 거리 4m와 시각 10:03이 적혀 있다. 종이비행기보다 보고서가 더 멀리 날아간 모양이다.",
+     "en": {
+      "n": "Business and Aviation Building",
+      "t": "Fictional exhibit card C records a paper plane's landing distance of 4 m at 10:03. Apparently the report flew farther than the plane."
+     }
+    },
+    {
+     "at": {
+      "near": "^항공기계실습실$"
+     },
+     "n": "항공기계실습실",
+     "t": "건물 바깥의 게임 기록 카드 A에는 10:01, 종이비행기 이름표 붙이기라고 적혀 있다. 실제 실습실에 들어가거나 장비를 만질 필요는 없다.",
+     "en": {
+      "n": "Aviation and Mechanical Practice Hall",
+      "t": "Game record card A, outside the building, reads 10:01, label the paper plane. No need to enter the real workshop or touch any equipment."
+     }
+    },
+    {
+     "at": {
+      "near": "^역학시험동$"
+     },
+     "n": "역학시험동",
+     "t": "카드 B의 시각은 10:02. 가상의 전시장 안에서 종이비행기를 날린 순간이다. 세 기록의 알파벳은 단서일 뿐, 시간 순서로 정리해 보자.",
+     "en": {
+      "n": "Mechanics Test Building",
+      "t": "Card B is timestamped 10:02, when the paper plane was launched inside the fictional exhibit. The letters are just labels; arrange the records by time."
+     }
+    },
+    {
+     "at": {
+      "near": "^중앙도서관$"
+     },
+     "n": "중앙도서관",
+     "t": "이제 기록을 전시용 한 장으로 묶을 차례다. 기록을 지우거나 수치를 바꾸지 말고 시간 순서대로 놓으면 작은 비행 이야기가 완성된다.",
+     "en": {
+      "n": "Central Library",
+      "t": "Compile the records into one exhibit sheet. Keep all measurements intact and put the cards in chronological order to complete the little flight story."
+     }
+    }
+   ],
+   "quiz": {
+    "q": "가상 기록 A는 10:01, B는 10:02, C는 10:03이다. 가장 이른 기록부터 순서대로 놓으면?",
+    "o": [
+     "C, A, B",
+     "B, C, A",
+     "A, B, C"
+    ],
+    "a": 2,
+    "en": {
+     "q": "Fictional record A is at 10:01, B at 10:02 and C at 10:03. What is their chronological order?",
+     "o": [
+      "C, A, B",
+      "B, C, A",
+      "A, B, C"
+     ]
+    }
+   },
+   "en": {
+    "n": "The Paper Plane's Black Box",
+    "intro": "A fictional exhibit inspired by KNUT Aviation's real simulator and flight-practice education. A paper-plane contest's records are mixed up. Walk to four campus spots and reconstruct the timeline. This is not real aircraft operation or flight training."
+   },
+   "sources": [
+    {
+     "url": "https://www.ut.ac.kr/aero/sub03_03.do",
+     "ko": "항공운항학과 교육 및 시설장비: 시뮬레이터와 운항실습",
+     "en": "Aviation department education and equipment: simulator and flight practice"
+    },
+    {
+     "url": "https://www.ut.ac.kr/prog/campusMap/kor/sub01_07_02/list.do?campus_code=dorm1",
+     "ko": "공식 충주캠퍼스 지도: E7, E9, E10, W20",
+     "en": "Official Chungju campus map: E7, E9, E10, W20"
+    }
+   ]
   }
  ],
  "finds": [
@@ -458,6 +544,21 @@
     "n": "Everyone's route-map sketch",
     "d": "A fictional route-map prototype from the design team. An in-game souvenir, not a guarantee of real-world accessibility.",
     "h": "Outside the student building everyone meets at"
+   }
+  },
+  {
+   "id": "paperFlightCard",
+   "icon": "📝",
+   "n": "종이비행기 기록 카드",
+   "d": "가상 대회의 시간과 거리를 기록한 게임 수집품. 실제 비행 기록이나 자격증이 아니다.",
+   "h": "항공기계실습실 건물 바깥",
+   "at": {
+    "near": "^항공기계실습실$"
+   },
+   "en": {
+    "n": "Paper-plane record card",
+    "d": "An in-game collectible documenting the imaginary contest's time and distance. Not a real flight record or qualification.",
+    "h": "Outside the Aviation and Mechanical Practice Hall"
    }
   }
  ],
@@ -653,6 +754,39 @@
     "after": [
      "You gathered every clue! Our made-up route map is done, version one.",
      "Next time, walk it with a friend who's new here. If they don't get lost, that's real success."
+    ]
+   }
+  },
+  {
+   "id": "paperFlightCurator",
+   "icon": "✈️",
+   "n": "종이비행기 전시 학생",
+   "role": "가상 종이비행기 전시를 준비하는 창작 NPC",
+   "at": {
+    "near": "^경영항공관$"
+   },
+   "trail": "paperFlightLog",
+   "find": "paperFlightCard",
+   "lines": [
+    "교통대 항공운항학과에는 시뮬레이터와 운항실습 교육이 있대요. 우리 전시는 종이비행기 버전이에요.",
+    "문제는 전시 기록 세 장이 뒤죽박죽이라는 거예요. 종이비행기는 착지했는데 보고서가 아직 공중에 있네요.",
+    "항공기계실습실과 역학시험동 바깥에서 단서를 찾고 도서관에서 순서를 맞춰 주세요."
+   ],
+   "after": [
+    "시간 순서를 맞췄네요! 덕분에 우리 종이비행기 전시도 무사히 착지했어요.",
+    "다음에는 거리 기록뿐 아니라 실패한 시도도 빠짐없이 남겨 볼래요."
+   ],
+   "en": {
+    "n": "Paper-plane exhibit student",
+    "role": "Fictional NPC preparing an imaginary paper-plane exhibit",
+    "lines": [
+     "KNUT Aviation has simulators and flight practice. Our exhibit is the paper-plane edition.",
+     "The three records are mixed up. The plane has landed, but the report is still airborne.",
+     "Find clues outside the Aviation and Mechanical Practice Hall and Mechanics Test Building, then sort them at the library."
+    ],
+    "after": [
+     "You got the timeline right! Our paper-plane exhibit has landed safely.",
+     "Next time, I'll record the unsuccessful attempts too, not just the distances."
     ]
    }
   }

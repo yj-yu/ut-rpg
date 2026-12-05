@@ -25,6 +25,26 @@ module.exports=async({browser,base,out})=>{
    }
    await page.evaluate(()=>{__g.player.clearInput();__g.avatar.open();});
    await page.locator("#avatar-wardrobe").waitFor({state:"visible"});
+   // Closing immediately after confirming must not persist an abandoned draft.
+   // Force the close/promise ordering in one browser task, rather than relying on timing.
+   if(!mobile){
+    const initial=await page.evaluate(()=>({profile:__g.avatar.profile,stored:localStorage.getItem("etaverse.avatar.v1")}));
+    await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().click();
+    await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile.colors.top==="#2f7d5b");
+    await page.evaluate(()=>{const d=document.getElementById("avatar-wardrobe");d.querySelector(".aw-ok").click();d.close("cancel");});
+    await page.waitForFunction(p=>!document.getElementById("avatar-wardrobe").open&&__g.avatar.status==="ready"&&JSON.stringify(__g.avatar.profile)===JSON.stringify(p),initial.profile);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1")),initial.stored,"cancelled confirmation must not overwrite the saved look");
+    await page.evaluate(()=>__g.avatar.open());
+    await page.locator("#avatar-wardrobe").waitFor({state:"visible"});
+    // Native close is deferred: immediately reopening must use the pre-cancel look,
+    // not the abandoned draft or the previous session's camera/accessory snapshot.
+    await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().click();
+    await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile.colors.top==="#2f7d5b");
+    await page.evaluate(()=>{document.getElementById("avatar-wardrobe").close("cancel");__g.avatar.open();});
+    await page.waitForFunction(p=>document.getElementById("avatar-wardrobe").open&&__g.avatar.status==="ready"&&JSON.stringify(__g.avatar.profile)===JSON.stringify(p),initial.profile);
+    assert.equal(await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().getAttribute("aria-pressed"),"false","reopened draft must not inherit the cancelled color");
+    assert.equal(await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1")),initial.stored);
+   }
    // Paired bottoms/shoes must agree in the UI, preview and live profile.
    const wardrobe=page.locator("#avatar-wardrobe");
    const feetNext=wardrobe.getByRole("button",{name:"신발 다음",exact:true});
@@ -80,6 +100,9 @@ module.exports=async({browser,base,out})=>{
    const codes=await page.evaluate(()=>__g.avatar.encode(__g.avatar.profile));const back=await page.evaluate(c=>__g.avatar.decode(c),codes);
    assert.equal(back.head,saved.head);if(canHair){assert(saved.hair,"hairstyle saved");assert.equal(back.hair,saved.hair,"hairstyle survives multiplayer code");}
    for(const c of codes)assert(/^[a-z0-9]{2,16}$/.test(c),"look code fits the server: "+c);assert.equal(back.colors.top.length,7);
+   // 눈썹, 입, 볼, 머리 묶음도 멀티 값으로 오간다(외투 없이도 자리 유지)
+   const face2=await page.evaluate(()=>{const A=__g.avatar,p={...A.profile,brow:4,mouth:7,cheek:2,tie:5},c=A.encode(p,[]),b=A.decode(c);return {c,b:[b.brow,b.mouth,b.cheek,b.tie]};});
+   assert.deepEqual(face2.b,[4,7,2,5],"face extras survive: "+face2.c);for(const c of face2.c)assert(/^[a-z0-9]{2,16}$/.test(c),c);
    // A corrupt saved/remote look may contain valid IDs in the wrong slots.
    const mismatch=await page.evaluate(async()=>{
     const avatar=__g.avatar,p=avatar.profile;

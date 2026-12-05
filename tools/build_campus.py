@@ -286,5 +286,5 @@ print(collections.Counter(b['k'] for b in out_b if b['in']))
 print('size', os.path.getsize(os.path.join(ROOT, 'campus.json')))
 
 # OSM에 이름이 없거나 틀린 건물은 site.json overrides_osm(OSM way id → {n, en, k, d, fl})으로 덧붙인다
-if CFG.get('overrides_osm') and os.path.exists(os.path.join(ROOT, 'tools', 'apply_names.py')):
+if (CFG.get('overrides_osm') or CFG.get('add_buildings')) and os.path.exists(os.path.join(ROOT, 'tools', 'apply_names.py')):
     import runpy; runpy.run_path(os.path.join(ROOT, 'tools', 'apply_names.py'))

@@ -214,11 +214,15 @@ window.KRPG.onBuilt(K => {
   function dressPeers() {
     if (!K.net || !K.style || !K.style.make) return;
     for (const peer of K.net.peers.values()) {
-      const want = (peer.pose && Array.isArray(peer.pose.look) ? peer.pose.look : []).filter(id => K.style.items.some(i => i.id === id)).join(",");
+      const look = peer.pose && Array.isArray(peer.pose.look) ? peer.pose.look : [];
+      // 새 캐릭터(campus-avatar.js)는 소품을 캐릭터 값 안에 묶어 보낸다(styleOf). 예전 값은 소품 id 그대로.
+      const ids = K.avatar && K.avatar.styleOf ? K.avatar.styleOf(look) : look.filter(id => K.style.items.some(i => i.id === id));
+      const ud = peer.mesh && peer.mesh.userData; if (!ud || !(ud.propAnchor || ud.torso)) continue;
+      // 캐릭터를 갈아입으면 붙일 자리가 바뀌므로 자리까지 열쇠에 넣는다
+      const want = ids.join(",") + "|" + ((ud.propAnchor && ud.propAnchor.uuid) || "") + ((ud.bodyAnchor && ud.bodyAnchor.uuid) || "");
       if (peer.lookKey === want) continue;
-      const torso = peer.mesh && peer.mesh.userData && peer.mesh.userData.torso; if (!torso) continue;
-      for (const g of peer.lookParts || []) torso.remove(g);
-      peer.lookParts = want ? want.split(",").map(id => { const g = K.style.make(id); torso.add(g); return g; }) : [];
+      for (const g of peer.lookParts || []) g.removeFromParent();
+      peer.lookParts = ids.map(id => { const g = K.style.make(id), it = K.style.item ? K.style.item(id) : null; (K.style.anchorFor && it ? K.style.anchorFor(ud, it.slot) : (ud.propAnchor || ud.torso)).add(g); return g; });
       peer.lookKey = want;
     }
   }

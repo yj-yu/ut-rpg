@@ -33,7 +33,7 @@ jobs:
           git -C "$RUNNER_TEMP/kyungpook" remote add origin https://github.com/yj-yu/kyungpook-rpg.git
           git -C "$RUNNER_TEMP/kyungpook" fetch --depth=1 origin a93bd33f9d3e488329e1e6ab668a66e6af2a2d9e
           git -C "$RUNNER_TEMP/kyungpook" checkout --detach FETCH_HEAD
-          cp vehicles.js ui.js player.js "$RUNNER_TEMP/kyungpook/"
+          cp vehicles.js ui.js player.js combat.js net.js "$RUNNER_TEMP/kyungpook/"
           cp tests/starter-entry.js "$RUNNER_TEMP/kyungpook/tests/"
           node --check vehicles.js && node --check ui.js && node --check player.js
       - name: Install browser QA

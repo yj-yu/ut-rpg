@@ -1,10 +1,11 @@
 /* campus-style.js: 꾸미기. 업적(campus-achieve.js), 코인, 달리기 성과로 모자, 안경, 목도리 같은 소품을 연다.
-   👕 단추로 열고, 고른 것은 내 캐릭터 머리(K.player.mesh.userData.torso)에 붙인다. 소품은 작은 메시 몇 개뿐.
-   저장 "<학교id>.style" {hat, face, neck} . API: K.style {items, wear(id), open()} . 이벤트 K.emit("style", {id}). */
+   👕 단추나 캐릭터 꾸미기 창에서 고른다. 머리 소품(hat, face)은 userData.propAnchor(새 캐릭터 머리 틀) || torso,
+   몸 소품(neck, back)은 userData.bodyAnchor(새 캐릭터 가슴 틀) || torso에 붙는다. 소품은 작은 메시 몇 개뿐(재질 공유).
+   저장 "<학교id>.style" {hat, face, neck, back} . ITEMS 순서는 멀티 전송 번호라 뒤에만 더한다. API: K.style {items, wear(id), open()} . 이벤트 K.emit("style", {id}). */
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".style";
-  let st = { hat: "", face: "", neck: "", seen: {} }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  let st = { hat: "", face: "", neck: "", back: "", seen: {} }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const C = () => (window.SCHOOL.colors && window.SCHOOL.colors.main) || "#1a5fb4";
   const C2 = () => (window.SCHOOL.colors && window.SCHOOL.colors.accent) || "#e9e3d3"; // 목도리는 재킷(학교 색)과 겹치지 않게 둘째 색
@@ -27,8 +28,29 @@
     { id: "mask", slot: "face", icon: "😷", t: ["마스크", "Face mask"], need: () => got("rain") || got("night"), hint: ["업적 '비 오는 날의 산책' 또는 '밤 산책자'", "Achievement 'Walking in the rain' or 'Night owl'"] },
     { id: "scarf", slot: "neck", icon: "🧣", t: ["학교 색 목도리", "School-color scarf"], need: () => got("streak3"), hint: ["사흘 연속 출석", "3-day login streak"] },
     { id: "medal", slot: "neck", icon: "🏅", t: ["메달 목걸이", "Medal necklace"], need: () => K.race && (K.race.state.medals.gold + K.race.state.medals.silver + K.race.state.medals.bronze) >= 3, hint: ["달리기 메달 세 개", "Any 3 race medals"] },
-    { id: "lanyard", slot: "neck", icon: "🪪", t: ["학생증 목걸이", "Student ID lanyard"], need: () => achN() >= 10, hint: ["업적 열 개", "Any 10 achievements"] }
+    { id: "lanyard", slot: "neck", icon: "🪪", t: ["학생증 목걸이", "Student ID lanyard"], need: () => achN() >= 10, hint: ["업적 열 개", "Any 10 achievements"] },
+    // 2026-12 귀여운 소품: 대부분 처음부터 쓸 수 있다(꾸미기 자체가 재미가 되게)
+    { id: "bear", slot: "hat", icon: "🐻", t: ["곰돌이 귀", "Bear ears"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "bunny", slot: "hat", icon: "🐰", t: ["토끼 귀", "Bunny ears"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "beret", slot: "hat", icon: "🎨", t: ["베레모", "Beret"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "ribbon", slot: "hat", icon: "🎀", t: ["큰 리본", "Big ribbon"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "flower", slot: "hat", icon: "🌼", t: ["꽃 머리핀", "Flower hairpin"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "phones", slot: "hat", icon: "🎧", t: ["헤드폰", "Headphones"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "sprout", slot: "hat", icon: "🌱", t: ["새싹", "Sprout"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "frog", slot: "hat", icon: "🐸", t: ["개구리 모자", "Frog hat"], need: () => lv() >= 2, hint: ["레벨 2", "Level 2"] },
+    { id: "chick", slot: "hat", icon: "🐥", t: ["병아리 친구", "Chick buddy"], need: () => lv() >= 4, hint: ["레벨 4", "Level 4"] },
+    { id: "straw", slot: "hat", icon: "👒", t: ["밀짚모자", "Straw hat"], need: () => lv() >= 3, hint: ["레벨 3", "Level 3"] },
+    { id: "hearts", slot: "face", icon: "😍", t: ["하트 안경", "Heart glasses"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "bandaid", slot: "face", icon: "🩹", t: ["볼 반창고", "Cheek bandage"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "bowtie", slot: "neck", icon: "🎀", t: ["나비넥타이", "Bow tie"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "backpack", slot: "back", icon: "🎒", t: ["학교 색 백팩", "School-color backpack"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "tote", slot: "back", icon: "👜", t: ["에코백", "Tote bag"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "bearpack", slot: "back", icon: "🧸", t: ["곰인형 가방", "Teddy backpack"], need: () => lv() >= 3, hint: ["레벨 3", "Level 3"] },
+    { id: "wings", slot: "back", icon: "🪽", t: ["천사 날개", "Angel wings"], need: () => lv() >= 6, hint: ["레벨 6", "Level 6"] },
+    { id: "guitar", slot: "back", icon: "🎸", t: ["기타 가방", "Guitar case"], need: () => lv() >= 5, hint: ["레벨 5", "Level 5"] }
   ];
+  const SLOTS = ["hat", "face", "neck", "back"];
+  const anchorFor = (ud, slot) => ud && ((slot === "neck" || slot === "back" ? ud.bodyAnchor : ud.propAnchor) || ud.torso);
   const item = id => ITEMS.find(i => i.id === id);
 
   // 소품 메시: 머리 중심(몸통 좌표 y 1.65, 반지름 약 .12), 앞이 +z
@@ -51,15 +73,33 @@
       case "mask": add(new T.BoxGeometry(.16, .075, .03), "#eef1f4", 0, 1.6, .112); for (const x of [-1, 1]) add(new T.BoxGeometry(.006, .006, .12), "#dfe3e8", x * .1, 1.64, .05); break;
       case "scarf": add(new T.TorusGeometry(.1, .045, 8, 18), C2(), 0, 1.49, 0).rotation.x = Math.PI / 2; add(new T.BoxGeometry(.065, .2, .03), C2(), .06, 1.37, .13); break;
       case "medal": add(new T.TorusGeometry(.13, .006, 4, 20, Math.PI), "#3c6dd6", 0, 1.47, .02).rotation.x = Math.PI * .58; add(new T.CylinderGeometry(.04, .04, .01, 14), "#f3c04f", 0, 1.33, .15, { metalness: .8, roughness: .3 }).rotation.x = Math.PI / 2; break;
+      case "bear": for (const x of [-1, 1]) { add(new T.SphereGeometry(.048, 12, 8), "#8a5a3c", x * .1, 1.8, -.01).scale.set(1, 1, .55); add(new T.SphereGeometry(.026, 10, 6), "#e8b9a0", x * .1, 1.8, .012).scale.set(1, 1, .4); } add(new T.TorusGeometry(.125, .008, 6, 20, Math.PI), "#6b4430", 0, 1.72, 0); break;
+      case "bunny": for (const x of [-1, 1]) { const e = add(new T.CapsuleGeometry(.028, .14, 4, 10), "#fbf7f2", x * .05, 1.9, -.01); e.rotation.z = -x * .18; e.scale.set(1, 1, .6); const i = add(new T.CapsuleGeometry(.014, .1, 4, 8), "#f6b9c9", x * .05, 1.9, .006); i.rotation.z = -x * .18; i.scale.set(1, 1, .4); } add(new T.TorusGeometry(.125, .008, 6, 20, Math.PI), "#f6b9c9", 0, 1.72, 0); break;
+      case "beret": { const b = add(new T.SphereGeometry(.15, 18, 10), "#b23a48", -.02, 1.765, -.01); b.scale.set(1, .32, 1); b.rotation.z = .18; add(new T.CylinderGeometry(.008, .008, .03, 6), "#b23a48", -.03, 1.82, 0); } break;
+      case "ribbon": for (const x of [-1, 1]) { const w = add(new T.ConeGeometry(.045, .08, 4), "#f06292", x * .045 + .07, 1.8, .03); w.rotation.z = x * Math.PI / 2; } add(new T.SphereGeometry(.02, 8, 6), "#d84c7e", .07, 1.8, .035); break;
+      case "flower": for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new T.SphereGeometry(.022, 8, 6), "#fff6fb", .095 + Math.cos(a) * .028, 1.76 + Math.sin(a) * .028, .06).scale.set(1, 1, .5); } add(new T.SphereGeometry(.018, 8, 6), "#f5c542", .095, 1.76, .068); break;
+      case "phones": add(new T.TorusGeometry(.14, .013, 6, 22, Math.PI), "#2b2e36", 0, 1.67, 0); for (const x of [-1, 1]) { const c = add(new T.CylinderGeometry(.045, .045, .035, 16), C(), x * .135, 1.65, 0); c.rotation.z = Math.PI / 2; } break;
+      case "sprout": add(new T.CylinderGeometry(.006, .006, .07, 5), "#4c9a3a", 0, 1.81, 0); for (const x of [-1, 1]) { const l = add(new T.SphereGeometry(.03, 8, 6), "#6cc04a", x * .03, 1.85, 0); l.scale.set(1, .45, .7); l.rotation.z = x * .5; } break;
+      case "frog": { const h = add(new T.SphereGeometry(.145, 16, 10, 0, Math.PI * 2, 0, Math.PI * .55), "#7bc96f", 0, 1.715, 0); h.scale.set(1, .95, 1); for (const x of [-1, 1]) { add(new T.SphereGeometry(.04, 10, 8), "#fbfbf6", x * .06, 1.85, .07); add(new T.SphereGeometry(.018, 8, 6), "#1d1d1f", x * .06, 1.855, .105); } } break;
+      case "chick": { add(new T.SphereGeometry(.06, 12, 10), "#ffd84d", 0, 1.83, 0); add(new T.SphereGeometry(.04, 10, 8), "#ffd84d", 0, 1.9, .02); const b = add(new T.ConeGeometry(.012, .025, 4), "#f08a24", 0, 1.9, .065); b.rotation.x = Math.PI / 2; for (const x of [-1, 1]) add(new T.SphereGeometry(.007, 6, 4), "#1d1d1f", x * .016, 1.91, .055); } break;
+      case "straw": add(new T.CylinderGeometry(.1, .13, .09, 16), "#e2c47a", 0, 1.79, 0); add(new T.CylinderGeometry(.24, .24, .012, 24), "#e8cd88", 0, 1.75, 0); add(new T.CylinderGeometry(.131, .131, .025, 16), "#d0505a", 0, 1.765, 0); break;
+      case "hearts": for (const x of [-1, 1]) for (const k of [-1, 1]) add(new T.SphereGeometry(.022, 8, 6), "#ff4f8b", x * .048 + k * .013, 1.674, .127, { roughness: .3 }).scale.set(1, 1, .4); for (const x of [-1, 1]) { const t = add(new T.ConeGeometry(.031, .035, 4), "#ff4f8b", x * .048, 1.652, .127, { roughness: .3 }); t.rotation.z = Math.PI; t.scale.set(1, 1, .4); } break;
+      case "bandaid": { const b = add(new T.BoxGeometry(.05, .018, .006), "#f1c9a5", .06, 1.615, .12); b.rotation.z = .5; } break;
+      case "bowtie": for (const x of [-1, 1]) { const w = add(new T.ConeGeometry(.03, .05, 4), "#c0392b", x * .025, 1.47, .1); w.rotation.z = x * Math.PI / 2; } add(new T.SphereGeometry(.013, 8, 6), "#962d22", 0, 1.47, .105); break;
+      case "backpack": add(new T.BoxGeometry(.24, .28, .11), C(), 0, 1.28, -.17); add(new T.BoxGeometry(.18, .1, .04), C2(), 0, 1.2, -.235); for (const x of [-1, 1]) add(new T.BoxGeometry(.03, .26, .02), "#2b2e36", x * .08, 1.32, .08); break;
+      case "tote": { const b = add(new T.BoxGeometry(.04, .24, .2), "#efe6cf", .2, 1.1, 0); b.rotation.z = -.08; add(new T.TorusGeometry(.12, .007, 4, 16, Math.PI), "#efe6cf", .17, 1.24, 0).rotation.y = Math.PI / 2; add(new T.BoxGeometry(.045, .06, .08), C(), .2, 1.1, 0); } break;
+      case "bearpack": { add(new T.SphereGeometry(.12, 14, 10), "#b07a52", 0, 1.26, -.2).scale.set(1, 1.05, .8); add(new T.SphereGeometry(.09, 14, 10), "#b07a52", 0, 1.43, -.2); for (const x of [-1, 1]) add(new T.SphereGeometry(.035, 8, 6), "#b07a52", x * .07, 1.51, -.2); add(new T.SphereGeometry(.03, 8, 6), "#e7c9a8", 0, 1.41, -.27); for (const x of [-1, 1]) add(new T.BoxGeometry(.03, .26, .02), "#6b4430", x * .08, 1.32, .08); } break;
+      case "wings": for (const x of [-1, 1]) { const w = add(new T.SphereGeometry(.14, 12, 8), "#fbfbff", x * .14, 1.36, -.2); w.scale.set(1, .6, .22); w.rotation.z = x * .5; } break;
+      case "guitar": { const b = add(new T.CapsuleGeometry(.11, .3, 4, 12), "#2f2a2a", .03, 1.25, -.17); b.rotation.z = .35; b.scale.set(1, 1, .45); add(new T.BoxGeometry(.03, .5, .02), "#2b2e36", -.06, 1.3, .08).rotation.z = .5; } break;
       case "lanyard": add(new T.TorusGeometry(.12, .006, 4, 20, Math.PI), C(), 0, 1.45, .02).rotation.x = Math.PI * .6; add(new T.BoxGeometry(.08, .11, .008), "#f7f7f4", 0, 1.3, .15); break;
     }
     g.name = "style-" + id; return g;
   }
   const worn = {}; // slot -> Group
   function apply() {
-    const torso = K.player?.mesh?.userData?.torso; if (!torso) return;
-    for (const slot of ["hat", "face", "neck"]) {
-      const id = st[slot], cur = worn[slot];
+    const ud = K.player?.mesh?.userData; if (!anchorFor(ud, "hat")) return; // 새 캐릭터(campus-avatar.js)를 입으면 그 머리, 가슴 틀
+    for (const slot of SLOTS) {
+      const id = st[slot], cur = worn[slot], torso = anchorFor(ud, slot);
       if (cur && cur.name === "style-" + id && cur.parent === torso) continue;
       if (cur) { cur.parent && cur.parent.remove(cur); delete worn[slot]; }
       if (id && item(id) && item(id).need()) { worn[slot] = make(id); torso.add(worn[slot]); }
@@ -101,6 +141,6 @@
   });
   K.on("achieve", () => setTimeout(notice, 300)); K.on("levelup", () => setTimeout(notice, 300)); K.on("race", () => setTimeout(notice, 300));
   // 다른 모듈이 캐릭터 모양을 바꾸면(setLook) 다시 붙인다
-  let chk = 0; K.onFrame(dt => { if ((chk += dt) < 1) return; chk = 0; if (Object.keys(worn).some(s => worn[s].parent !== K.player?.mesh?.userData?.torso) || ["hat", "face", "neck"].some(s => st[s] && !worn[s])) apply(); });
-  K.style = { items: ITEMS, wear, open, apply, make, worn: () => ["hat", "face", "neck"].map(k => st[k]).filter(id => id && item(id) && item(id).need()), get state() { return st; } };
+  let chk = 0; K.onFrame(dt => { if ((chk += dt) < .5) return; chk = 0; const ud = K.player?.mesh?.userData; if (Object.keys(worn).some(s => worn[s].parent !== anchorFor(ud, s)) || SLOTS.some(s => st[s] && !worn[s])) apply(); });
+  K.style = { items: ITEMS, slots: SLOTS, wear, open, apply, make, anchorFor, item, worn: () => SLOTS.map(k => st[k]).filter(id => id && item(id) && item(id).need()), get state() { return st; } };
 })();

@@ -456,7 +456,7 @@
     }
 
     // 근처 보행자들의 같은 신체 부위를 한 번에 그린다. 같은 관절 모형을 차례로 자세만 바꿔 쓴다.
-    const rig = K.makeStudent("#ffffff"), baseScale = rig.scale.y;
+    const rig = K.makeStudent("#ffffff", {instanced:true}), baseScale = rig.scale.y;
     const parts = [];
     rig.traverse(node => { if (node.isMesh) parts.push(node); });
     let batches = [], capacity = 0;
@@ -543,7 +543,11 @@
       guard.rotation.x = -1.05 * k;
       return fist.getWorldPosition(fistPosition);
     }
+    const hiddenSlot = new T.Matrix4().makeScale(0, 0, 0);
     function renderPerson(person, slot, step, jab) {
+      person.jabbing = jab > 0;
+      // 가까운 보행자는 campus-avatar.js가 스켈레탈 캐릭터로 그린다. 인스턴스 칸은 비워 둔다.
+      if (K.avatarCrowd?.(person)) { for (const batch of batches) batch.setMatrixAt(slot, hiddenSlot); return; }
       resetPunchPose(rig);
       const sitting = person.pull ? 1 - person.pull.elapsed / .6 : 0;
       const tilt = person.prone ? Math.min(person.fall * person.fall, person.prone / .35) : 0;

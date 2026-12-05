@@ -7,14 +7,25 @@ module.exports=async({browser,base,out})=>{
   const errors=[],consoleErrors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text());});
   try{
    await page.goto(base+"index.html?gfx=low&server=off&weather=off");
-   await page.waitForFunction(()=>window.__g?.vehicles?.starter&&window.__g?.player,null,{timeout:120000});
-   await page.waitForTimeout(850); // let first-visit help open before dismissing it
+   await page.waitForFunction(()=>window.__g?.vehicles?.starter&&window.__g?.player&&window.__g?.role&&!document.getElementById("hud").hidden,null,{timeout:120000});
+   // Run 47382079557: an open role/help card intercepted desktop E and hid
+   // mobile #b-act (gwanak-theme.css). Complete onboarding like mobiletest.js
+   // before freezing frame hooks. Do not dismiss cards during the actual ride.
+   await page.evaluate(()=>window.__g.role.setRole("fresh"));
+   await page.waitForFunction(()=>window.__g.role.state.role==="fresh");
+   for(let i=0;i<4;i++){
+    await page.waitForTimeout(700);
+    await page.evaluate(()=>window.__g.closeCard());
+   }
+   await page.waitForTimeout(800);
+   await page.waitForFunction(()=>document.getElementById("card").hidden&&!document.querySelector("dialog[open]"),null,{timeout:5000});
+   if(mobile)await page.locator("#b-act").waitFor({state:"visible",timeout:5000});
    const info=await page.evaluate(()=>{
     const K=window.__g,V=K.vehicles,P=K.player,v=V.starter,st=window.SCHOOL.start;
     K.closeCard?.();for(const d of document.querySelectorAll("dialog[open]"))d.close();document.activeElement?.blur();
     window.starterActs=0;window.starterKeys=0;window.starterTaps=0;K.on("act",()=>window.starterActs++);window.addEventListener("keydown",e=>{if(e.code==="KeyE")window.starterKeys++;},true);
     document.getElementById("b-act").addEventListener("click",()=>window.starterTaps++,true);
-    window.starterSnapshot=()=>{const V=K.vehicles;return{active:V.active===v,phase:V.transition?.phase,speed:v.speed,impact:!!v.impact,exit:V.exitStatus,keys:window.starterKeys,taps:window.starterTaps,acts:window.starterActs,card:document.getElementById("card").hidden,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>d.id),focus:document.activeElement?.tagName,focusId:document.activeElement?.id,jumping:P.jumping,down:K.combat.down,recovering:K.combat.recovering,prompt:V.prompt(),shuttle:K.shuttleJob.prompt(),blocked:P.blocked(P.pos.x,P.pos.z),occupied:V.occupiedAt(P.pos.x,P.pos.z),toast:document.getElementById("toasts")?.textContent};};
+    window.starterSnapshot=()=>{const V=K.vehicles;return{active:V.active===v,phase:V.transition?.phase,speed:v.speed,impact:!!v.impact,exit:V.exitStatus,keys:window.starterKeys,taps:window.starterTaps,acts:window.starterActs,cardHidden:document.getElementById("card").hidden,cardTitle:document.getElementById("card").hidden?null:document.querySelector("#card h2")?.textContent,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>d.id),focus:document.activeElement?.tagName,focusId:document.activeElement?.id,jumping:P.jumping,down:K.combat.down,recovering:K.combat.recovering,prompt:V.prompt(),shuttle:K.shuttleJob.prompt(),blocked:P.blocked(P.pos.x,P.pos.z),occupied:V.occupiedAt(P.pos.x,P.pos.z),toast:document.getElementById("toasts")?.textContent};};
     const hooks=K.frameHooks.splice(0);let now=performance.now();
     window.stepStarter=n=>{for(let i=0;i<n;i++){now+=1000/30;for(const h of hooks)h(1/30,now,1/30);}K.renderer.render(K.scene,K.camera);};
     const side=v.mesh.userData.doorSide,along=v.mesh.userData.handleZ-.12,off=side*(v.spec.width/2+.72);
@@ -25,8 +36,8 @@ module.exports=async({browser,base,out})=>{
    console.log("starter",mobile?"mobile":"desktop",JSON.stringify(info));
    assert(info.starter&&info.empty&&info.parked&&!info.blocked&&info.distance<=150,JSON.stringify(info));
    assert(info.prompt,"Starter door is not interactable");
-   if(mobile)await page.locator("#b-act").tap();else await page.keyboard.press("e");
-   const input=await page.evaluate(()=>{const K=window.__g;return{acts:window.starterActs,keys:window.starterKeys,entry:K.vehicles.entryStatus,net:K.net.online,down:K.combat.down,recovering:K.combat.recovering,phase:K.vehicles.transition?.phase,starterNear:K.vehicles.starterNearby(),shuttlePrompt:K.shuttleJob.prompt(),card:document.getElementById("card").hidden,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>d.id),hint:document.getElementById("hint")?.textContent,toast:document.getElementById("toasts")?.textContent};});
+   if(mobile)await page.locator("#b-act").tap({timeout:10000});else await page.keyboard.press("e");
+   const input=await page.evaluate(()=>{const K=window.__g;return{acts:window.starterActs,keys:window.starterKeys,entry:K.vehicles.entryStatus,net:K.net.online,down:K.combat.down,recovering:K.combat.recovering,phase:K.vehicles.transition?.phase,starterNear:K.vehicles.starterNearby(),shuttlePrompt:K.shuttleJob.prompt(),cardHidden:document.getElementById("card").hidden,cardTitle:document.getElementById("card").hidden?null:document.querySelector("#card h2")?.textContent,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>d.id),hint:document.getElementById("hint")?.textContent,toast:document.getElementById("toasts")?.textContent};});
    console.log("starter input",JSON.stringify(input));
    await page.evaluate(()=>stepStarter(180));
    const entered=await page.evaluate(()=>{const V=window.__g.vehicles;return {active:V.active===V.starter,phase:V.transition?.phase,prompt:V.prompt()};});
@@ -34,6 +45,7 @@ module.exports=async({browser,base,out})=>{
    await page.evaluate(()=>{window.__g.vehicles.active.speed=0;});
    const beforeExit=await page.evaluate(()=>starterSnapshot());
    console.log("starter before exit",mobile?"mobile":"desktop",JSON.stringify(beforeExit));
+   assert(beforeExit.cardHidden&&!beforeExit.dialogs.length,"Unexpected modal during ride: "+JSON.stringify(beforeExit));
    if(mobile)await page.locator("#b-act").tap({timeout:10000});else await page.keyboard.press("e");
    const exitInput=await page.evaluate(()=>starterSnapshot());
    console.log("starter exit input",mobile?"mobile":"desktop",JSON.stringify(exitInput));

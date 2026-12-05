@@ -53,7 +53,37 @@
     function part(shape, color) {
       return new T.Mesh(shapes[shape], fabric(color));
     }
-    function makeStudent(jacket = "#1a5fb4") {
+    // Closed, shared trouser surface, bound to the existing rig. No external model.
+    function trouserGeometry(){
+      const N=24,H=12,p=[],col=[],idx=[],si=[],sw=[],weights=[];
+      const add=(x,y,z,w)=>{const id=p.length/3;p.push(x,y,z);const k=.96+.022*Math.sin(x*36+z*29+y*19);col.push(k,k,k);weights.push(w);for(let i=0;i<4;i++){si.push(w[i]?.[0]||0);sw.push(w[i]?.[1]||0);}return id;};
+      const blend=(a,b,t)=>{const w=new Map();for(const [id,v] of a)w.set(id,v*(1-t));for(const [id,v] of b)w.set(id,(w.get(id)||0)+v*t);return [...w].filter(x=>x[1]>1e-8);};
+      const ring=(cx,y,rx,rz,w)=>Array.from({length:N},(_,i)=>{const a=i*2*Math.PI/N;return add(cx+rx*Math.sin(a),y,rz*Math.cos(a),typeof w==="function"?w(a):w);});
+      const join=(top,bottom)=>{for(let i=0;i<N;i++){const j=(i+1)%N;idx.push(top[i],bottom[i],top[j],top[j],bottom[i],bottom[j]);}};
+      const root=[[0,1]],waist=ring(0,.875,.169,.111,root),hip=ring(0,.81,.213,.133,root);
+      const split=ring(0,.725,.218,.127,a=>{const u=Math.abs(Math.sin(a));return [[0,1-.30*u],[Math.sin(a)>=0?3:1,.30*u]];});
+      const seam=[split[0]];for(let j=1;j<H;j++){const a=j*Math.PI/H;seam.push(add(0,.725-.08*Math.sin(a),.127*Math.cos(a),[[0,.72],[1,.14],[3,.14]]));}seam.push(split[H]);
+      const cap=add(0,.875,0,root);for(let i=0;i<N;i++)idx.push(cap,waist[i],waist[(i+1)%N]);join(waist,hip);join(hip,split);
+      for(const side of [-1,1]){
+        const upper=side<0?1:3,lower=upper+1,cx=side*.115;
+        const start=Array.from({length:N},(_,i)=>side<0?(i<=H?seam[i]:split[i]):(i<=H?split[i]:seam[N-i]));
+        const top=ring(cx,.565,.094,.098,[[0,.22],[upper,.78]]);
+        const mid=start.map((id,i)=>{const j=top[i];return add((p[3*id]+p[3*j])*.5,(p[3*id+1]+p[3*j+1])*.5,(p[3*id+2]+p[3*j+2])*.5,blend(weights[id],weights[j],.5));});
+        join(start,mid);join(mid,top);let prev=top;
+        for(const [y,rx,rz,w] of [[.515,.09,.096,0],[.465,.084,.09,.08],[.425,.084,.092,.31],[.385,.083,.091,.63],[.34,.078,.086,.91],[.275,.076,.085,1],[.19,.069,.074,1],[.105,.059,.065,1],[.039,.055,.060,1]]){
+          const next=ring(cx,y,rx,rz,[[upper,1-w],[lower,w]]);join(prev,next);prev=next;
+        }
+        const end=add(cx,.039,0,[[lower,1]]);for(let i=0;i<N;i++)idx.push(end,prev[(i+1)%N],prev[i]);
+      }
+      const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setAttribute("color",new T.Float32BufferAttribute(col,3));g.setAttribute("skinIndex",new T.Uint16BufferAttribute(si,4));g.setAttribute("skinWeight",new T.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+    }
+    const sharedTrousers=trouserGeometry();
+    function connectTrousers(g){
+      const r=g.userData,root=new T.Bone();root.name="trouser-root";r.figure.add(root);const bones=[root];
+      for(let i=0;i<2;i++){const a=new T.Bone(),b=new T.Bone();a.name="trouser-thigh-"+i;b.name="trouser-shin-"+i;r.hips[i].add(a);r.knees[i].add(b);bones.push(a,b);r.hips[i].children.find(x=>x.isMesh).visible=false;r.knees[i].children.find(x=>x.isMesh).visible=false;}
+      r.pelvis.visible=false;const mesh=new T.SkinnedMesh(sharedTrousers,fabric("#2b3240"));mesh.name="connected-trousers";mesh.frustumCulled=false;r.figure.add(mesh);g.updateMatrixWorld(true);mesh.bind(new T.Skeleton(bones));r.trousers=mesh;r.trouserBones=bones;
+    }
+    function makeStudent(jacket = "#1a5fb4", options = {}) {
       const g = new T.Group();
       const body = part("body", jacket); body.position.y = 1.0; body.scale.set(1, 1.18, 1);
       const head = part("head", "#f1c9a5"); head.position.y = 1.65; head.scale.set(1,1,1);
@@ -107,6 +137,7 @@
       g.userData = { legL, legR, body, bag, armL, armR, torso, figure,
         hips: [hip, legR.getObjectByName("hip")], knees: [knee, legR.getObjectByName("knee")], ankles:[ankle,legR.getObjectByName("ankle")], pelvis, rigVersion:2, legRestY:.75, hipRestY:0, legLink:.35,
         elbowL: elbow, elbowR: armR.getObjectByName("elbow") };
+      if(!options.instanced)connectTrousers(g);
       g.traverse(o => { if (o.isMesh) o.castShadow = true; });
       return g;
     }
@@ -145,8 +176,8 @@
     K.humanGait = (mesh, phase, run, air, amount) => {
       if(!K.resetHumanPose(mesh))return;
       const r=mesh.userData,m=Math.max(0,Math.min(1,amount)),s=Math.sin(phase);
-      const L=r.legLink,reach=2*L-.002,stride=(run?.30:.205)*m;
-      const lower=(run?.087:.052)*m;
+      const L=r.legLink,reach=2*L-.002,stride=(run?.28:.19)*m;
+      const lower=(run?.073:.041)*m;
       r.figure.position.y=-lower+ .012*m*(1-Math.abs(Math.cos(phase)));
       leanAtWaist(r,(run?.14:.035)*m,.045*s*m);
       for(let i=0;i<2;i++){
@@ -154,8 +185,8 @@
         const stance=cycle<.58,u=stance?cycle/.58:(cycle-.58)/.42;
         const t=stance?u:u*u*(3-2*u);
         const z=stride*(stance?1-2*t:-1+2*t);
-        const lift=stance?0:Math.sin(Math.PI*u)*(run?.20:.115)*m;
-        const down=Math.max(.12,.75+r.figure.position.y-.052-lift);
+        const lift=stance?0:Math.sin(Math.PI*u)*(run?.155:.09)*m;
+        const down=Math.max(.12,.75+r.figure.position.y-.058-lift);
         const d=Math.min(reach,Math.hypot(z,down));
         const thigh=-Math.atan2(z,down)-Math.acos(Math.max(-1,Math.min(1,d/(2*L))));
         const knee=2*Math.acos(Math.max(-1,Math.min(1,d/(2*L))));
@@ -401,7 +432,7 @@
       const angle = Math.atan2(dx, dz) - P.yaw;
       P.yaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, seconds * 12);
       const distance = Math.hypot(P.pos.x - oldX, P.pos.z - oldZ);
-      P.speed = distance / seconds; walkT += distance * 1.6;
+      P.speed = distance / seconds; walkT += Math.min(distance * 1.6, seconds * (input.run ? 11.4 : 8.4));
     }
     function walkFrame(dt, end, wallDt) {
       if (wallDt <= 0) return;

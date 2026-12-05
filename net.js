@@ -142,7 +142,7 @@
       mesh.position.copy(v);
       mesh.rotation.set(0, peer.yaw, peer.hp > 0 ? 0 : 1.45, "YXZ");
       if (peer.hp <= 0) mesh.position.y += .22;
-      peer.gait += Math.abs(p.speed) * dt * 1.6;
+      peer.gait += Math.min(Math.abs(p.speed) * 1.6,Math.abs(p.speed)>9?11.4:8.4)*dt;
       const stride = p.speed && peer.hp > 0 ? .6 * Math.sin(peer.gait) : 0;
       const rig = mesh.userData;
       K.combat.resetPunchPose(mesh);

@@ -1,0 +1,1173 @@
+{
+  "version": 3,
+  "note": "캐릭터 부품 목록. bodies(체형)마다 뼈대와 동작 파일 하나, parts는 머리(헤어), 상의, 하의, 신발 부품. presets는 처음 고르기 편한 조합. parts 순서는 멀티 전송 번호라 바꾸지 않는다(tools/avatar_pack.mjs가 지킨다).",
+  "license": "CC0-1.0",
+  "originalSources": [
+    "https://quaternius.com/packs/ultimatemodularcharacters.html",
+    "https://quaternius.com/packs/ultimatemodularwomen.html"
+  ],
+  "clips": {
+    "idle": "Idle",
+    "walk": "Walk",
+    "run": "Run",
+    "interact": "Interact",
+    "death": "Death",
+    "punchL": "Punch_Left",
+    "punchR": "Punch_Right",
+    "hit": "HitRecieve",
+    "wave": "Wave"
+  },
+  "presets": [
+    {
+      "id": "hoodie",
+      "body": "m",
+      "head": "m-casualhoodie-head",
+      "top": "m-casualhoodie-top",
+      "legs": "m-casualhoodie-legs",
+      "feet": "m-casualhoodie-feet",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ]
+    },
+    {
+      "id": "casual",
+      "body": "m",
+      "head": "m-casual2-head",
+      "top": "m-casual2-top",
+      "legs": "m-casual2-legs",
+      "feet": "m-casual2-feet",
+      "label": [
+        "캐주얼 A",
+        "Casual A"
+      ]
+    },
+    {
+      "id": "casual-f",
+      "body": "f",
+      "head": "f-casual-head",
+      "top": "f-casual-top",
+      "legs": "f-casual-legs",
+      "feet": "f-casual-feet",
+      "label": [
+        "캐주얼 B",
+        "Casual B"
+      ]
+    },
+    {
+      "id": "office",
+      "body": "m",
+      "head": "m-suit-head",
+      "top": "m-suit-top",
+      "legs": "m-suit-legs",
+      "feet": "m-suit-feet",
+      "label": [
+        "정장 A",
+        "Suit A"
+      ]
+    },
+    {
+      "id": "office-f",
+      "body": "f",
+      "head": "f-suit-head",
+      "top": "f-suit-top",
+      "legs": "f-suit-legs",
+      "feet": "f-suit-feet",
+      "label": [
+        "정장 B",
+        "Suit B"
+      ]
+    },
+    {
+      "id": "lab",
+      "body": "m",
+      "head": "m-casual2-head",
+      "top": "m-worker-top",
+      "legs": "m-casualhoodie-legs",
+      "feet": "m-casual2-feet",
+      "label": [
+        "실험실",
+        "Lab day"
+      ]
+    },
+    {
+      "id": "punk-f",
+      "body": "f",
+      "head": "f-punk-head",
+      "top": "f-punk-top",
+      "legs": "f-punk-legs",
+      "feet": "f-punk-feet",
+      "label": [
+        "펑크",
+        "Punk"
+      ]
+    },
+    {
+      "id": "astro",
+      "body": "m",
+      "head": "m-spacesuit-head",
+      "top": "m-spacesuit-top",
+      "legs": "m-spacesuit-legs",
+      "feet": "m-spacesuit-feet",
+      "label": [
+        "우주복",
+        "Spacesuit"
+      ]
+    }
+  ],
+  "loader": {
+    "source": "yj-yu/world-rpg-template/city/gltf-loader.js",
+    "revision": "aa55e74b949d68c09add39962c621676c8e868bb",
+    "sha": "6070ecb5ed063093a599ddbaa9397dba2ff3afa6",
+    "license": "MIT"
+  },
+  "source": "LuanDucate/Ducz.CharacterCreator",
+  "revision": "fcd215b58eec5c9ed97d0ba5f696d0e7dc085e08",
+  "bodies": {
+    "m": {
+      "anims": "anims-m.glb",
+      "label": [
+        "남성",
+        "Male"
+      ]
+    },
+    "f": {
+      "anims": "anims-f.glb",
+      "label": [
+        "여성",
+        "Female"
+      ]
+    }
+  },
+  "parts": [
+    {
+      "id": "m-casualhoodie-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-top.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casualhoodie-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-feet.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casualhoodie-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-head.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casualhoodie-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-legs.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casual2-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-top.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-casual2-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-feet.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-casual2-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-head.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-casual2-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-legs.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-suit-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "suit",
+      "file": "parts/m-suit-top.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-suit-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "suit",
+      "file": "parts/m-suit-feet.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-suit-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "suit",
+      "file": "parts/m-suit-head.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-suit-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "suit",
+      "file": "parts/m-suit-legs.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-worker-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "worker",
+      "file": "parts/m-worker-top.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-worker-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "worker",
+      "file": "parts/m-worker-feet.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-worker-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "worker",
+      "file": "parts/m-worker-head.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-worker-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "worker",
+      "file": "parts/m-worker-legs.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-beach-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "beach",
+      "file": "parts/m-beach-top.glb",
+      "label": [
+        "해변",
+        "Beach"
+      ],
+      "source": "public/models/Male/Beach.glb"
+    },
+    {
+      "id": "m-beach-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "beach",
+      "file": "parts/m-beach-feet.glb",
+      "label": [
+        "해변",
+        "Beach"
+      ],
+      "source": "public/models/Male/Beach.glb"
+    },
+    {
+      "id": "m-beach-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "beach",
+      "file": "parts/m-beach-head.glb",
+      "label": [
+        "해변",
+        "Beach"
+      ],
+      "source": "public/models/Male/Beach.glb"
+    },
+    {
+      "id": "m-beach-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "beach",
+      "file": "parts/m-beach-legs.glb",
+      "label": [
+        "해변",
+        "Beach"
+      ],
+      "source": "public/models/Male/Beach.glb"
+    },
+    {
+      "id": "m-punk-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "punk",
+      "file": "parts/m-punk-top.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Male/Punk.glb"
+    },
+    {
+      "id": "m-punk-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "punk",
+      "file": "parts/m-punk-feet.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Male/Punk.glb"
+    },
+    {
+      "id": "m-punk-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "punk",
+      "file": "parts/m-punk-head.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Male/Punk.glb"
+    },
+    {
+      "id": "m-punk-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "punk",
+      "file": "parts/m-punk-legs.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Male/Punk.glb"
+    },
+    {
+      "id": "m-adventurer-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "adventurer",
+      "file": "parts/m-adventurer-top.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Male/Adventurer.glb"
+    },
+    {
+      "id": "m-adventurer-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "adventurer",
+      "file": "parts/m-adventurer-feet.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Male/Adventurer.glb"
+    },
+    {
+      "id": "m-adventurer-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "adventurer",
+      "file": "parts/m-adventurer-head.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Male/Adventurer.glb"
+    },
+    {
+      "id": "m-adventurer-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "adventurer",
+      "file": "parts/m-adventurer-legs.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Male/Adventurer.glb"
+    },
+    {
+      "id": "m-farmer-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "farmer",
+      "file": "parts/m-farmer-top.glb",
+      "label": [
+        "농부",
+        "Farmer"
+      ],
+      "source": "public/models/Male/Farmer.glb"
+    },
+    {
+      "id": "m-farmer-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "farmer",
+      "file": "parts/m-farmer-feet.glb",
+      "label": [
+        "농부",
+        "Farmer"
+      ],
+      "source": "public/models/Male/Farmer.glb"
+    },
+    {
+      "id": "m-farmer-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "farmer",
+      "file": "parts/m-farmer-head.glb",
+      "label": [
+        "농부",
+        "Farmer"
+      ],
+      "source": "public/models/Male/Farmer.glb"
+    },
+    {
+      "id": "m-farmer-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "farmer",
+      "file": "parts/m-farmer-legs.glb",
+      "label": [
+        "농부",
+        "Farmer"
+      ],
+      "source": "public/models/Male/Farmer.glb"
+    },
+    {
+      "id": "m-spacesuit-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "spacesuit",
+      "file": "parts/m-spacesuit-top.glb",
+      "label": [
+        "우주복",
+        "Spacesuit"
+      ],
+      "source": "public/models/Male/Spacesuit.glb"
+    },
+    {
+      "id": "m-spacesuit-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "spacesuit",
+      "file": "parts/m-spacesuit-feet.glb",
+      "label": [
+        "우주복",
+        "Spacesuit"
+      ],
+      "source": "public/models/Male/Spacesuit.glb"
+    },
+    {
+      "id": "m-spacesuit-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "spacesuit",
+      "file": "parts/m-spacesuit-head.glb",
+      "label": [
+        "우주복",
+        "Spacesuit"
+      ],
+      "source": "public/models/Male/Spacesuit.glb"
+    },
+    {
+      "id": "m-spacesuit-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "spacesuit",
+      "file": "parts/m-spacesuit-legs.glb",
+      "label": [
+        "우주복",
+        "Spacesuit"
+      ],
+      "source": "public/models/Male/Spacesuit.glb"
+    },
+    {
+      "id": "m-king-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "king",
+      "file": "parts/m-king-top.glb",
+      "label": [
+        "왕",
+        "King"
+      ],
+      "source": "public/models/Male/King.glb"
+    },
+    {
+      "id": "m-king-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "king",
+      "file": "parts/m-king-feet.glb",
+      "label": [
+        "왕",
+        "King"
+      ],
+      "source": "public/models/Male/King.glb"
+    },
+    {
+      "id": "m-king-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "king",
+      "file": "parts/m-king-head.glb",
+      "label": [
+        "왕",
+        "King"
+      ],
+      "source": "public/models/Male/King.glb"
+    },
+    {
+      "id": "m-king-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "king",
+      "file": "parts/m-king-legs.glb",
+      "label": [
+        "왕",
+        "King"
+      ],
+      "source": "public/models/Male/King.glb"
+    },
+    {
+      "id": "f-casual-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "casual",
+      "file": "parts/f-casual-top.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-casual-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "casual",
+      "file": "parts/f-casual-feet.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-casual-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "casual",
+      "file": "parts/f-casual-head.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-casual-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "casual",
+      "file": "parts/f-casual-legs.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-formal-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "formal",
+      "file": "parts/f-formal-head.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-formal-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "formal",
+      "file": "parts/f-formal-top.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-formal-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "formal",
+      "file": "parts/f-formal-feet.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-formal-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "formal",
+      "file": "parts/f-formal-legs.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-suit-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "suit",
+      "file": "parts/f-suit-top.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-suit-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "suit",
+      "file": "parts/f-suit-feet.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-suit-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "suit",
+      "file": "parts/f-suit-head.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-suit-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "suit",
+      "file": "parts/f-suit-legs.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-worker-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "worker",
+      "file": "parts/f-worker-top.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-worker-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "worker",
+      "file": "parts/f-worker-feet.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-worker-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "worker",
+      "file": "parts/f-worker-head.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-worker-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "worker",
+      "file": "parts/f-worker-legs.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-punk-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "punk",
+      "file": "parts/f-punk-top.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Female/Punk.glb"
+    },
+    {
+      "id": "f-punk-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "punk",
+      "file": "parts/f-punk-feet.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Female/Punk.glb"
+    },
+    {
+      "id": "f-punk-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "punk",
+      "file": "parts/f-punk-head.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Female/Punk.glb"
+    },
+    {
+      "id": "f-punk-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "punk",
+      "file": "parts/f-punk-legs.glb",
+      "label": [
+        "펑크",
+        "Punk"
+      ],
+      "source": "public/models/Female/Punk.glb"
+    },
+    {
+      "id": "f-adventurer-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "adventurer",
+      "file": "parts/f-adventurer-top.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Female/Adventurer.glb"
+    },
+    {
+      "id": "f-adventurer-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "adventurer",
+      "file": "parts/f-adventurer-feet.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Female/Adventurer.glb"
+    },
+    {
+      "id": "f-adventurer-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "adventurer",
+      "file": "parts/f-adventurer-head.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Female/Adventurer.glb"
+    },
+    {
+      "id": "f-adventurer-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "adventurer",
+      "file": "parts/f-adventurer-legs.glb",
+      "label": [
+        "탐험가",
+        "Adventurer"
+      ],
+      "source": "public/models/Female/Adventurer.glb"
+    },
+    {
+      "id": "f-scifi-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "scifi",
+      "file": "parts/f-scifi-top.glb",
+      "label": [
+        "SF",
+        "Sci-fi"
+      ],
+      "source": "public/models/Female/SciFi.glb"
+    },
+    {
+      "id": "f-scifi-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "scifi",
+      "file": "parts/f-scifi-feet.glb",
+      "label": [
+        "SF",
+        "Sci-fi"
+      ],
+      "source": "public/models/Female/SciFi.glb"
+    },
+    {
+      "id": "f-scifi-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "scifi",
+      "file": "parts/f-scifi-head.glb",
+      "label": [
+        "SF",
+        "Sci-fi"
+      ],
+      "source": "public/models/Female/SciFi.glb"
+    },
+    {
+      "id": "f-scifi-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "scifi",
+      "file": "parts/f-scifi-legs.glb",
+      "label": [
+        "SF",
+        "Sci-fi"
+      ],
+      "source": "public/models/Female/SciFi.glb"
+    },
+    {
+      "id": "f-medieval-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "medieval",
+      "file": "parts/f-medieval-top.glb",
+      "label": [
+        "중세",
+        "Medieval"
+      ],
+      "source": "public/models/Female/Medieval.glb"
+    },
+    {
+      "id": "f-medieval-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "medieval",
+      "file": "parts/f-medieval-feet.glb",
+      "label": [
+        "중세",
+        "Medieval"
+      ],
+      "source": "public/models/Female/Medieval.glb"
+    },
+    {
+      "id": "f-medieval-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "medieval",
+      "file": "parts/f-medieval-head.glb",
+      "label": [
+        "중세",
+        "Medieval"
+      ],
+      "source": "public/models/Female/Medieval.glb"
+    },
+    {
+      "id": "f-medieval-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "medieval",
+      "file": "parts/f-medieval-legs.glb",
+      "label": [
+        "중세",
+        "Medieval"
+      ],
+      "source": "public/models/Female/Medieval.glb"
+    },
+    {
+      "id": "f-witch-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "witch",
+      "file": "parts/f-witch-top.glb",
+      "label": [
+        "마녀",
+        "Witch"
+      ],
+      "source": "public/models/Female/Witch.glb"
+    },
+    {
+      "id": "f-witch-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "witch",
+      "file": "parts/f-witch-feet.glb",
+      "label": [
+        "마녀",
+        "Witch"
+      ],
+      "source": "public/models/Female/Witch.glb"
+    },
+    {
+      "id": "f-witch-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "witch",
+      "file": "parts/f-witch-head.glb",
+      "label": [
+        "마녀",
+        "Witch"
+      ],
+      "source": "public/models/Female/Witch.glb"
+    },
+    {
+      "id": "f-witch-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "witch",
+      "file": "parts/f-witch-legs.glb",
+      "label": [
+        "마녀",
+        "Witch"
+      ],
+      "source": "public/models/Female/Witch.glb"
+    },
+    {
+      "id": "m-swat-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "swat",
+      "file": "parts/m-swat-top.glb",
+      "label": [
+        "특공복",
+        "Tactical"
+      ],
+      "source": "public/models/Male/Swat.glb"
+    },
+    {
+      "id": "m-swat-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "swat",
+      "file": "parts/m-swat-feet.glb",
+      "label": [
+        "특공복",
+        "Tactical"
+      ],
+      "source": "public/models/Male/Swat.glb"
+    },
+    {
+      "id": "m-swat-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "swat",
+      "file": "parts/m-swat-head.glb",
+      "label": [
+        "특공복",
+        "Tactical"
+      ],
+      "source": "public/models/Male/Swat.glb"
+    },
+    {
+      "id": "m-swat-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "swat",
+      "file": "parts/m-swat-legs.glb",
+      "label": [
+        "특공복",
+        "Tactical"
+      ],
+      "source": "public/models/Male/Swat.glb"
+    },
+    {
+      "id": "f-soldier-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "soldier",
+      "file": "parts/f-soldier-top.glb",
+      "label": [
+        "군복",
+        "Fatigues"
+      ],
+      "source": "public/models/Female/Soldier.glb"
+    },
+    {
+      "id": "f-soldier-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "soldier",
+      "file": "parts/f-soldier-feet.glb",
+      "label": [
+        "군복",
+        "Fatigues"
+      ],
+      "source": "public/models/Female/Soldier.glb"
+    },
+    {
+      "id": "f-soldier-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "soldier",
+      "file": "parts/f-soldier-head.glb",
+      "label": [
+        "군복",
+        "Fatigues"
+      ],
+      "source": "public/models/Female/Soldier.glb"
+    },
+    {
+      "id": "f-soldier-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "soldier",
+      "file": "parts/f-soldier-legs.glb",
+      "label": [
+        "군복",
+        "Fatigues"
+      ],
+      "source": "public/models/Female/Soldier.glb"
+    }
+  ],
+  "everyday": [
+    "casualhoodie",
+    "casual2",
+    "casual",
+    "suit",
+    "worker",
+    "beach",
+    "punk",
+    "adventurer",
+    "formal",
+    "farmer"
+  ],
+  "unlocks": {
+    "spacesuit": 3,
+    "scifi": 3,
+    "medieval": 5,
+    "witch": 5,
+    "king": 8,
+    "swat": 6,
+    "soldier": 6
+  }
+}

@@ -16,15 +16,18 @@
   const TITLES = window.SCHOOL.titles;
   const titleOf = lv => { let t = TITLES[0]; for (const x of TITLES) if (lv >= x[0]) t = x; return L(t[1], t[2]); };
 
+  // Persist the reward ledger and XP together before notifying listeners.
+  function awardXP(n, why, beforeNotify) {
+    const before = levelOf(S.xp); S.xp += n; save();
+    if (beforeNotify) beforeNotify();
+    K.emit("xp", { n, why });
+    const after = levelOf(S.xp);
+    if (after > before) K.emit("levelup", { level: after, title: titleOf(after) });
+  }
   const R = K.rpg = {
     state: S, need, levelOf, titleOf,
     level: () => levelOf(S.xp),
-    addXP(n, why) {
-      const before = levelOf(S.xp); S.xp += n; save();
-      K.emit("xp", { n, why });
-      const after = levelOf(S.xp);
-      if (after > before) K.emit("levelup", { level: after, title: titleOf(after) });
-    }
+    addXP(n, why) { awardXP(n, why); }
   };
   const bkey = B => B.b.d || ("osm" + (B.b.osm || B.i));
   R.key = bkey;
@@ -46,7 +49,7 @@
     R.progress = q => q.list.filter(B => S.seen[bkey(B)]).length;
     R.current = () => Q.find(q => !S.done[q.id]) || null;
     R.check = () => {
-      for (const q of Q) if (!S.done[q.id] && R.progress(q) >= q.goal) { S.done[q.id] = 1; save(); K.emit("quest", q); R.addXP(q.xp, q.t); }
+      for (const q of Q) if (!S.done[q.id] && R.progress(q) >= q.goal) { S.done[q.id] = 1; awardXP(q.xp, q.t, () => K.emit("quest", q)); }
     };
     R.total = inside.length;
   });
@@ -65,9 +68,10 @@
   R.visit = B => {
     const k = bkey(B), first = !S.seen[k];
     const fact = R.fact(B);
-    if (first) { S.seen[k] = Date.now(); save(); R.addXP(B.b.in ? 20 : 5, L("새 건물 발견", "New building")); }
+    if (first) { S.seen[k] = Date.now(); R.addXP(B.b.in ? 20 : 5, L("새 건물 발견", "New building")); }
     K.emit("visit", { B, first, fact });
-    if (first && R.check) R.check();
+    // Revisit can finish eligible quests if the previous visit stopped before R.check.
+    if (R.check) R.check();
     return { first, fact };
   };
 })();

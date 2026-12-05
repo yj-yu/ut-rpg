@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const K = window.KRPG, L = (a, b) => I18N.L(a, b), KEY = window.SCHOOL.id + ".style";
-  let st = { hat: "", face: "", neck: "", back: "", seen: {} }; try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  let st = { hat: "", face: "", neck: "", back: "", seen: {} }, fresh = true; try { const raw = localStorage.getItem(KEY); fresh = !raw; st = Object.assign(st, JSON.parse(raw || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   const C = () => (window.SCHOOL.colors && window.SCHOOL.colors.main) || "#1a5fb4";
   const C2 = () => (window.SCHOOL.colors && window.SCHOOL.colors.accent) || "#e9e3d3"; // 목도리는 재킷(학교 색)과 겹치지 않게 둘째 색
@@ -72,7 +72,13 @@
     { id: "neon", slot: "outer", icon: "🦺", t: ["형광 점퍼", "Neon jacket"], outer: { c: "#d6ef3c", t: .02 }, need: () => true, hint: ["처음부터", "From the start"] },
     { id: "pinkpad", slot: "outer", icon: "🌸", t: ["분홍 패딩", "Pink puffer"], outer: { c: "#f4b6c8", t: .03 }, need: () => true, hint: ["처음부터", "From the start"] }
   ];
+  // 세계(학교)마다 시대 소품: SCHOOL.style = {hide:[id], items:[{id, slot, icon, t, need, hint, build(add, T, ctx), cover, outer}], start:[id]}
+  // build는 make와 같은 좌표(머리 중심 y 1.65, 앞 +z)로 메시를 더한다. cover: 머리를 눌러 담는 모자. 번호가 멀티 전송 값이라 같은 세계 안에서는 순서를 지킨다.
+  const SS = window.SCHOOL.style || {};
+  if (SS.hide) for (let i = ITEMS.length - 1; i >= 0; i--) if (SS.hide.includes(ITEMS[i].id)) ITEMS.splice(i, 1);
+  for (const it of SS.items || []) if (it && it.id && !ITEMS.some(i => i.id === it.id)) ITEMS.push(Object.assign({ need: () => true, hint: ["처음부터", "From the start"] }, it));
   const SLOTS = ["hat", "face", "neck", "back", "outer"];
+  if (fresh && SS.start) for (const id of SS.start) { const it = ITEMS.find(i => i.id === id); if (it) st[it.slot] = id; }
   const anchorFor = (ud, slot) => ud && ((slot === "back" ? ud.backAnchor || ud.bodyAnchor : slot === "neck" || slot === "outer" ? ud.bodyAnchor : slot === "hat" ? ud.hatAnchor || ud.propAnchor : ud.propAnchor) || ud.torso);
   const item = id => ITEMS.find(i => i.id === id);
 
@@ -83,7 +89,9 @@
   const straps = (add, c, xs) => { for (const x of xs || [-1, 1]) add(new K.T.BoxGeometry(.03, .018, .17), c, x * .085, 1.455, -.05); };
   function make(id) {
     const T = K.T, g = new T.Group(), add = (geo, c, x, y, z, extra) => { const m = new T.Mesh(geo, mat(c, extra)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-    switch (id) {
+    const own = item(id);
+    if (own && own.build) own.build(add, T, { C, C2, mat, straps });
+    else switch (id) {
       case "cap": add(new T.SphereGeometry(.135, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), C(), 0, 1.74, 0); { const b = add(new T.CylinderGeometry(.11, .11, .015, 16, 1, false, -Math.PI / 2, Math.PI), C(), 0, 1.745, .1); b.scale.set(1, 1, 1.1); } break;
       case "beanie": add(new T.SphereGeometry(.138, 16, 10, 0, Math.PI * 2, 0, Math.PI * .55), "#c4453c", 0, 1.72, 0); add(new T.SphereGeometry(.04, 8, 6), "#f2ede4", 0, 1.87, 0); add(new T.CylinderGeometry(.14, .14, .04, 16), "#a33a33", 0, 1.73, 0); break;
       case "bucket": add(new T.CylinderGeometry(.11, .135, .1, 16), "#cdb990", 0, 1.8, 0); add(new T.CylinderGeometry(.2, .2, .012, 20), "#bda97f", 0, 1.75, 0); break;

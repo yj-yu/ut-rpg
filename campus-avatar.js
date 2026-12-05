@@ -12,7 +12,8 @@
  const K=window.KRPG, T=window.THREE, L=(ko,en)=>window.I18N?.L(ko,en)||ko;
  if(!K||!T?.GLTFLoader)return;
  const ROOT=new URL("./avatar-assets/",document.currentScript.src);
- const KEY="etaverse.avatar.v1", INTRO="etaverse.avatar.intro";
+ // 같은 주소(github.io)를 쓰는 다른 세계와 저장을 나누려면 SCHOOL.avatar.key
+ const KEY=window.SCHOOL?.avatar?.key||"etaverse.avatar.v1", INTRO=KEY==="etaverse.avatar.v1"?"etaverse.avatar.intro":KEY+".intro";
  const PARTS=["head","top","legs","feet"], COLORS=["hair","top","bottom","shoes","skin"];
  const colorOfPart={head:"hair",top:"top",legs:"bottom",feet:"shoes"};
  const names={head:["얼굴","Head"],top:["상의","Top"],legs:["하의","Bottoms"],feet:["신발","Shoes"],hair:["머리 색","Hair color"],bottom:["하의 색","Bottoms color"],shoes:["신발 색","Shoe color"],skin:["피부","Skin"],topc:["상의 색","Top color"]};
@@ -23,6 +24,8 @@
   shoes:["#f2f2f2","#1d1d1d","#6b4426","#c0392b","#1a5fb4","#7a7a7a","#e9a23b","#2f7d5b"],
   skin:["#f6d7bd","#f1c9a5","#e0b48d","#cead87","#b98d66","#9c7150","#7a5238","#5b3a28"]
  };
+ // 학교(세계)마다 다른 시대 옷차림: SCHOOL.avatar = {everyday, outfits, presets, replacePresets, start, swatch, crowd:{hats,back,outer,faces,hair,skin}, seed(raw,h,seed), lookFor(rig), material(mat,info), varsity}
+ const AV=()=>window.SCHOOL?.avatar||{};
  const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h;};
  const qs=new URLSearchParams(location.search),classic=qs.get("avatar")==="classic";
  // 조금 더 귀엽게: 머리를 살짝 키우고 팔다리를 조금 굵게(뼈 크기만 바꿔 옷 부품과 동작은 그대로 맞는다).
@@ -45,7 +48,8 @@
   for(const p of def.presets||[])if(p.id)presets.set(p.id,p);
   return true;
  }
- const listFor=(body,slot)=>order.map(id=>parts.get(id)).filter(p=>p.body===body&&p.slot===slot);
+ const allowed=p=>!AV().outfits||AV().outfits.includes(p.outfit);
+ const listFor=(body,slot)=>order.map(id=>parts.get(id)).filter(p=>p.body===body&&p.slot===slot&&allowed(p));
  function firstPreset(body){return [...presets.values()].find(p=>!body||p.body===body);}
  const LOCK_LEGS=new Set(["m-casualhoodie","m-beach","f-punk","f-adventurer","f-scifi","f-medieval","f-witch","f-soldier"]);
  function normalize(raw){
@@ -106,8 +110,8 @@
  }
  // 걷는 사람들도 몇몇은 귀여운 소품을 쓴다(씨앗 값으로 고정)
  const CROWD_HATS=["cap","beanie","bucket","bear","bunny","beret","ribbon","flower","phones","sprout","straw","earmuffs"],CROWD_BACK=["backpack","tote","backpack"],CROWD_OUTER=["padding","padding","padding","coat","fleece","whitepad","cardigan","labcoat","pinkpad"];
- function crowdStyle(h){const out=[],r=k=>((h>>>k)^(h>>>(k+11)))&255;
-  if(r(2)<110)out.push(CROWD_HATS[r(5)%CROWD_HATS.length]);if(r(7)<120)out.push(CROWD_BACK[r(9)%CROWD_BACK.length]);if(r(13)<40)out.push("glasses");if(r(17)<90)out.push(CROWD_OUTER[r(19)%CROWD_OUTER.length]);
+ function crowdStyle(h){const out=[],r=k=>((h>>>k)^(h>>>(k+11)))&255,cw=AV().crowd||{},HATS=cw.hats||CROWD_HATS,BACK=cw.back||CROWD_BACK,OUTER=cw.outer||CROWD_OUTER;
+  if(HATS.length&&r(2)<(cw.hatRate??110))out.push(HATS[r(5)%HATS.length]);if(BACK.length&&r(7)<(cw.backRate??120))out.push(BACK[r(9)%BACK.length]);if(r(13)<(cw.glassRate??40))out.push("glasses");if(OUTER.length&&r(17)<(cw.outerRate??90))out.push(OUTER[r(19)%OUTER.length]);
   return out.filter(id=>sItems().some(i=>i.id===id));}
  // 저장된 것 없는 사람(보행자, 경찰, 아직 꾸미지 않은 상대): 씨앗 값으로 평상복 조합과 색을 고른다
  // 한국 대학 캠퍼스라 머리는 검정, 짙은 갈색이 대부분
@@ -119,9 +123,10 @@
    let j=(h>>>(3+i*5))%l.length;if(l[j]?.outfit==="punk"&&((h>>>(8+i))&7))j=(j+1)%l.length; // 펑크는 여덟에 하나 꼴로만
    raw[s]=l[j]?.id;});
   if(HAIR_TARGETS.has(raw.head)&&((h>>>12)&3)){const hs=HAIR_STYLES.filter(x=>x[0][0]===body);raw.hair=hs[(h>>>14)%hs.length][0];}
-  raw.face=CROWD_FACES[(h>>>19)%CROWD_FACES.length];
-  const g=hash(seed+"/face");raw.mouth=[0,0,0,1,1,1,2,4,7,3][g%10];raw.brow=(g>>>4)%3?0:1+(g>>>6)%5;raw.cheek=[0,0,0,0,1,1,2,3][(g>>>9)%8];raw.tie=(g>>>12)%4?0:1+(g>>>14)%5;raw.colors.hair=krHair(h>>>23);raw.colors.skin=SWATCH.skin[1+(h>>>26)%5];
-  return {...normalize(raw),style:crowdStyle(h)};
+  const cw=AV().crowd||{},FACES_C=cw.faces||CROWD_FACES;raw.face=FACES_C[(h>>>19)%FACES_C.length];
+  const g=hash(seed+"/face");raw.mouth=[0,0,0,1,1,1,2,4,7,3][g%10];raw.brow=(g>>>4)%3?0:1+(g>>>6)%5;raw.cheek=[0,0,0,0,1,1,2,3][(g>>>9)%8];raw.tie=(g>>>12)%4?0:1+(g>>>14)%5;raw.colors.hair=cw.hair?cw.hair[(h>>>23)%cw.hair.length]:krHair(h>>>23);raw.colors.skin=cw.skin?cw.skin[(h>>>26)%cw.skin.length]:SWATCH.skin[1+(h>>>26)%5];
+  raw.style=crowdStyle(h);AV().seed?.(raw,h,String(seed)); // 세계마다 시대 옷차림으로 고쳐 쓴다
+  return {...normalize(raw),style:raw.style};
  }
 
  /* ---------- 불러오기, 조립 ---------- */
@@ -325,7 +330,7 @@
  // 덮는 모자를 썼는지 보고 머리카락 모양을 바꾼다(바뀔 때만)
  function hatHair(inst){
   const f=inst.hatFrame;if(!f)return;const key=f.children.map(c=>c.name).join();if(key===inst.hatKey)return;inst.hatKey=key;
-  const cover=f.children.some(c=>COVER_HATS.has(String(c.name).replace(/^style-/,"")));
+  const cover=f.children.some(c=>{const id=String(c.name).replace(/^style-/,"");return COVER_HATS.has(id)||!!K.style?.item?.(id)?.cover;});
   if(inst.tieObj)inst.tieObj.visible=!(cover&&inst.tieObj.userData.top); // 덮는 모자 안에 똥머리가 뚫고 나오지 않게
   for(const pc of inst.pieces){if(pc.slot!=="head")continue;if(pc.builtinHat){pc.mesh.visible=!cover;continue;}const orig=pc.orig||(pc.orig=pc.mesh.geometry),sq=inst.hatFit?.squash.get(orig);pc.mesh.geometry=cover&&sq?sq:orig;}
  }
@@ -491,6 +496,7 @@
   for(const pc of inst.pieces){
    const hex=p.colors[colorOfPart[pc.slot]],skinHex=p.colors.skin,tint=(s,i)=>pc.slot==="head"?hasHair&&isHair(s.name):i===pc.main;
    const m=pc.src.map((s,i)=>isSkin(s.name)?paintFor(s,skinHex,/darker/i.test(s.name)):tint(s,i)?paintFor(s,hex):pc.slot==="head"&&p.face&&inst.spot&&isEyeMat(s.name)&&i!==pc.main?hideMat:pc.slot==="head"&&p.brow&&inst.spot&&/eyebrow/i.test(s.name)?hideMat:s);
+   const mh=AV().material;if(mh){const part=parts.get(p[pc.slot]);for(let i=0;i<m.length;i++){const r=mh(m[i],{slot:pc.slot,outfit:part?.outfit,part:part?.id,src:pc.src[i],main:i===pc.main,skin:isSkin(pc.src[i]?.name),swap:!!pc.swap});if(r)m[i]=r;}}
    pc.mesh.material=m.length>1?m:m[0];
   }
  }
@@ -504,7 +510,7 @@
  function release(inst){
   wearProps(inst,[]);inst.mixer.stopAllAction();inst.clip=null;inst.wrapper.removeFromParent();inst.wrapper.rotation.set(0,0,0);inst.wrapper.position.set(0,0,0); // 미리보기에서 돌린 각도가 남으면 다음에 입는 사람이 거꾸로 걷는다
   const list=pool.get(inst.key)||[];if(list.length<4){list.push(inst);pool.set(inst.key,list);}
-  else{inst.mixer.uncacheRoot(inst.model);for(const p of inst.pieces)p.mesh.skeleton.dispose();}
+  else{inst.mixer.uncacheRoot(inst.model);for(const p of inst.pieces)p.mesh.skeleton?.dispose();}
  }
  function play(inst,name,rate=1){
   if(!inst.actions[name])name="idle";
@@ -587,6 +593,7 @@
   function lookOf(c){
    if(c.kind==="peer")return decode(c.obj.pose?.look)||seeded(c.obj.id,colorHex(c.host));
    if(c.kind==="crowd")return seeded("p"+c.obj.index,"#"+c.obj.color.getHexString());
+   const own=AV().lookFor?.(c.host);if(own)return {...normalize(own),style:own.style||[]};
    return seeded(c.host.uuid,colorHex(c.host));
   }
   function candidates(){
@@ -742,9 +749,19 @@
    const sc=stage.scene=new T.Scene();sc.add(new T.HemisphereLight(0xffffff,0x667788,2.2));const sun=new T.DirectionalLight(0xffffff,2.2);sun.position.set(2,4,3);sc.add(sun);
    const floor=new T.Mesh(new T.CircleGeometry(.7,32),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18}));floor.rotation.x=-Math.PI/2;sc.add(floor);
    stage.camera=new T.PerspectiveCamera(28,1,.1,20);stage.camera.position.set(0,1.1,4.9);stage.camera.lookAt(0,.9,0);
-   c.onpointerdown=e=>{stage.drag=e.clientX;c.setPointerCapture?.(e.pointerId);};
-   c.onpointermove=e=>{if(stage.drag==null)return;stage.spin+=(e.clientX-stage.drag)*.012;stage.drag=e.clientX;};
-   c.onpointerup=c.onpointercancel=()=>{stage.drag=null;};
+   // One pointer owns rotation until it ends or loses capture; other fingers cannot steal it.
+   c.onpointerdown=e=>{
+    if(stage.canvas!==c||stage.drag!==null||e.button!==0)return;
+    stage.drag={id:e.pointerId,x:e.clientX};
+    try{c.setPointerCapture?.(e.pointerId);}catch(_){stage.drag=null;}
+   };
+   c.onpointermove=e=>{
+    if(stage.canvas!==c||stage.drag?.id!==e.pointerId)return;
+    stage.spin+=(e.clientX-stage.drag.x)*.012;stage.drag.x=e.clientX;
+   };
+   c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
+    if(stage.canvas===c&&stage.drag?.id===e.pointerId)stage.drag=null;
+   };
    stage.last=performance.now();
    // Compare CSS dimensions, not rounded backing pixels (fractional DPR and height-only resize).
    let lastW=0,lastH=0;
@@ -765,7 +782,7 @@
    make(p).then(swap).catch(e=>console.warn("Avatar preview:",e.message||e));
   }
   function stageClose(){
-   cancelAnimationFrame(stage.raf);stage.token++;
+   cancelAnimationFrame(stage.raf);stage.token++;stage.drag=null;
    if(stage.inst){stage.inst.wrapper.removeFromParent();release(stage.inst);stage.inst=null;}
    if(stage.renderer){stage.renderer.dispose();stage.renderer.forceContextLoss?.();stage.renderer=null;}
    stage.canvas?.remove();stage.canvas=null; // 잃은 문맥은 되살릴 수 없으니 다음에 새 캔버스
@@ -780,7 +797,7 @@
    // 추천 조합
    const chips=el("div",null,dialog);chips.className="aw-chips";
    for(const pr of presets.values()){const shutP=PARTS.some(s=>locked(parts.get(pr[s])));const b=el("button",(shutP?"🔒 ":"")+L(...pr.label),chips);b.type="button";b.className="aw-chip";b.disabled=shutP;if(shutP)b.title=L(`레벨 ${Math.max(...PARTS.map(s=>needOf(parts.get(pr[s]))))}에 열려요`,`Unlocks at level ${Math.max(...PARTS.map(s=>needOf(parts.get(pr[s]))))}`);b.setAttribute("aria-pressed",String(draft.preset===pr.id&&PARTS.every(s=>draft[s]===pr[s])));
-    b.onclick=()=>{draft=normalize({...pr,preset:pr.id,face:draft.face,brow:draft.brow,mouth:draft.mouth,cheek:draft.cheek,tie:draft.tie,colors:{hair:draft.colors.hair||BLACK_HAIR}});preview();};}
+    b.onclick=()=>{draft=normalize({...pr,preset:pr.id,face:draft.face,brow:draft.brow,mouth:draft.mouth,cheek:draft.cheek,tie:draft.tie,colors:{...(pr.colors||{}),hair:draft.colors.hair||BLACK_HAIR}});if(pr.style&&K.style?.state)for(const sl of SSL)setStyle(sl,pr.style.find(id=>K.style.item(id)?.slot===sl)||"");preview();};}
    // 체형
    const brow=el("div",null,dialog);brow.className="aw-row";el("b",L("성별","Gender"),brow);const bchips=el("div",null,brow);bchips.className="aw-chips";bchips.style.margin="0";
    for(const [id,b] of bodies){const x=el("button",L(...(b.label||[id,id])),bchips);x.type="button";x.className="aw-chip";x.setAttribute("aria-pressed",String(draft.body===id));
@@ -820,7 +837,7 @@
     const next=el("button","▶",row);next.type="button";next.className="aw-step";next.setAttribute("aria-label",L("눈 다음","Next eyes"));next.onclick=()=>step(1);
    }
    cycle("brow",BROWS,"눈썹","Eyebrows");cycle("mouth",MOUTHS,"입","Mouth");cycle("cheek",CHEEKS,"볼","Cheeks");
-   { // 과잠: 학교 색 상의 + 가슴 학교 이름 동그라미
+   if(AV().varsity!==false){ // 과잠: 학교 색 상의 + 가슴 학교 이름 동그라미
     const row=el("div",null,dialog);row.className="aw-row";el("b",L("과잠","Varsity"),row);const ch=el("div",null,row);ch.className="aw-chips";ch.style.margin="0";
     for(const [on,ko,en] of [[false,"안 입기","Off"],[true,"학교 과잠","School jacket"]]){const b=el("button",L(ko,en),ch);b.type="button";b.className="aw-chip";b.setAttribute("aria-pressed",String(!!draft.varsity===on));
      b.onclick=()=>{draft={...draft,varsity:on};preview();};}
@@ -897,11 +914,12 @@
   if(classic)return;
   const school=window.SCHOOL?.avatar;
   pending=fetch(url("manifest.json")).then(r=>{if(!r.ok)throw Error("manifest "+r.status);return r.json();}).then(m=>{
-   clipNames={...clipNames,...m.clips};everyday=m.everyday||null;unlocks={...(m.unlocks||{}),...(school?.unlocks||{})};
-   register(m);if(school)register(school);
+   clipNames={...clipNames,...m.clips};everyday=school?.everyday||m.everyday||null;unlocks={...(m.unlocks||{}),...(school?.unlocks||{})};
+   register(m);if(school?.replacePresets)presets.clear();if(school)register(school);
+   for(const [k,v] of Object.entries(school?.swatch||{}))if(Array.isArray(v)&&SWATCH[k])SWATCH[k]=v;
    if(!parts.size||!bodies.size)throw Error("no character parts");
    let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY));}catch(_){}
-   const first=normalize(saved);if(!saved)first.colors.hair=BLACK_HAIR;
+   const st=!saved&&school?.start&&presets.get(school.start),first=normalize(saved||(st?{...st,preset:st.id}:null));if(!saved){first.colors={...(st?.colors||{}),...first.colors};first.colors.hair=first.colors.hair||BLACK_HAIR;}
    return wear(first);
   }).catch(e=>{status="failed";error=String(e.message||e);console.warn("Avatar fallback:",error);return false;});
  });

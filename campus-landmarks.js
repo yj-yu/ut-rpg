@@ -1,7 +1,7 @@
 /* campus-landmarks.js: 학교마다 대표 랜드마크(정문, 시계탑, 석탑, 조형물, 기념비, 닻 등)를 실제 OSM 자리에 세운다.
    바깥 모델 파일 없이 도형을 합쳐 그리고, 모든 랜드마크를 메시 두 개(몸체 1, 이름판 1)로 묶어 그리기 호출을 2번만 쓴다.
    다가가면 이름과 이야기가 뜨고 처음 찾으면 XP, 모두 찾으면 보너스.
-   자료: window.SCHOOL.landmarks = [{ id, kind, at:[x,z], rot(도, 없으면 정문은 가까운 길에 맞춤), name:[ko,en], about:[ko,en], ... }]
+   자료: window.SCHOOL.landmarks = [{ id, kind, at:[x,z], rot(도, 없으면 정문은 가까운 길에 맞춤), fit(false면 차도 피해 옮기지 않음), mid(한옥 가운데 칸 너비), name:[ko,en], about:[ko,en], ... }]
    kind: gate(style arch|pylon|hanok|rainbow|frame|parts) clocktower pagoda stele obelisk statue animal sculpture fountain anchor rock cairn hareubang flags lighthouse ship
    API: KRPG.campusLandmarks { list, mesh, found() } , 이벤트 "landmark" */
 (function () {
@@ -106,8 +106,9 @@
       const plateTxt = o.plate || o.name;
       if (st === "hanok") {
         // 한옥 대문: 둥근 기둥 4개, 주춧돌, 창방, 겹처마 기와지붕, 현판
-        const wood = o.wood || "#8a3b26", roof = o.roof || "#3b3f44", W = Math.min(w, 12), cz = 1.6;
-        for (const x of [-W / 2, -W / 6, W / 6, W / 2]) for (const z of [-cz, cz]) {
+        // mid: 가운데 칸 너비(큰 길을 넘는 문은 가운데 칸을 넓힌다). 없으면 세 칸이 같다
+        const wood = o.wood || "#8a3b26", roof = o.roof || "#3b3f44", W = Math.min(w, o.mid ? 40 : 12), cz = 1.6, m2 = (o.mid || W / 3) / 2;
+        for (const x of [-W / 2, -m2, m2, W / 2]) for (const z of [-cz, cz]) {
           P.add(box(.9, .5, .9), "#bdb6a6", [x, .25, z]);
           P.add(cyl(.28, .3, h - .5, 10), wood, [x, .5 + (h - .5) / 2, z]);
         }
@@ -373,7 +374,10 @@
     for (let o of S.landmarks) {
       const fn = KINDS[o.kind]; if (!fn || !o.at) continue;
       let x = o.at[0], z = o.at[1], yaw = o.rot != null ? o.rot * D2R : 0;
-      if (o.kind === "gate" && o.rot == null) { const a = alignToRoad(D, x, z, o.snap || 25); if (a) { x = a.x; z = a.z; yaw = a.yaw; if (!o.w) o = Object.assign({}, o, { w: Math.max(10, Math.min(26, a.w)) }); } }
+      if (o.kind === "gate" && window.GateFit) {
+        // 길에 맞추고, 기둥과 담이 차도를 밟지 않게 길 따라 옮긴다(campus-gatefit.js)
+        try { const g = GateFit.place(D, o); x = g.x; z = g.z; yaw = g.yaw; if (g.w !== o.w) o = Object.assign({}, o, { w: g.w }); } catch (e) { console.warn("gatefit", o.id, e); }
+      } else if (o.kind === "gate" && o.rot == null) { const a = alignToRoad(D, x, z, o.snap || 25); if (a) { x = a.x; z = a.z; yaw = a.yaw; if (!o.w) o = Object.assign({}, o, { w: Math.max(10, Math.min(26, a.w)) }); } }
       if (!(x > B[0] && x < B[2] && z > B[1] && z < B[3])) continue;
       // 건물 안에 떨어지면 가까운 빈자리로(정문, 배는 그대로)
       if (o.kind !== "gate" && o.kind !== "ship" && K.buildingAt) {

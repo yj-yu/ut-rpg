@@ -523,11 +523,13 @@
       }
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.setAttribute("haze", new T.Float32BufferAttribute(hz, 1)); g.setIndex(idx); g.computeVertexNormals();
       const mm = new T.ShaderMaterial({
-        uniforms: mtnU, side: T.DoubleSide, fog: false, toneMapped: false, depthWrite: true,
+        uniforms: mtnU, side: T.DoubleSide, fog: false, toneMapped: true, depthWrite: true,
         vertexShader: "attribute float haze; attribute vec3 color; varying vec3 vC; varying float vH; varying vec3 vN; void main(){ vC = color; vH = haze; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
         fragmentShader: ["uniform vec3 uFog; uniform vec3 uSunDir; uniform float uLight; varying vec3 vC; varying float vH; varying vec3 vN;",
           "void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float sh = 0.72 + 0.4 * max(dot(n, normalize(vec3(uSunDir.x, max(uSunDir.y, 0.15), uSunDir.z))), 0.0);",
-          " vec3 c = mix(vC * sh * uLight, uFog, clamp(vH, 0.0, 1.0)); gl_FragColor = vec4(c, 1.0);", "#include <colorspace_fragment>", "}"].join("\n")
+          " gl_FragColor = vec4(vC * sh * uLight, 1.0);", "#include <tonemapping_fragment>", "#include <colorspace_fragment>",
+          " vec3 fogSrgb = linearToOutputTexel(vec4(uFog, 1.0)).rgb;",
+          " gl_FragColor.rgb = mix(gl_FragColor.rgb, fogSrgb, clamp(vH, 0.0, 1.0));", "}"].join("\n")
       });
       mtn = new T.Mesh(g, mm); mtn.name = "nature-mountains"; mtn.frustumCulled = false; mtn.renderOrder = -1; scene.add(mtn);
     }
@@ -717,9 +719,10 @@
         if (f[0] * lodFX + f[1] * lodFZ < .97 || (f[0] === 0) !== (lodFX === 0)) relod(px, pz);
       }
       if ((px - lodX) ** 2 + (pz - lodZ) ** 2 > 400) relod(px, pz);
-      if ((slow += dt) < .4) return; slow = 0;
       const fog = scene.fog ? scene.fog.color : scene.background;
-      if (fog && fog.isColor) { mtnU.uFog.value.copy(fog); waterU.uSky.value.copy(fog).lerp(new T.Color(1, 1, 1), .12); }
+      if (fog && fog.isColor) mtnU.uFog.value.copy(fog);
+      if ((slow += dt) < .4) return; slow = 0;
+      if (fog && fog.isColor) waterU.uSky.value.copy(fog).lerp(new T.Color(1, 1, 1), .12);
       const sd = K.sunDir || UP; mtnU.uSunDir.value.copy(sd); waterU.uSunDir.value.copy(sd);
       const day = Math.max(0, Math.min(1, sd.y * 3 + .15)); mtnU.uLight.value = .25 + .75 * day; waterU.uSun.value = day * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
       // 밤에는 물에 해 대신 달이 비친다(하늘 셰이더의 밤 정도 uNight와 달 방향, 달 밝기 KRPG.moon.illum)

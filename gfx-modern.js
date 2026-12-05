@@ -35,7 +35,7 @@
     stats: () => Object.assign({}, ST, { ready: API.ready, enabled: API.enabled }),
     setEnabled(on) {
       API.enabled = !!on;
-      if (!API.enabled && DRS.basePR && DRS.renderer) {
+      if (!API.enabled && ST.drsActive && DRS.basePR && DRS.renderer) {
         DRS.scale = 1;
         DRS.renderer.setPixelRatio(DRS.basePR);
         ST.drsScale = 1;
@@ -85,7 +85,7 @@
     const baseKey = T.Material.prototype.customProgramCacheKey;
     mat.onBeforeCompile = function (sh) {
       // normal 은 normal_fragment_begin 에서 생기므로 roughnessmap 자리 대신 normal_fragment_maps 뒤에 넣는다(roughnessFactor 는 그 앞에서 이미 정해짐)
-      if (sh.fragmentShader.indexOf("#include <normal_fragment_maps>") < 0 || sh.fragmentShader.indexOf("roughnessFactor") < 0) return;
+      if (sh.fragmentShader.indexOf("#include <normal_fragment_maps>") < 0 || sh.fragmentShader.indexOf("#include <roughnessmap_fragment>") < 0) return;
       sh.fragmentShader = sh.fragmentShader.replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
@@ -98,7 +98,7 @@
       );
     };
     mat.customProgramCacheKey = function () {
-      return (prevKey && prevKey !== baseKey ? prevKey.call(this) : "") + "|gmSpecAA1";
+      return (prevKey && prevKey !== baseKey ? prevKey.call(this) : "") + "|gmSpecAA2";
     };
     mat.needsUpdate = true;
     ST.specAAPatched++;
@@ -138,7 +138,7 @@
     const V_CTR = new T.Vector3();
     const origRender = renderer.render.bind(renderer);
     renderer.render = function (scene, cam) {
-      if (API.enabled && sun.castShadow && sun.shadow.camera.isOrthographicCamera) {
+      if (API.enabled && sun.castShadow && sun.shadow.camera.isOrthographicCamera && (renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate)) {
         const sc = sun.shadow.camera;
         const size = Math.max(1, sun.shadow.mapSize.x || 1024);
         const span = Math.abs(sc.right - sc.left);
@@ -169,12 +169,24 @@
     ST.shadowSnap = true;
   }
 
-  function startDRS(renderer) {
-    if (!DRS.on || !renderer) return;
+  function hasExternalPixelRatioScaler(host) {
+    const p = (host && host.perf) || (window.KRPG && window.KRPG.perf);
+    return !!(p && p.managesPixelRatio !== false);
+  }
+
+  function startDRS(renderer, host) {
+    if (!DRS.on || !renderer || hasExternalPixelRatioScaler(host)) return;
     DRS.renderer = renderer;
     DRS.basePR = renderer.getPixelRatio() || 1;
     ST.drsActive = true;
     function tick(now) {
+      if (hasExternalPixelRatioScaler(host)) {
+        if (DRS.scale !== 1) renderer.setPixelRatio(DRS.basePR);
+        ST.drsActive = false;
+        DRS.scale = 1;
+        ST.drsScale = 1;
+        return;
+      }
       requestAnimationFrame(tick);
       if (!API.enabled || document.hidden) {
         DRS.prevT = 0;
@@ -243,13 +255,13 @@
     const targetAniso = Math.max(1, Math.min(MOBILE ? 4 : 8, maxA));
     ST.anisoMax = targetAniso;
 
-    // 3) render.js(window.GFX)가 없는 공용/국립대 레포에서는 그림자 텍셀 스냅 + DRS 자동 활성화
+    // 3) render.js(window.GFX)가 없는 공용/국립대 레포에서는 그림자 텍셀 스냅 + DRS 자동 활성화(단, campus-perf.js가 활성일 때는 DRS 양보)
     const hasNativeGFX = !!(window.GFX && !window.GFX.off);
     if (!hasNativeGFX) {
       let sun = host.sun || null;
       if (!sun) scene.traverse((o) => { if (!sun && o.isDirectionalLight) sun = o; });
       if (sun) installShadowSnap(sun, R, T);
-      startDRS(R);
+      if (!hasExternalPixelRatioScaler(host)) startDRS(R, host);
     }
 
     // 4) 텍스처 비등방성 필터링 & 스페큘러 AA를 끊김 없이 주기적으로 분산 적용

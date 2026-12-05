@@ -11,7 +11,7 @@
     const uni = { uHorizon: { value: new T.Color() }, uZenith: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 0 }, uNight: { value: 0 },
       uMoonDir: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uCover: { value: .3 }, uCloudCol: { value: new T.Color(1, 1, 1) }, uMA: { value: new T.Vector3(0, 1, 0) }, uMB: { value: new T.Vector3(1, 0, 0) }, uCOff: { value: new T.Vector2() }, uMet: { value: new T.Vector2(0, 0) }, uBow: { value: 0 }, uMoonVis: { value: 0 }, uHalo: { value: 0 }, uRays: { value: 0 }, uGlow: { value: 0 }, uStars: { value: Array.from({ length: 36 }, () => new T.Vector4(0, -1, 0, 0)) }, uPhase: { value: .5 }, uGal: { value: new T.Vector4(0, 0, 1, 0) }, uCirrus: { value: 0 }, uPl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -1, 0, 0)) }, uGC: { value: new T.Vector3(0, -1, 0) }, uOct: { value: K.tier === "low" ? 3 : 4 }, uEcl: { value: 0 } };
     const mat = new T.ShaderMaterial({
-      uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
+      uniforms: uni, side: T.BackSide, depthWrite: false, fog: false, toneMapped: true,
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }",
       fragmentShader: [
         "uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSunDir; uniform float uSun; uniform float uNight; uniform vec3 uMoonDir; uniform float uTime; uniform vec2 uCOff; uniform float uCover; uniform vec3 uCloudCol; uniform vec3 uMA; uniform vec3 uMB; uniform vec2 uMet; uniform float uBow; uniform float uPhase; uniform float uMoonVis; uniform float uHalo; uniform float uRays; uniform float uGlow; uniform vec4 uStars[36]; uniform vec4 uPl[4]; uniform float uCirrus; uniform vec4 uGal; uniform vec3 uGC; uniform int uOct; uniform float uEcl; varying vec3 vDir;",
@@ -71,7 +71,7 @@
         // 노을: 해가 막 지거나 뜰 무렵(해 높이 -6~+8도) 구름 밑이 해 쪽부터 다홍, 분홍으로 물든다. 해가 진 뒤 잠깐 가장 짙다
         "  if (uGlow > 0.0) { float sw = 0.35 + 0.65 * pow(max(dot(normalize(d.xz + 1e-4), normalize(uSunDir.xz + 1e-4)), 0.0), 1.5); cc = mix(cc, vec3(0.98, 0.42, 0.3) * (0.55 + 0.45 * sw) + vec3(0.25, 0.05, 0.15) * (1.0 - sw), uGlow * sw * 0.75); }",
         // 밤엔 도시 불빛이 지평선과 구름 밑을 주황빛으로 옅게 물들인다(흐린 밤일수록 구름이 더 밝다)
-        "  float city = uNight * (1.0 - smoothstep(0.0, 0.35, y)); c += vec3(0.16, 0.09, 0.04) * city; cc += vec3(0.15, 0.09, 0.045) * uNight * (0.4 + 0.6 * uCover) * (1.0 - smoothstep(0.0, 0.7, y));",
+        "  float city = uNight * smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.05, 0.38, y)); c += vec3(0.16, 0.09, 0.04) * city; cc += vec3(0.15, 0.09, 0.045) * uNight * (0.4 + 0.6 * uCover) * (1.0 - smoothstep(0.0, 0.7, y));",
         "  c = mix(c + vec3(st * 0.85), mix(cc, uHorizon, 1.0 - smoothstep(0.0, 0.3, y)), cl * 0.92);",
         // 빛내림: 해가 낮고 구름이 듬성할 때 해에서 부챗살로 뻗는 빛줄기(해 둘레 방위각 잡음, 느리게 바뀜)
         "  if (uRays > 0.0 && s > 0.6) { vec3 sd = normalize(uSunDir), e1 = normalize(cross(sd, vec3(0.0, 1.0, 0.0))), e2 = cross(e1, sd); vec3 v = d - sd * dot(d, sd);",
@@ -87,7 +87,10 @@
         "   c += (hr * 0.13 * uSun * (1.0 - uNight) + vec3(0.8, 0.84, 0.95) * mr * 0.07 * uMoonVis * uNight * (0.3 + 0.7 * uPhase * (1.0 - uPhase) * 4.0) * step(0.0, uMoonDir.y)) * uHalo * smoothstep(0.0, 0.08, y); }",
         " }",
         " gl_FragColor = vec4(c, 1.0);",
+        " #include <tonemapping_fragment>",
         " #include <colorspace_fragment>",
+        " vec3 hzSrgb = linearToOutputTexel(vec4(uHorizon, 1.0)).rgb;",
+        " gl_FragColor.rgb = mix(hzSrgb, gl_FragColor.rgb, smoothstep(0.0, 0.10, y));",
         "}"].join("\n")
     });
     const dome = new T.Mesh(new T.SphereGeometry(1, 32, 16), mat);

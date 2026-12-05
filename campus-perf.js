@@ -27,7 +27,7 @@
     K.trafficRange = level >= 4 ? (lite() ? 150 : 260) : startRange();
   }
   function set(l) { level = Math.max(0, Math.min(4, l)); apply(); K.emit && K.emit("perf", { level, fps }); }
-  K.perf = { get level() { return level; }, get fps() { return fps; }, set, calls: () => K.renderer ? K.renderer.info.render.calls : 0 };
+  K.perf = { get level() { return level; }, get fps() { return fps; }, set, calls: () => K.renderer ? K.renderer.info.render.calls : 0, managesPixelRatio: true };
 
   const auto = MODE === "auto" || !navigator.webdriver;
   function loop(now) {

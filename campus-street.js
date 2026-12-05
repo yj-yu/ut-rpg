@@ -1376,13 +1376,22 @@
           const a = p[i], c = p[(i + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < 2) continue;
           if (!longest || Lg > longest.Lg) longest = { a, c, Lg };
           const yaw = Math.atan2(dx, dz) + PI / 2;
+          // 가로대는 4m 칸마다 따로 두지 않고 끊기지 않은 구간을 한 줄로 잇는다(비탈은 기울여서, 땅이 휘면 끊는다. 경북대 소품 삼각형 약 2만 줄임)
+          let run = [];
+          const fits = q => { const f = run[0]; return run.every(o => Math.abs(f[1] + (q[1] - f[1]) * (o[0] - f[0]) / (q[0] - f[0] || 1) - o[1]) < .12); };
+          const rails = () => {
+            if (!run.length) return; const f = run[0], l = run[run.length - 1], r0 = f[2], r1 = l[3], L = r1 - r0, k = l[0] > f[0] ? (l[1] - f[1]) / (l[0] - f[0]) : 0, sm = (r0 + r1) / 2;
+            const mx = a[0] + dx * sm / Lg, mz = a[1] + dz * sm / Lg, W = [mx, f[1] + k * (sm - f[0]), mz, yaw];
+            for (const yy of [.15, 2, 3.95]) put(box(Math.hypot(L, k * L), .05, .05), "#5c6a5e", W, [0, yy, 0], [0, 0, -Math.atan(k)]); run = []; // 지역 +x는 s가 줄어드는 쪽
+          };
           for (let s = 0; s < Lg; s += 4) {
             const e = Math.min(4, Lg - s); if (e < .5) continue;
-            const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg; if (bAt(mx, mz) || onOther(mx, mz, null, .5)) continue;
-            const W = [mx, gY(mx, mz), mz, yaw];
+            const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg; if (bAt(mx, mz) || onOther(mx, mz, null, .5)) { rails(); continue; }
+            const W = [mx, gY(mx, mz), mz, yaw], q = [s + e / 2, W[1], s, s + e];
             put(box(.08, 4, .08), "#5c6a5e", W, [-e / 2, 2, 0]);
-            for (const yy of [.15, 2, 3.95]) put(box(e, .05, .05), "#5c6a5e", W, [0, yy, 0]);
+            if (run.length && !fits(q)) rails(); run.push(q);
           }
+          rails();
         }
         // 관람석: 가장 긴 변 바깥, 3단 계단
         if (longest && longest.Lg > 25) {

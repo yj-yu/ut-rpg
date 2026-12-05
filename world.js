@@ -47,12 +47,24 @@
     const sun = new T.DirectionalLight("#fff2dc", 2.2); sun.position.set(-180, 260, 120);
     if (renderer.shadowMap.enabled) {
       sun.castShadow = true; const S = TIER === "high" ? 2048 : 1024; sun.shadow.mapSize.set(S, S);
-      const c = sun.shadow.camera; c.left = c.bottom = -90; c.right = c.top = 90; c.near = 10; c.far = 700; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.6;
+      const c = sun.shadow.camera; c.left = c.bottom = -90; c.right = c.top = 90; c.near = 10; c.far = 700; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035;
     }
+    const SHADOW_THROTTLE = renderer.shadowMap.enabled && TIER === "mid";
+    if (SHADOW_THROTTLE) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
     scene.add(sun, sun.target); K.sun = sun; K.hemi = hemi;
-    // 해 방향(단위 벡터, x 동쪽 z 남쪽 y 위). campus-clock.js 가 시각에 따라 바꾼다. 그림자 상자는 플레이어를 따라간다
+    // 해 방향(단위 벡터, x 동쪽 z 남쪽 y 위). campus-clock.js 가 시각에 따라 바꾼다. 그림자 상자는 플레이어 앞쪽 시야를 우선 덮는다
     K.sunDir = new T.Vector3(-180, 260, 120).normalize();
-    K.followShadow = (x, z) => { sun.position.set(x + K.sunDir.x * 330, K.sunDir.y * 330, z + K.sunDir.z * 330); sun.target.position.set(x, 0, z); };
+    const _shadFwd = new T.Vector3();
+    K.followShadow = (x, z) => {
+      let tx = x, tz = z;
+      if (camera) {
+        camera.getWorldDirection(_shadFwd);
+        const hl = Math.hypot(_shadFwd.x, _shadFwd.z);
+        if (hl > 0.15) { const fwd = 32 / hl; tx += _shadFwd.x * fwd; tz += _shadFwd.z * fwd; }
+      }
+      sun.position.set(tx + K.sunDir.x * 330, K.sunDir.y * 330, tz + K.sunDir.z * 330);
+      sun.target.position.set(tx, 0, tz);
+    };
 
     /* 바닥: 고도 음영 + OSM 면(숲, 잔디, 물, 주차장) + 길. 캔버스 한 장을 지형에 입힌다 */
     const TEXM = MOBILE ? 2048 : 4096, ASP = (Z1 - Z0) / (X1 - X0);
@@ -290,6 +302,7 @@
     // KAIST와 같은 박자: 한 프레임을 0.05초 이하 조각으로 나눠 고리에 (dt, 끝 시각, 실제 dt)를 준다
     K.fps = 60;
     let lastFrame;
+    let shadFrame = 0, shadLastX = 1e9, shadLastZ = 1e9, shadSunX = 0, shadSunY = 0, shadSunZ = 0, shadWasOn = true;
     function frame(now) {
       requestAnimationFrame(frame);
       if (document.hidden) return;
@@ -305,6 +318,19 @@
           const end = now - (steps - i) * wallDt * 1000;
           for (const fn of K.frameHooks) { try { fn(dt, end, wallDt); } catch (e) { console.error(e); } }
         }
+      }
+      if (SHADOW_THROTTLE && sun.castShadow) {
+        const dx = sun.target.position.x - shadLastX, dz = sun.target.position.z - shadLastZ;
+        const dsx = K.sunDir.x - shadSunX, dsy = K.sunDir.y - shadSunY, dsz = K.sunDir.z - shadSunZ;
+        if (shadFrame < 4 || (shadFrame & 1) === 0 || dx * dx + dz * dz > 0.25 || dsx * dsx + dsy * dsy + dsz * dsz > 1e-5 || !shadWasOn) {
+          renderer.shadowMap.needsUpdate = true;
+          shadLastX = sun.target.position.x; shadLastZ = sun.target.position.z;
+          shadSunX = K.sunDir.x; shadSunY = K.sunDir.y; shadSunZ = K.sunDir.z;
+        }
+        shadWasOn = true;
+        shadFrame++;
+      } else if (SHADOW_THROTTLE) {
+        shadWasOn = false;
       }
       renderer.render(scene, camera);
     }

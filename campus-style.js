@@ -1,6 +1,6 @@
 /* campus-style.js: 꾸미기. 업적(campus-achieve.js), 코인, 달리기 성과로 모자, 안경, 목도리 같은 소품을 연다.
    👕 단추나 캐릭터 꾸미기 창에서 고른다. 머리 소품(hat, face)은 userData.propAnchor(새 캐릭터 머리 틀) || torso,
-   몸 소품(neck, back)은 userData.bodyAnchor(새 캐릭터 가슴 틀) || torso에 붙는다. 소품은 작은 메시 몇 개뿐(재질 공유).
+   몸 소품(neck, back)은 userData.bodyAnchor(새 캐릭터 가슴 틀, 등 소품은 등판에 맞춘 backAnchor) || torso에 붙는다. 소품은 작은 메시 몇 개뿐(재질 공유).
    저장 "<학교id>.style" {hat, face, neck, back} . ITEMS 순서는 멀티 전송 번호라 뒤에만 더한다. API: K.style {items, wear(id), open()} . 이벤트 K.emit("style", {id}). */
 (function () {
   "use strict";
@@ -54,15 +54,33 @@
     { id: "coat", slot: "outer", icon: "🧥", t: ["낙타색 코트", "Camel coat"], outer: { c: "#b48a5c", t: .014 }, need: () => true, hint: ["처음부터", "From the start"] },
     { id: "fleece", slot: "outer", icon: "🐑", t: ["뽀글이 후리스", "Fleece jacket"], outer: { c: "#efe7d6", t: .022 }, need: () => true, hint: ["처음부터", "From the start"] },
     { id: "cardigan", slot: "outer", icon: "🧶", t: ["가디건", "Cardigan"], outer: { c: "#7f93ad", t: .009 }, need: () => true, hint: ["처음부터", "From the start"] },
-    { id: "windbreaker", slot: "outer", icon: "🌬️", t: ["학교 색 바람막이", "School-color windbreaker"], outer: { c: "school", t: .012 }, need: () => lv() >= 2, hint: ["레벨 2", "Level 2"] }
+    { id: "windbreaker", slot: "outer", icon: "🌬️", t: ["학교 색 바람막이", "School-color windbreaker"], outer: { c: "school", t: .012 }, need: () => lv() >= 2, hint: ["레벨 2", "Level 2"] },
+    // 2026-12 재미있는 복장: 캠퍼스 생활(실험실, 밤샘, 축제, 비, 겨울)에서 고른 것. 뒤에만 더한다(번호가 멀티 전송 값)
+    { id: "dino", slot: "hat", icon: "🦖", t: ["공룡 모자", "Dino hood"], need: () => lv() >= 2, hint: ["레벨 2", "Level 2"] },
+    { id: "earmuffs", slot: "hat", icon: "🎀", t: ["털 귀마개", "Fluffy earmuffs"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "antlers", slot: "hat", icon: "🦌", t: ["루돌프 뿔", "Reindeer antlers"], need: () => new Date().getMonth() === 11 || got("advent5"), hint: ["12월 또는 어드벤트 달력 다섯 칸", "December, or 5 advent calendar doors"] },
+    { id: "umbrella", slot: "hat", icon: "☂️", t: ["우산 모자", "Umbrella hat"], need: () => got("rain") || lv() >= 3, hint: ["업적 '비 오는 날의 산책' 또는 레벨 3", "Achievement 'Walking in the rain' or Level 3"] },
+    { id: "glowband", slot: "hat", icon: "✨", t: ["축제 야광 머리띠", "Festival glow headband"], need: () => got("night") || lv() >= 5, hint: ["업적 '밤 산책자' 또는 레벨 5", "Achievement 'Night owl' or Level 5"] },
+    { id: "sleepmask", slot: "hat", icon: "😴", t: ["밤샘 수면안대", "All-nighter sleep mask"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "groucho", slot: "face", icon: "🥸", t: ["변장 안경", "Disguise glasses"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "goggles", slot: "face", icon: "🥽", t: ["실험 보안경", "Lab goggles"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "camera", slot: "neck", icon: "📷", t: ["목걸이 카메라", "Neck camera"], need: () => got("photo10") || lv() >= 2, hint: ["업적 '캠퍼스 사진가' 또는 레벨 2", "Achievement 'Campus photographer' or Level 2"] },
+    { id: "cape", slot: "back", icon: "🦸", t: ["학교 색 망토", "School-color cape"], need: () => lv() >= 4, hint: ["레벨 4", "Level 4"] },
+    { id: "turtle", slot: "back", icon: "🐢", t: ["거북이 등껍질 가방", "Turtle shell backpack"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "balloon", slot: "back", icon: "🎈", t: ["풍선", "Balloon"], need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "labcoat", slot: "outer", icon: "🥼", t: ["실험 가운", "Lab coat"], outer: { c: "#f6f7f9", t: .013 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "neon", slot: "outer", icon: "🦺", t: ["형광 점퍼", "Neon jacket"], outer: { c: "#d6ef3c", t: .02 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "pinkpad", slot: "outer", icon: "🌸", t: ["분홍 패딩", "Pink puffer"], outer: { c: "#f4b6c8", t: .03 }, need: () => true, hint: ["처음부터", "From the start"] }
   ];
   const SLOTS = ["hat", "face", "neck", "back", "outer"];
-  const anchorFor = (ud, slot) => ud && ((slot === "neck" || slot === "back" || slot === "outer" ? ud.bodyAnchor : slot === "hat" ? ud.hatAnchor || ud.propAnchor : ud.propAnchor) || ud.torso);
+  const anchorFor = (ud, slot) => ud && ((slot === "back" ? ud.backAnchor || ud.bodyAnchor : slot === "neck" || slot === "outer" ? ud.bodyAnchor : slot === "hat" ? ud.hatAnchor || ud.propAnchor : ud.propAnchor) || ud.torso);
   const item = id => ITEMS.find(i => i.id === id);
 
   // 소품 메시: 머리 중심(몸통 좌표 y 1.65, 반지름 약 .12), 앞이 +z
   const mats = new Map();
   const mat = (c, extra) => { const k = c + (extra ? JSON.stringify(extra) : ""); if (!mats.has(k)) mats.set(k, new K.T.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, extra || {}))); return mats.get(k); };
+  // 가방 멜빵: 등 틀(backAnchor)은 등판에 맞춰 앞뒤로 움직이므로 가슴 앞까지 내려오는 끈은 떠 보인다. 어깨 위로만 넘긴다.
+  const straps = (add, c, xs) => { for (const x of xs || [-1, 1]) add(new K.T.BoxGeometry(.03, .018, .17), c, x * .085, 1.455, -.05); };
   function make(id) {
     const T = K.T, g = new T.Group(), add = (geo, c, x, y, z, extra) => { const m = new T.Mesh(geo, mat(c, extra)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
     switch (id) {
@@ -93,11 +111,23 @@
       case "hearts": for (const x of [-1, 1]) for (const k of [-1, 1]) add(new T.SphereGeometry(.022, 8, 6), "#ff4f8b", x * .048 + k * .013, 1.674, .127, { roughness: .3 }).scale.set(1, 1, .4); for (const x of [-1, 1]) { const t = add(new T.ConeGeometry(.031, .035, 4), "#ff4f8b", x * .048, 1.652, .127, { roughness: .3 }); t.rotation.z = Math.PI; t.scale.set(1, 1, .4); } break;
       case "bandaid": { const b = add(new T.BoxGeometry(.05, .018, .006), "#f1c9a5", .06, 1.615, .12); b.rotation.z = .5; } break;
       case "bowtie": for (const x of [-1, 1]) { const w = add(new T.ConeGeometry(.03, .05, 4), "#c0392b", x * .025, 1.47, .1); w.rotation.z = x * Math.PI / 2; } add(new T.SphereGeometry(.013, 8, 6), "#962d22", 0, 1.47, .105); break;
-      case "backpack": add(new T.BoxGeometry(.24, .28, .11), C(), 0, 1.28, -.17); add(new T.BoxGeometry(.18, .1, .04), C2(), 0, 1.2, -.235); for (const x of [-1, 1]) add(new T.BoxGeometry(.03, .26, .02), "#2b2e36", x * .08, 1.32, .08); break;
+      case "backpack": add(new T.BoxGeometry(.24, .28, .11), C(), 0, 1.28, -.17); add(new T.BoxGeometry(.18, .1, .04), C2(), 0, 1.2, -.235); straps(add, "#2b2e36"); break;
       case "tote": { const b = add(new T.BoxGeometry(.04, .24, .2), "#efe6cf", .2, 1.1, 0); b.rotation.z = -.08; add(new T.TorusGeometry(.12, .007, 4, 16, Math.PI), "#efe6cf", .17, 1.24, 0).rotation.y = Math.PI / 2; add(new T.BoxGeometry(.045, .06, .08), C(), .2, 1.1, 0); } break;
-      case "bearpack": { add(new T.SphereGeometry(.12, 14, 10), "#b07a52", 0, 1.26, -.2).scale.set(1, 1.05, .8); add(new T.SphereGeometry(.09, 14, 10), "#b07a52", 0, 1.43, -.2); for (const x of [-1, 1]) add(new T.SphereGeometry(.035, 8, 6), "#b07a52", x * .07, 1.51, -.2); add(new T.SphereGeometry(.03, 8, 6), "#e7c9a8", 0, 1.41, -.27); for (const x of [-1, 1]) add(new T.BoxGeometry(.03, .26, .02), "#6b4430", x * .08, 1.32, .08); } break;
+      case "bearpack": { add(new T.SphereGeometry(.12, 14, 10), "#b07a52", 0, 1.26, -.2).scale.set(1, 1.05, .8); add(new T.SphereGeometry(.09, 14, 10), "#b07a52", 0, 1.43, -.2); for (const x of [-1, 1]) add(new T.SphereGeometry(.035, 8, 6), "#b07a52", x * .07, 1.51, -.2); add(new T.SphereGeometry(.03, 8, 6), "#e7c9a8", 0, 1.41, -.27); straps(add, "#6b4430"); } break;
       case "wings": for (const x of [-1, 1]) { const w = add(new T.SphereGeometry(.14, 12, 8), "#fbfbff", x * .14, 1.36, -.2); w.scale.set(1, .6, .22); w.rotation.z = x * .5; } break;
-      case "guitar": { const b = add(new T.CapsuleGeometry(.11, .3, 4, 12), "#2f2a2a", .03, 1.25, -.17); b.rotation.z = .35; b.scale.set(1, 1, .45); add(new T.BoxGeometry(.03, .5, .02), "#2b2e36", -.06, 1.3, .08).rotation.z = .5; } break;
+      case "guitar": { const b = add(new T.CapsuleGeometry(.11, .3, 4, 12), "#2f2a2a", .03, 1.25, -.17); b.rotation.z = .35; b.scale.set(1, 1, .45); straps(add, "#2b2e36", [-1]); } break;
+      case "dino": { add(new T.SphereGeometry(.146, 16, 10, 0, Math.PI * 2, 0, Math.PI * .5), "#6fbf5a", 0, 1.73, -.005); for (let i = 0; i < 5; i++) { const a = -.2 + i * .42, c = add(new T.ConeGeometry(.03, .075, 4), "#f2a33a", 0, 1.73 + .143 * Math.cos(a), -.005 - .143 * Math.sin(a)); c.rotation.x = -a; } for (let i = -2; i <= 2; i++) { const a = i * .2, t = add(new T.ConeGeometry(.01, .022, 4), "#fbfbf6", Math.sin(a) * .145, 1.722, Math.cos(a) * .145 - .005); t.rotation.x = Math.PI; } for (const x of [-1, 1]) { add(new T.SphereGeometry(.026, 10, 8), "#fbfbf6", x * .055, 1.845, .095); add(new T.SphereGeometry(.012, 8, 6), "#1d1d1f", x * .055, 1.848, .117); } } break;
+      case "earmuffs": add(new T.TorusGeometry(.14, .011, 6, 22, Math.PI), "#f3a6be", 0, 1.66, 0); for (const x of [-1, 1]) add(new T.SphereGeometry(.058, 12, 10), "#fdf0f3", x * .138, 1.65, 0).scale.set(.62, 1, 1); break;
+      case "antlers": add(new T.TorusGeometry(.125, .008, 6, 20, Math.PI), "#6b4430", 0, 1.72, 0); for (const x of [-1, 1]) { const b = add(new T.CylinderGeometry(.01, .014, .17, 6), "#9a6b45", x * .08, 1.87, -.01); b.rotation.z = -x * .3; const c = add(new T.CylinderGeometry(.007, .009, .075, 6), "#9a6b45", x * .118, 1.9, -.01); c.rotation.z = -x * 1.05; const d = add(new T.CylinderGeometry(.006, .008, .06, 6), "#9a6b45", x * .062, 1.925, -.01); d.rotation.z = x * .45; } break;
+      case "umbrella": { add(new T.TorusGeometry(.128, .008, 6, 22), "#4a4a50", 0, 1.74, 0).rotation.x = Math.PI / 2; add(new T.CylinderGeometry(.006, .006, .14, 5), "#d9d9d9", 0, 1.83, 0); for (let i = 0; i < 6; i++) add(new T.ConeGeometry(.27, .1, 2, 1, true, i * Math.PI / 3, Math.PI / 3), i % 2 ? "#ffffff" : C(), 0, 1.94, 0, { side: T.DoubleSide }); add(new T.SphereGeometry(.016, 8, 6), C(), 0, 2.0, 0); } break;
+      case "glowband": { add(new T.TorusGeometry(.125, .008, 6, 20, Math.PI), "#26262c", 0, 1.72, 0); const glow = c => ({ emissive: c, emissiveIntensity: 1.1, roughness: .4 }); for (const x of [-1, 1]) { const s = add(new T.CylinderGeometry(.004, .004, .09, 4), "#26262c", x * .065, 1.86, 0); s.rotation.z = -x * .3; const c = x < 0 ? "#ff5fb0" : "#59e1ff"; add(new T.OctahedronGeometry(.032), c, x * .08, 1.92, 0, glow(c)).scale.set(1, 1, .45); } } break;
+      case "sleepmask": { add(new T.TorusGeometry(.126, .006, 6, 24), "#2b2e45", 0, 1.712, -.004).rotation.x = Math.PI / 2; add(new T.BoxGeometry(.15, .05, .024), "#3d4270", 0, 1.715, .13); for (const x of [-1, 1]) add(new T.TorusGeometry(.017, .004, 4, 10, Math.PI), "#fbfbf6", x * .036, 1.721, .143).rotation.z = Math.PI; } break;
+      case "groucho": { for (const s of [-1, 1]) { add(new T.TorusGeometry(.033, .008, 6, 16), "#1b1b1f", s * .048, 1.666, .128); const b = add(new T.BoxGeometry(.06, .016, .016), "#1b1b1f", s * .048, 1.712, .124); b.rotation.z = s * .12; const m = add(new T.CapsuleGeometry(.012, .04, 4, 8), "#1b1b1f", s * .027, 1.596, .138); m.rotation.z = s * 1.25; } add(new T.BoxGeometry(.03, .006, .006), "#1b1b1f", 0, 1.668, .128); add(new T.SphereGeometry(.03, 12, 10), "#f2a48f", 0, 1.627, .148).scale.set(1, 1.1, 1); } break;
+      case "goggles": { const l = add(new T.BoxGeometry(.18, .056, .03), "#bfe8ff", 0, 1.668, .13, { transparent: true, opacity: .35, roughness: .1, depthWrite: false }); l.castShadow = false; for (const y of [-1, 1]) add(new T.BoxGeometry(.186, .008, .036), "#f2c230", 0, 1.668 + y * .029, .13); add(new T.TorusGeometry(.135, .007, 4, 24), "#3a3a3a", 0, 1.668, 0).rotation.x = Math.PI / 2; } break;
+      case "camera": { add(new T.TorusGeometry(.12, .005, 4, 20, Math.PI), "#1b1b1f", 0, 1.45, .02).rotation.x = Math.PI * .6; add(new T.BoxGeometry(.09, .06, .045), "#2b2e36", 0, 1.31, .155); const l = add(new T.CylinderGeometry(.022, .022, .03, 14), "#111216", 0, 1.31, .19, { roughness: .2, metalness: .4 }); l.rotation.x = Math.PI / 2; add(new T.BoxGeometry(.026, .012, .02), "#d9dde2", -.025, 1.346, .155); add(new T.SphereGeometry(.008, 6, 4), "#e0453a", .03, 1.343, .16); } break;
+      case "cape": { const c = add(new T.CylinderGeometry(.15, .26, .46, 12, 1, true, Math.PI - .85, 1.7), C(), 0, 1.22, .01, { side: T.DoubleSide }); c.scale.z = .9; } break;
+      case "turtle": { const d = add(new T.SphereGeometry(.15, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), "#5f9e4a", 0, 1.27, -.13); d.rotation.x = -Math.PI / 2; d.scale.set(1, .62, 1.15); add(new T.TorusGeometry(.15, .016, 6, 22), "#e3c98a", 0, 1.27, -.125).scale.set(1, 1.15, 1); for (const [x, y, z] of [[0, 1.27, -.225], [-.07, 1.34, -.205], [.07, 1.34, -.205], [-.07, 1.2, -.205], [.07, 1.2, -.205]]) add(new T.SphereGeometry(.042, 8, 6), "#3f7a33", x, y, z).scale.set(1, 1, .3); straps(add, "#6b4f35"); } break;
+      case "balloon": { const s = add(new T.CylinderGeometry(.002, .002, .72, 3), "#e8e8e8", .13, 1.66, -.2); s.rotation.set(-.11, 0, -.083); add(new T.SphereGeometry(.11, 14, 10), "#ff5a6e", .16, 2.14, -.24, { roughness: .3 }).scale.set(1, 1.15, 1); add(new T.ConeGeometry(.014, .022, 6), "#ff5a6e", .16, 2.015, -.24); } break;
       case "lanyard": add(new T.TorusGeometry(.12, .006, 4, 20, Math.PI), C(), 0, 1.45, .02).rotation.x = Math.PI * .6; add(new T.BoxGeometry(.08, .11, .008), "#f7f7f4", 0, 1.3, .15); break;
     }
     // 외투는 표시만 남기고(그리기는 campus-avatar.js가 몸에 맞춰서) 색을 알려 준다

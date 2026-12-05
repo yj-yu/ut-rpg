@@ -174,6 +174,11 @@
     const nodeCount = new Map(), pk = q => q[0] + "," + q[1];
     for (const o of roads) for (const q of o.r.p) nodeCount.set(pk(q), (nodeCount.get(pk(q)) || 0) + 1);
     const STEP = LOW || MOB ? 6 : 4.5;
+    // 들어 올린 차도 자리(3m 칸마다 가장 큰 값). 건널목, 맨홀, 과속방지턱처럼 차도 위에 얹는 것은 rY로 높이를 잡는다
+    const LIFT = new Map(), LC = 3;
+    const liftMark = (x, z, r, v) => { for (let i = Math.floor((x - r) / LC); i <= Math.floor((x + r) / LC); i++) for (let j = Math.floor((z - r) / LC); j <= Math.floor((z + r) / LC); j++) { const k = key(i, j); if (!(LIFT.get(k) >= v)) LIFT.set(k, v); } };
+    const rY = (x, z) => gY(x, z) + (LIFT.get(key(Math.floor(x / LC), Math.floor(z / LC))) || 0);
+    K.roadY = rY;
     for (const o of roads) {
       if (!o.r.p.some(q => near(q[0], q[1]) && inB(q[0], q[1]))) continue;
       stats.roads++;
@@ -183,11 +188,32 @@
       const edges = /^(primary|secondary|trunk)$/.test(base);
       let swRun = [0, 0], dRun = 17, pRun = 0, poles = [];
       const wantPoles = /^(residential|unclassified|tertiary)$/.test(base);
+      // 띠 들어 올리기: 아스팔트 한 칸은 귀퉁이 높이로만 그리므로, 칸 안에 지형 꼭짓점이 솟아 있으면 땅에 그린 옛 길(밝은 색)이 뚫고 나온다.
+      // 칸 안 몇 점에서 지형이 띠 평면보다 얼마나 높은지 재서 그 칸의 양 끝 점을 그만큼 올린다(삼각형은 늘리지 않는다)
+      // 차로 폭을 3m 안팎 칸 NC개로 나눠 지형 굴곡을 따라가게 하고, 남는 솟음만 들어 올린다
+      const lift = new Float32Array(pts.length), NC = Math.max(1, Math.round(o.w / (LOW || MOB ? 4 : 3)));
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], na = N[i], nb = N[i + 1], cw = hw;
+        const P = (q, n, d) => { const x = q[0] + n[0] * d * n[2], z = q[1] + n[1] * d * n[2]; return [x, gY(x, z), z]; };
+        let ex = 0;
+        for (let c = 0; c < NC; c++) {
+        const d0 = c === 0 ? -cw : -hw + 2 * hw * c / NC, d1 = c === NC - 1 ? cw : -hw + 2 * hw * (c + 1) / NC;
+        const A = P(a, na, d0), B = P(b, nb, d0), C = P(b, nb, d1), Dd = P(a, na, d1);
+        for (let si = 0; si <= 4; si++) for (let ui = 0; ui <= 2; ui++) {
+          const s = si / 4, u = ui / 2, x = A[0] + (B[0] - A[0]) * s + (Dd[0] - A[0]) * u + (A[0] - B[0] + C[0] - Dd[0]) * s * u, z = A[2] + (B[2] - A[2]) * s + (Dd[2] - A[2]) * u + (A[2] - B[2] + C[2] - Dd[2]) * s * u;
+          const h = s >= u ? A[1] + (B[1] - A[1]) * s + (C[1] - B[1]) * u : A[1] + (C[1] - Dd[1]) * s + (Dd[1] - A[1]) * u; // 대각선 A-C로 나뉜 두 삼각형
+          ex = Math.max(ex, gY(x, z) - h);
+        }
+        }
+        ex = Math.min(1.5, ex); lift[i] = Math.max(lift[i], ex); lift[i + 1] = Math.max(lift[i + 1], ex);
+      }
+      for (let i = 0; i < pts.length; i++) { pts[i].lift = lift[i]; if (lift[i] > .005) liftMark(pts[i][0], pts[i][1], hw + 1, lift[i]); }
+      stats.liftMax = Math.max(stats.liftMax || 0, ...lift);
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1], na = N[i], nb = N[i + 1];
-        const off = (q, n, d, y) => { const x = q[0] + n[0] * d * n[2], z = q[1] + n[1] * d * n[2]; return [x, gY(x, z) + y, z]; };
+        const off = (q, n, d, y) => { const x = q[0] + n[0] * d * n[2], z = q[1] + n[1] * d * n[2]; return [x, gY(x, z) + y + (q.lift || 0), z]; };
         // 아스팔트
-        asph.quad(off(a, na, -hw, YR), off(b, nb, -hw, YR), off(b, nb, hw, YR), off(a, na, hw, YR));
+        for (let c = 0; c < NC; c++) { const d0 = -hw + 2 * hw * c / NC, d1 = -hw + 2 * hw * (c + 1) / NC; asph.quad(off(a, na, d0, YR), off(b, nb, d0, YR), off(b, nb, d1, YR), off(a, na, d1, YR)); }
         // 아스팔트를 길 가운데 선 주변 아래로 살짝 덮어 내려 경사 이음새가 보이지 않게(양 옆 치마)
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, segL = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const other = onOther(mx, mz, o, -0.4);
@@ -200,9 +226,9 @@
         if ((dRun += segL) > 40 && !other && near(mx, mz, 450)) {
           dRun = 0; const ux = (b[0] - a[0]) / segL, uz = (b[1] - a[1]) / segL, nx = -uz, nz = ux, mo = hw > 3.5 ? 1.6 : .9;
           const cxm = mx + nx * mo, czm = mz + nz * mo, ring = [];
-          for (let k = 0; k < 10; k++) { const t = k / 10 * 2 * PI, x = cxm + Math.cos(t) * .34, z = czm + Math.sin(t) * .34; ring.push([x, gY(x, z) + YR + .007, z]); }
-          const cy = [cxm, gY(cxm, czm) + YR + .007, czm]; for (let k = 0; k < 10; k++) mark.quad(cy, ring[k], ring[(k + 1) % 10], cy, null, MANH);
-          for (const sd of sw ? [-1, 1] : []) { const gx = mx + nx * sd * (hw - .3), gz = mz + nz * sd * (hw - .3), P = (s1, t1) => { const x = gx + ux * s1 + nx * t1, z = gz + uz * s1 + nz * t1; return [x, gY(x, z) + YR + .007, z]; }; mark.quad(P(-.45, -.2), P(.45, -.2), P(.45, .2), P(-.45, .2), null, GRATE); }
+          for (let k = 0; k < 10; k++) { const t = k / 10 * 2 * PI, x = cxm + Math.cos(t) * .34, z = czm + Math.sin(t) * .34; ring.push([x, rY(x, z) + YR + .007, z]); }
+          const cy = [cxm, rY(cxm, czm) + YR + .007, czm]; for (let k = 0; k < 10; k++) mark.quad(cy, ring[k], ring[(k + 1) % 10], cy, null, MANH);
+          for (const sd of sw ? [-1, 1] : []) { const gx = mx + nx * sd * (hw - .3), gz = mz + nz * sd * (hw - .3), P = (s1, t1) => { const x = gx + ux * s1 + nx * t1, z = gz + uz * s1 + nz * t1; return [x, rY(x, z) + YR + .007, z]; }; mark.quad(P(-.45, -.2), P(.45, -.2), P(.45, .2), P(-.45, .2), null, GRATE); }
           stats.manholes = (stats.manholes || 0) + 1;
         }
         // 캠퍼스 밖 골목, 동네 길은 전봇대(한쪽, 32m마다). 전선은 길이 끝나면 잇는다
@@ -226,7 +252,7 @@
           const fn = [-pn[0] * sd, 0, -pn[1] * sd];
           curb.quad(off(q, qn, sd * (d0 - .18), YR - .02), off(p, pn, sd * (d0 - .18), YR - .02), off(p, pn, sd * (d0 - .18), YC), off(q, qn, sd * (d0 - .18), YC), fn, CURBS);
           const on = [pn[0] * sd, 0, pn[1] * sd];
-          curb.quad(off(p, pn, sd * d1, -.05), off(q, qn, sd * d1, -.05), off(q, qn, sd * d1, YS), off(p, pn, sd * d1, YS), on, CURBS);
+          curb.quad(off(p, pn, sd * d1, -.05 - (p.lift || 0)), off(q, qn, sd * d1, -.05 - (q.lift || 0)), off(q, qn, sd * d1, YS), off(p, pn, sd * d1, YS), on, CURBS); // 띠를 들어 올린 곳도 바깥 옆면은 땅까지
           // 벤치 자리: 캠퍼스 안이나 시작 자리 250m 안, 이어진 인도 40m마다
           const k = sd > 0 ? 1 : 0; swRun[k] += segL;
           if (swRun[k] > 44 && (inCampus(cx, cz) || near(cx, cz, 250))) {
@@ -252,12 +278,13 @@
         stats.poles = (stats.poles || 0) + 1; (K.streetPoles = K.streetPoles || []).push([P0[0], P0[2]]);
       }
       // 길 끝과 갈림목은 둥근 판으로 메운다
+      const nodeLift = new Map(); for (const q of pts) if (q[2] >= 0) nodeLift.set(q[2], q.lift || 0);
       for (const q of [o.r.p[0], o.r.p[o.r.p.length - 1]].concat(o.r.p.filter(q => nodeCount.get(pk(q)) > 1))) {
         if (!inB(q[0], q[1])) continue;
-        const n = 10, ctr = [q[0], gY(q[0], q[1]) + YR - .002, q[1]];
+        const lq = nodeLift.get(o.r.p.indexOf(q)) || 0, n = 10, ctr = [q[0], gY(q[0], q[1]) + YR - .002 + lq, q[1]];
         for (let k = 0; k < n; k++) {
           const a1 = k / n * 2 * PI, a2 = (k + 1) / n * 2 * PI, p1 = [q[0] + Math.cos(a1) * hw, 0, q[1] + Math.sin(a1) * hw], p2 = [q[0] + Math.cos(a2) * hw, 0, q[1] + Math.sin(a2) * hw];
-          p1[1] = gY(p1[0], p1[2]) + YR - .002; p2[1] = gY(p2[0], p2[2]) + YR - .002;
+          p1[1] = gY(p1[0], p1[2]) + YR - .002 + lq; p2[1] = gY(p2[0], p2[2]) + YR - .002 + lq;
           asph.quad(ctr, p2, p1, ctr);
         }
       }
@@ -297,13 +324,13 @@
       // 줄무늬: 길 방향으로 긴 막대를 길을 가로질러 0.9m 간격
       for (let d = -hw + .5; d <= hw - .4; d += .9) {
         const c = [nr.px + nx * d, nr.pz + nz * d], h1 = cw / 2, w1 = .25;
-        const P = (s, t) => { const xx = c[0] + ux * s + nx * t, zz = c[1] + uz * s + nz * t; return [xx, gY(xx, zz) + YR + .008, zz]; };
+        const P = (s, t) => { const xx = c[0] + ux * s + nx * t, zz = c[1] + uz * s + nz * t; return [xx, rY(xx, zz) + YR + .008, zz]; };
         mark.quad(P(-h1, -w1), P(-h1, w1), P(h1, w1), P(h1, -w1), null, WHITE);
       }
       // 큰길은 정지선
       if (hw >= 4) for (const sd of [-1, 1]) {
         const s0 = sd * (cw / 2 + 2.2);
-        const P = (s, t) => { const xx = nr.px + ux * s + nx * t, zz = nr.pz + uz * s + nz * t; return [xx, gY(xx, zz) + YR + .008, zz]; };
+        const P = (s, t) => { const xx = nr.px + ux * s + nx * t, zz = nr.pz + uz * s + nz * t; return [xx, rY(xx, zz) + YR + .008, zz]; };
         const t0 = sd > 0 ? 0 : -hw + .3, t1 = sd > 0 ? hw - .3 : 0;
         mark.quad(P(s0 - .2, t0), P(s0 - .2, t1), P(s0 + .2, t1), P(s0 + .2, t0), null, WHITE);
       }
@@ -376,7 +403,7 @@
       }
       // 차도 가장자리 노란 정차 구역(앞뒤 8m)
       {
-        const Pm = (a, o) => { const xx = nr.px + nr.ux * a + nr.nx * sd * o, zz = nr.pz + nr.uz * a + nr.nz * sd * o; return [xx, gY(xx, zz) + YR + .006, zz]; };
+        const Pm = (a, o) => { const xx = nr.px + nr.ux * a + nr.nx * sd * o, zz = nr.pz + nr.uz * a + nr.nz * sd * o; return [xx, rY(xx, zz) + YR + .006, zz]; };
         const o0 = nr.half - 2.8, o1 = nr.half - .25, w = .1;
         mark.quad(Pm(-8, o0 - w), Pm(8, o0 - w), Pm(8, o0 + w), Pm(-8, o0 + w), null, YEL);
         for (const a of [-8, 8]) mark.quad(Pm(a - w, o0), Pm(a + w, o0), Pm(a + w, o1), Pm(a - w, o1), null, YEL);
@@ -680,7 +707,7 @@
         for (let s = 1.2; s <= Lg - 1.2; s += 2.5) {
           const x0 = p0[0] + ux * s + nx * inward * .6, z0 = p0[1] + uz * s + nz * inward * .6, x1 = x0 + nx * inward * 5, z1 = z0 + nz * inward * 5;
           if (!pip(x1, z1, poly) || bAt(x0, z0) || bAt(x1, z1) || onOther((x0 + x1) / 2, (z0 + z1) / 2, null, 0)) continue;
-          const w = .06, Pm = (x, z, o) => [x + ux * o, gY(x, z) + YR + .006, z + uz * o];
+          const w = .06, Pm = (x, z, o) => [x + ux * o, rY(x, z) + YR + .006, z + uz * o];
           mark.quad(Pm(x0, z0, -w), Pm(x1, z1, -w), Pm(x1, z1, w), Pm(x0, z0, w), null, WHITE); stalls++;
           if (s + 2.5 <= Lg - 1.2) { const cx = (x0 + x1) / 2 + ux * 1.25, cz = (z0 + z1) / 2 + uz * 1.25; const fx = nx * inward, fz = nz * inward; if ([[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([p, q]) => pip(cx + ux * p * 1.05 + fx * q * 2.3, cz + uz * p * 1.05 + fz * q * 2.3, poly))) parkSlots.push([cx, cz, Math.atan2(fx, fz)]); }
         }
@@ -699,7 +726,7 @@
         if (bg && bg.sc < 2.5) {
           const { nr } = bg, sd = nr.side, x = bg.x + nr.nx * sd * 1.6, z = bg.z + nr.nz * sd * 1.6;
           if (!bAt(x, z) && !onOther(x, z, null, .3) && free(x, z, .6)) {
-            const W = [x, gY(x, z) + YR, z, Math.atan2(-nr.uz, nr.ux)];
+            const W = [x, rY(x, z) + YR, z, Math.atan2(-nr.uz, nr.ux)];
             put(box(.34, 1.0, .34), "#e2b21f", W, [-2, .5, 0]); put(box(.4, .08, .4), "#3a3d41", W, [-2, 1.02, 0]);
             for (let k = 0; k < 7; k++) put(box(.5, .09, .06), k % 2 ? "#f4f4f2" : "#c8282d", W, [-1.6 + k * .5, .95, 0]);
             put(box(.08, .7, .08), "#6d7278", W, [1.65, .35, 0]);
@@ -725,7 +752,7 @@
         const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (h < .42) continue;
         if (!free(x, z, 1.2) || entrances.some(e => Math.hypot(e.x - x, e.z - z) < 7) || (K.parkingGates || []).some(g => Math.hypot(g.x - x, g.z - z) < 7) || placedCars.some(p => Math.hypot(p[0] - x, p[1] - z) < (Math.abs(Math.sin(p[2] - yaw)) > .3 ? 4.7 : 2.45))) continue;
         placedCars.push([x, z, yaw]);
-        const W = [x, gY(x, z) + YR, z, yaw + (h > .9 ? PI : 0)], c = CAR[Math.floor(h * 97) % CAR.length], suv = h > .78;
+        const W = [x, rY(x, z) + YR, z, yaw + (h > .9 ? PI : 0)], c = CAR[Math.floor(h * 97) % CAR.length], suv = h > .78;
         put(box(1.78, suv ? .78 : .62, 4.3), c, W, [0, suv ? .56 : .5, 0]);
         put(box(1.58, suv ? .56 : .5, suv ? 2.7 : 2.2), "#22282f", W, [0, suv ? 1.22 : 1.06, suv ? -.35 : -.2]);
         put(box(1.5, .07, suv ? 2.5 : 1.8), c, W, [0, suv ? 1.5 : 1.31, suv ? -.35 : -.25]);
@@ -773,6 +800,7 @@
           const e = Math.min(2.5, Lg - s); if (e < .4) continue;
           const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg;
           if (!near(mx, mz, LOW || MOB ? 380 : R) || !inB(mx, mz)) { prev = 0; continue; }
+          if (K.waterAt && K.waterAt(mx, mz) != null) { prev = 0; continue; } // 바다, 연못 위로는 담장을 세우지 않는다
           const rd = K.roadAt && K.roadAt(mx, mz);
           if (rd || onOther(mx, mz, null, 3)) { if (prev === 1 && prevEnd) pillar(prevEnd[0], prevEnd[1]); prev = 2; continue; }
           if (bAt(mx, mz) || (K.buildingsNear && K.buildingsNear(mx, mz, 1.5).some(B => K.distToBuilding(B, mx, mz) < 1.2))) { prev = 0; continue; }
@@ -1233,10 +1261,10 @@
             acc += 5; if (acc < 120) continue;
             const x = a[0] + ux * s, z = a[1] + uz * s;
             if (!inCampus(x, z) || !near(x, z, LOW || MOB ? 360 : 700) || onOther(x, z, ow, 1) || crossings.some(c => Math.hypot(c.x - x, c.z - z) < 15)) continue;
-            const W = [x, gY(x, z) + YR, z, Math.atan2(ux, uz)], n = Math.max(4, Math.round(rw / .9)), sw = rw / n;
+            const W = [x, rY(x, z) + YR, z, Math.atan2(ux, uz)], n = Math.max(4, Math.round(rw / .9)), sw = rw / n;
             for (let k = 0; k < n; k++) put(box(sw, .07, 1.4), k % 2 ? "#26272a" : "#e2b43a", W, [-rw / 2 + sw * (k + .5), .02, 0]);
             put(box(rw, .04, 1.9), "#3a3b3e", W, [0, 0, 0]);
-            bumps++; acc = 0; (K.streetBumps = K.streetBumps || []).push({ x, z, y: gY(x, z), nx: ux, nz: uz });
+            bumps++; acc = 0; (K.streetBumps = K.streetBumps || []).push({ x, z, y: rY(x, z), nx: ux, nz: uz });
           }
         }
       }

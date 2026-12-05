@@ -25,6 +25,21 @@ module.exports=async({browser,base,out})=>{
    }
    await page.evaluate(()=>{__g.player.clearInput();__g.avatar.open();});
    await page.locator("#avatar-wardrobe").waitFor({state:"visible"});
+   // Paired bottoms/shoes must agree in the UI, preview and live profile.
+   const wardrobe=page.locator("#avatar-wardrobe");
+   const feetNext=wardrobe.getByRole("button",{name:"신발 다음",exact:true});
+   const feetPrev=wardrobe.getByRole("button",{name:"신발 이전",exact:true});
+   const feetLabel=wardrobe.locator(".aw-row").filter({has:page.getByRole("button",{name:"신발 다음",exact:true})}).locator(".aw-name"); // has는 바깥 줄 안에서 찾으므로 page에서 만든 로케이터를 넘긴다
+   assert(await feetNext.isDisabled()&&await feetPrev.isDisabled(),"hoodie requires matching shoes");
+   assert.equal(await feetLabel.textContent(),"후드티 1/1");
+   await wardrobe.getByRole("button",{name:"캐주얼 A",exact:true}).click();
+   await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile.legs==="m-casual2-legs");
+   assert(await feetNext.isEnabled(),"other bottoms allow shoe selection");
+   await wardrobe.getByRole("button",{name:"하의 이전",exact:true}).click();
+   await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile.legs==="m-casualhoodie-legs");
+   assert.equal(await page.evaluate(()=>__g.avatar.profile.feet),"m-casualhoodie-feet");
+   assert.equal(await feetLabel.textContent(),"후드티 1/1","preview labels must reflect automatically repaired shoes");
+   assert(await feetNext.isDisabled()&&await feetPrev.isDisabled());
    // The renderer must not reset its backing buffer every frame at fractional DPR.
    // A CSS height-only change must update both buffer and projection.
    if(!mobile){

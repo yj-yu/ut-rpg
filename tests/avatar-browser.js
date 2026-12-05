@@ -12,10 +12,42 @@ function checkAvatarRelease(source){
  assert.equal(pool.get("hair").length,4);assert.equal(disposed,2);assert.equal(uncached,1);
  for(let i=0;i<5;i++)release(make("plain",false));
  assert.equal(pool.get("plain").length,4);assert.equal(disposed,4);assert.equal(uncached,2);
+ // A long walk or repeated outfit changes create many distinct keys.
+ // Four per key alone did not cap retained skeletons and mixers.
+ for(let i=0;i<80;i++)release(make("outfit-"+i,true));
+ assert.equal([...pool.values()].reduce((n,l)=>n+l.length,0),24,"total idle rig budget");
+ assert.equal(pool.size,18,"only accepted outfit keys should be retained");
+ assert.equal(disposed,132);assert.equal(uncached,66);
+ // Empty buckets left by a pool hit must not grow without bound.
+ pool.get("hair").splice(0);release(make("new-look",true));
+ assert(!pool.has("hair"));assert.equal(pool.get("new-look").length,1);
+ assert.equal([...pool.values()].reduce((n,l)=>n+l.length,0),21);
+
 }
 
 checkAvatarRelease(require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8"));
+async function checkPooledShadows(source){
+ const a=source.indexOf(" function setAvatarShadows("),b=source.indexOf(" async function make(profile){"),end=source.indexOf("\n  const body=bodies.get(profile.body);",b);
+ // Run the actual pool-hit path, without any GLB loading or a mock implementation of the fix.
+ if(b<0||end<0)throw Error("avatar pool path not found");
+ let checks=0;
+ for(const tier of ["low","mid","high"])for(const previous of [false,true])for(const shell of [false,true]){
+  const inst={pieces:[{mesh:{castShadow:previous}},{mesh:{castShadow:previous}}],shells:shell?[{castShadow:previous}]:[]};
+  const pool=new Map([["same",[inst]]]),K={tier};
+  const make=new Function("pool","partsKey","K",source.slice(a<0?b:a,end)+"\n }\nreturn make;")(pool,()=>"same",K);
+  const reused=await make({});assert.equal(reused,inst);checks++;
+  for(const mesh of [...inst.pieces.map(pc=>pc.mesh),...inst.shells]){assert.equal(mesh.castShadow,tier!=="low","reused avatar inherited old owner's shadow setting");checks++;}
+  assert.equal(pool.get("same").length,0);checks++;
+ }
+ // Verify the role budget also covers already-created outer clothing.
+ const helperEnd=source.indexOf("\n async function make(",a);
+ const setShadows=new Function(source.slice(a,helperEnd)+"\nreturn setAvatarShadows;")();
+ const inst={pieces:[{mesh:{castShadow:true}}],shells:[{castShadow:true}]};
+ for(const enabled of [false,true,false]){setShadows(inst,enabled);assert.equal(inst.pieces[0].mesh.castShadow,enabled);assert.equal(inst.shells[0].castShadow,enabled);checks+=2;}
+ return checks;
+}
 module.exports=async({browser,base,out})=>{
+ await checkPooledShadows(require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8"));
  for(const mobile of [false,true]){
   const name=mobile?"mobile":"desktop";
   const page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1280,height:800},deviceScaleFactor:1.25});

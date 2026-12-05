@@ -1506,7 +1506,8 @@
     const aM = tiled(asph.p, asph.n, asph.u, asph.c, asphMat, "street-asphalt", false, FT, FAR), sM = tiled(side.p, side.n, side.u, side.c, sideMat, "street-sidewalk", false, FT, FAR), mM = tiled(mark.p, mark.n, null, mark.c, markMat, "street-markings", false, FT, FAR);
     const propMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08 });
     const pM = tiled(props.p, props.n, null, props.c, propMat, "street-props", !LOW, FT, FAR);
-    const psM = tiled(propsS.p, propsS.n, null, propsS.c, propMat, "street-props-small", !LOW, LOW || MOB ? 150 : 1e6, LOW || MOB ? 150 : FAR);
+    // 작은 소품(0.7m 미만)은 멀면 몇 픽셀이라 데스크톱도 500m 칸으로 나눠 중간 품질 280m, 높음 420m 밖을 숨긴다(경북대 데스크톱 전체 삼각형 0.99M → 0.89M, 그리기 호출 +2)
+    const HI = K.tier === "high", psM = tiled(propsS.p, propsS.n, null, propsS.c, propMat, "street-props-small", !LOW, LOW || MOB ? 150 : 500, LOW || MOB ? 150 : HI ? 420 : 280);
     // 먼 칸 숨기기(휴대폰 520m, 그 밖 900m 너머, 휴대폰 작은 소품은 150m). 시야 거리 안 건물 부품은 그대로 둔다
     let ft = 0;
     K.onFrame((dt, end, wallDt) => {

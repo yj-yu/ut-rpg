@@ -624,9 +624,11 @@
     let month = -1;
     /* 카메라 뒤 덜어내기: 나무 줄기, 침엽수, 덤불, 꽃, 바위 인스턴스 가운데 카메라 앞 반쪽(뒤로 여유 VC_BACK m)만 그린다.
        그리기 호출은 그대로이고, 카메라가 15m 넘게 움직이거나 14도 넘게 돌 때만 다시 고른다. 화면 안에 들어오는 것은 빼지 않는다.
-       휴대폰(낮음)은 안개(250m부터 짙어짐)에 묻히는 먼 것을 덜어낸다: 꽃 120m, 덤불 200m, 바위 300m, 줄기 450m, 먼 잎 600m 밖. 침엽수와 산 실루엣은 그대로. 위에서 내려다보면(지도 보기) 다 그린다. 끄기: ?vcull=off */
+       휴대폰(낮음)은 안개(250m부터 짙어짐)에 묻히는 먼 것을 덜어낸다: 꽃 120m, 덤불 200m, 바위 300m, 줄기 450m, 먼 잎 600m 밖(데스크톱은 아래 VD). 침엽수와 산 실루엣은 그대로. 위에서 내려다보면(지도 보기) 다 그린다. 끄기: ?vcull=off */
     const VC_ON = new URLSearchParams(location.search).get("vcull") !== "off", VC_BACK = HIGH ? 60 : 25;
-    const VC = [[trunkM, LOW ? 450 : 0], [pineM, 0], [shrubM, LOW ? 200 : 0], [flowerM, LOW ? 120 : 0], [rockM, LOW ? 300 : 0]];
+    // 데스크톱도 작은 것은 멀면 몇 픽셀이라 덜어낸다(중간 품질: 덤불 300m, 꽃 200m, 바위 450m, 줄기 520m. 높음은 1.5배). 그리기 호출은 그대로
+    const VD = (lo, mid) => LOW ? lo : HIGH ? mid * 1.5 : mid;
+    const VC = [[trunkM, VD(450, 520)], [pineM, 0], [shrubM, VD(200, 300)], [flowerM, VD(120, 200)], [rockM, VD(300, 450)]];
     let vcX = 1e9, vcZ = 1e9, vcFX = 0, vcFZ = 0, vcN = 0;
     const vcStat = { drawn: 0, total: 0, runs: 0 };
     function vcRestore() { for (const [m] of VC) { const u = m.userData; if (!u.mm) continue; m.instanceMatrix.array.set(u.mm); if (u.mc && m.instanceColor) m.instanceColor.array.set(u.mc); m.count = u.mn; } }

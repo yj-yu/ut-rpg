@@ -3,7 +3,8 @@ const assert=require("node:assert/strict");
 function checkAvatarRelease(source){
  const start=source.indexOf(" function release(inst){"),end=source.indexOf("\n function play(",start);
  if(start<0||end<0)throw Error("avatar release not found");
- const pool=new Map(),release=new Function("pool","wearProps",source.slice(start,end)+"\nreturn release;")(pool,()=>{});
+ const helper=source.slice(source.indexOf(" function dropOwnedAppearance("),source.indexOf(" function paint("));
+ const pool=new Map(),release=new Function("pool","wearProps",helper+source.slice(start,end)+"\nreturn release;")(pool,()=>{});
  let disposed=0,uncached=0;
  const make=(key,withHair)=>({key,clip:"walk",model:{},mixer:{stopAllAction(){},uncacheRoot(){uncached++;}},wrapper:{removeFromParent(){},rotation:{set(){}},position:{set(){}}},pieces:[{mesh:{skeleton:{dispose(){disposed++;}}}},...(withHair?[{mesh:{isMesh:true}}]:[]),{mesh:{skeleton:{dispose(){disposed++;}}}}]});
  for(let i=0;i<4;i++)release(make("hair",true));
@@ -25,7 +26,35 @@ function checkAvatarRelease(source){
 
 }
 
-checkAvatarRelease(require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8"));
+function checkOwnedAppearance(source){
+ const paintStart=source.indexOf(" function paint(inst,p){"),helperStart=source.indexOf(" function dropOwnedAppearance("),end=source.indexOf("\n // 캐릭터 하나에 소품",paintStart);
+ if(paintStart<0||end<0)throw Error("avatar paint not found");
+ let tieDisposed=0,badgeDisposed=0,sharedDisposed=0,detached=0;
+ const shared={dispose(){sharedDisposed++;}};
+ const group=children=>({children,removeFromParent(){detached++;}});
+ const tieGroup=()=>group([1,2,3].map(()=>({geometry:{dispose(){tieDisposed++;}},material:shared})));
+ const varsityBadge=()=>group([{geometry:shared,material:{map:shared,dispose(){badgeDisposed++;}}}]);
+ const code=source.slice(helperStart<0?paintStart:helperStart,end);
+ const paint=new Function("hairHexOf","tieGroup","varsityBadge","schoolColor",code+"\nreturn paint;")(()=>"#111111",tieGroup,varsityBadge,()=>"#123456");
+ const inst={pieces:[],headFrame:{uuid:"head",add(){}},chestSpot:{},chestBone:{add(){}},model:{getObjectByName(){return null;}}};
+ const p={colors:{top:"#112233"},tie:1,varsity:true,face:0};
+ paint(inst,p);assert.equal(tieDisposed,0);assert.equal(badgeDisposed,0);
+ paint(inst,p);assert.equal(detached,0,"unchanged appearance must retain its attachments");
+ paint(inst,{...p,tie:2,colors:{top:"#223344"}});assert.equal(tieDisposed,3,"old hairstyle geometry must be released");assert.equal(badgeDisposed,1,"old patch material must be released");
+ paint(inst,{...p,tie:0,varsity:false});assert.equal(tieDisposed,6);assert.equal(badgeDisposed,2);assert.equal(inst.tieObj,null);assert.equal(inst.badge,null);assert.equal(sharedDisposed,0,"shared geometry/material/texture must survive");
+ for(let i=0;i<40;i++){paint(inst,{...p,tie:1,varsity:true});paint(inst,{...p,tie:0,varsity:false});}
+ assert.equal(tieDisposed,126);assert.equal(badgeDisposed,42);assert.equal(sharedDisposed,0);
+ const releaseStart=source.indexOf(" function release(inst){"),releaseEnd=source.indexOf("\n function play(",releaseStart);
+ const pool=new Map([["same",[{}, {}, {}, {}]]]);
+ const release=new Function("pool","wearProps",source.slice(helperStart,paintStart)+source.slice(releaseStart,releaseEnd)+"\nreturn release;")(pool,()=>{});
+ const spare={...inst,key:"spare",tieObj:tieGroup(),badge:varsityBadge(),mixer:{stopAllAction(){},uncacheRoot(){}},wrapper:{removeFromParent(){},rotation:{set(){}},position:{set(){}}}};
+ release(spare);assert.equal(tieDisposed,126,"pooled attachment remains owned by pooled rig");assert.equal(badgeDisposed,42);
+ const rejected={...spare,key:"same",tieObj:tieGroup(),badge:varsityBadge()};
+ release(rejected);assert.equal(tieDisposed,129);assert.equal(badgeDisposed,43);assert.equal(rejected.tieObj,null);assert.equal(rejected.badge,null);assert.equal(sharedDisposed,0);
+}
+const avatarSource=require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8");
+checkAvatarRelease(avatarSource);
+checkOwnedAppearance(avatarSource);
 async function checkPooledShadows(source){
  const a=source.indexOf(" function setAvatarShadows("),b=source.indexOf(" async function make(profile){"),end=source.indexOf("\n  const body=bodies.get(profile.body);",b);
  // Run the actual pool-hit path, without any GLB loading or a mock implementation of the fix.

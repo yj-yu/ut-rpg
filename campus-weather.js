@@ -1,7 +1,9 @@
 /* campus-weather.js: 캠퍼스가 있는 도시의 지금 실제 날씨(Open-Meteo, CC BY 4.0)를 화면에 입힌다.
    비, 눈은 캐릭터 둘레 입자(휴대폰 160개, 그 밖 360개, 그리기 호출 1번), 흐리면 해를 어둡게, 안개면 시야를 줄인다.
    시계(campus-clock.js)가 K.weather.light, K.weather.cloud를 읽어 하늘색과 햇빛에 섞는다. 위치는 campus.json origin.
-   끄기: 주소에 ?weather=off. 자동 테스트(navigator.webdriver)에서는 ?weather=on 일 때만 받는다.
+   기본은 게임 날씨: 실제 날씨를 받지 않고 날짜와 두 시간 단위 시각으로 정한 날씨(대체로 맑고, 가끔 구름, 비, 겨울엔 눈)를 쓴다.
+   모든 사람이 같은 시각에 같은 날씨를 본다. 실제 날씨는 설정 갈래의 '실제 날씨' 칸으로 켠다(SCHOOL.id + ".realwx"에 저장).
+   주소: ?weather=off 날씨 끄기, ?weather=real(또는 on) 실제 날씨, ?weather=game 게임 날씨. 자동 테스트(navigator.webdriver)에서는 ?weather=on/real/game 일 때만 켠다.
    API: KRPG.weather {code, temp, feels(체감 기온), uv(자외선 지수), alert("cold" 한파, "heat" 폭염, "tropical" 열대야, "chill" 꽃샘추위, ""), kind, windKmh, windDir(불어오는 방위각), light(0..1 햇빛 배율), cloud(0..1), cloudLow, cloudHigh(0..1, 모르면 null), vis(가시거리 m), hail(우박), sunshower(여우비), sleet(진눈깨비), wet(0..1 땅 젖음), snow(0..1 눈 쌓임), frost(0..1 새벽 서리), soon(두 시간 안 비, 눈 소식 {kind, inH, prob}), haze(0..1 미세먼지, 황사), pm10, dust, label()} */
 (function () {
   "use strict";
@@ -9,7 +11,12 @@
   const QS = new URLSearchParams(location.search);
   const FORCE_HAZE = QS.get("haze") === "on"; // 시험: 미세먼지 매우 나쁨처럼
   const W = K.weather = { code: -1, temp: null, kind: "none", light: 1, cloud: 0, at: 0, label: () => "" };
-  if (QS.get("weather") === "off" || (navigator.webdriver && QS.get("weather") !== "on")) return;
+  const QW = QS.get("weather");
+  if (QW === "off" || (navigator.webdriver && !["on", "real", "game"].includes(QW))) return;
+  const RKEY = (window.SCHOOL?.id || "campus") + ".realwx";
+  let forced = QW === "on" || QW === "real" ? true : QW === "game" ? false : null; // 주소로 정한 값(설정을 바꾸면 풀린다)
+  const isReal = () => { if (forced != null) return forced; try { return localStorage.getItem(RKEY) === "1"; } catch (e) { return false; } };
+  W.real = isReal();
   const RAIN = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99], SNOW = [71, 73, 75, 77, 85, 86];
   W.label = () => {
     if (W.code < 0) return "";
@@ -20,12 +27,40 @@
     const T = K.T, scene = K.scene, o = K.D?.origin;
     if (!o) return;
     let soonKey = "";
+    // 게임 날씨: 날짜와 두 시간 칸으로 정한 날씨를 Open-Meteo 응답과 같은 모양으로 만든다(아래 처리 그대로 탄다)
+    const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
+    const TMEAN = [-2, 1, 6, 12, 18, 22, 25, 26, 21, 15, 7, 0];
+    function slotWx(t) {
+      const d = new Date(t), slot = Math.floor(t / 7200000), m = d.getMonth(), r = hash(slot * 7 + 3), r2 = hash(slot * 13 + 5);
+      const winter = m === 11 || m <= 1, rainy = m >= 5 && m <= 7; // 장마철엔 비가 조금 잦다
+      const pRain = rainy ? .16 : .08, pFog = d.getHours() >= 5 && d.getHours() < 9 ? .05 : 0;
+      let code, cloud;
+      if (r < pRain) { code = winter && r2 < .7 ? (r2 < .2 ? 73 : 71) : r2 < .25 ? 53 : r2 < .45 ? 80 : 61; cloud = code === 80 ? .4 : .8 + r2 * .15; }
+      else if (r < pRain + pFog) { code = 45; cloud = .5; }
+      else if (r < pRain + pFog + .12) { code = 3; cloud = .7 + r2 * .2; }
+      else if (r < pRain + pFog + .42) { code = 2; cloud = .3 + r2 * .3; }
+      else { code = r2 < .5 ? 0 : 1; cloud = r2 * .2; }
+      return { code, cloud };
+    }
+    function gameJs() {
+      const now = Date.now(), d = new Date(now), m = d.getMonth(), h = d.getHours() + d.getMinutes() / 60, cur = slotWx(now), slot = Math.floor(now / 7200000);
+      const temp = TMEAN[m] + 4 * Math.sin((h - 9) / 24 * Math.PI * 2) + (hash(Math.floor(now / 86400000)) - .5) * 4 - (cur.cloud > .7 ? 1.5 : 0);
+      const nx = [1, 2].map(i => slotWx(now + i * 3600000)), wet = c => [53, 61, 71, 73, 80].includes(c);
+      const sunUp = h > 6.5 && h < 18.5, uv = sunUp ? Math.max(0, Math.sin((h - 6.5) / 12 * Math.PI)) * (m >= 4 && m <= 8 ? 7 : 4) * (1 - cur.cloud * .6) : 0;
+      return { current: { weather_code: cur.code, temperature_2m: temp, apparent_temperature: temp, cloud_cover: cur.cloud * 100, cloud_cover_low: cur.cloud * 70, cloud_cover_high: cur.cloud * 40,
+          visibility: cur.code === 45 ? 2500 : wet(cur.code) ? 12000 : 24000, wind_speed_10m: 4 + hash(slot * 17 + 1) * 12, wind_direction_10m: (m >= 10 || m <= 2 ? 300 : 200) + hash(slot * 19) * 60 },
+        hourly: { weather_code: [cur.code, nx[0].code, nx[1].code], precipitation_probability: [0, ...nx.map(x => wet(x.code) ? 70 : 10)], uv_index: [uv] } };
+    }
     async function refresh() {
       try {
+        let js;
+        W.real = isReal();
+        if (!W.real) js = gameJs(); else {
         const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "temperature_2m,apparent_temperature,weather_code,cloud_cover,cloud_cover_low,cloud_cover_high,visibility,wind_speed_10m,wind_direction_10m", hourly: "precipitation_probability,weather_code,uv_index", forecast_hours: "3", timezone: "Asia/Seoul" });
         const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(10000) });
         if (!r.ok) return;
-        const js = await r.json(), c = js.current || {};
+        js = await r.json(); }
+        const c = js.current || {};
         if (!Number.isFinite(c.weather_code)) return;
         W.code = c.weather_code; W.temp = Number.isFinite(c.temperature_2m) ? c.temperature_2m : null; W.at = Date.now();
         W.feels = Number.isFinite(c.apparent_temperature) ? c.apparent_temperature : null;
@@ -64,21 +99,34 @@
     function badge() {
       const p = document.getElementById("gk-time"); if (!p) return;
       if (!tag) {
-        tag = document.createElement("a"); tag.href = "https://open-meteo.com/"; tag.target = "_blank"; tag.rel = "noopener";
+        tag = document.createElement("a"); tag.target = "_blank"; tag.rel = "noopener";
         tag.style.cssText = "display:block;margin-top:4px;color:#d6e8ff;font-size:11px;text-decoration:none";
-        tag.title = L("지금 이 도시의 실제 날씨(Open-Meteo)", "Real weather in this city right now (Open-Meteo)");
         p.appendChild(tag);
       }
+      if (W.real) { tag.href = "https://open-meteo.com/"; tag.title = L("지금 이 도시의 실제 날씨(Open-Meteo)", "Real weather in this city right now (Open-Meteo)"); }
+      else { tag.removeAttribute("href"); tag.title = L("게임 날씨예요. 설정에서 실제 날씨로 바꿀 수 있어요", "Game weather. You can switch to real weather in Settings"); }
       const parts = [W.label(), W.feels != null && W.temp != null && Math.abs(W.feels - W.temp) >= 3 ? L(`체감 ${Math.round(W.feels)}°C`, `feels like ${Math.round(W.feels)}°C`) : "", W.windKmh >= 9 ? L(`바람 ${Math.round(W.windKmh / 3.6)}m/s`, `wind ${Math.round(W.windKmh / 3.6)} m/s`) : "",
         W.pm10 > 150 || W.dust > 150 ? (W.yellow ? L("황사 매우 짙음", "heavy yellow dust") : L("미세먼지 매우 나쁨", "very poor air")) : W.pm10 > 80 || W.dust > 80 ? (W.yellow ? L("황사", "yellow dust") : L("미세먼지 나쁨", "poor air")) : "",
         W.soon ? (W.soon.kind === "snow" ? L(`${W.soon.inH}시간 안에 눈 ${W.soon.prob}%`, `snow within ${W.soon.inH}h ${W.soon.prob}%`) : L(`${W.soon.inH}시간 안에 비 ${W.soon.prob}%`, `rain within ${W.soon.inH}h ${W.soon.prob}%`)) : ""].filter(Boolean);
-      tag.textContent = parts.length ? L("지금 바깥: ", "Outside now: ") + parts.join(", ") : "";
+      tag.textContent = parts.length ? (W.real ? L("지금 바깥: ", "Outside now: ") : L("캠퍼스 날씨: ", "Campus weather: ")) + parts.join(", ") : "";
     }
-    refresh(); setInterval(refresh, 20 * 60 * 1000);
+    // 게임 날씨는 5분마다(두 시간 칸이 바뀌면 날씨도 바뀜), 실제 날씨는 20분마다 다시 본다
+    let lastPoll = 0;
+    lastPoll = Date.now(); refresh();
+    setInterval(() => { if (!W.real || Date.now() - lastPoll >= 20 * 60 * 1000) { lastPoll = Date.now(); refresh(); } }, 5 * 60 * 1000);
+    // 설정 갈래에 '실제 날씨' 켜고 끄기 칸
+    function setReal(on) {
+      forced = null; try { localStorage.setItem(RKEY, on ? "1" : "0"); } catch (e) { forced = !!on; }
+      lastPoll = 0; refresh().then(() => { if (W.real) air(); else { W.haze = 0; W.pm10 = null; W.dust = null; W.yellow = false; badge(); } });
+      K.toast?.(on ? L("🌐 실제 날씨를 따라가요(Open-Meteo)", "🌐 Following real weather (Open-Meteo)") : L("🎮 게임 날씨로 돌아왔어요", "🎮 Back to game weather"));
+    }
+    let secTry = 0; const addSec = () => { if (!K.dock?.section) { if (++secTry < 20) setTimeout(addSec, 500); return; } K.dock.section("settings", L("날씨", "Weather"), (g, mk) => g.append(mk("dk-realwx", W.real ? "🌐" : "🎮", W.real ? L("실제 날씨 켜짐", "Real weather on") : L("게임 날씨(실제 날씨 끔)", "Game weather (real off)"), () => setReal(!W.real)))); }; addSec();
+    K.realWeather = { get: () => W.real, set: setReal };
     // 미세먼지와 황사(Open-Meteo 대기질, 한 시간에 한 번): PM10 81 이상이면 나쁨, 151 이상이면 매우 나쁨. 황사(dust)가 짙으면 누렇게.
     // W.haze(0..1)만큼 하늘과 안개가 누르스름한 잿빛으로 바뀌고(campus-clock.js) 먼 곳이 흐려진다(아래 안개 거리)
     W.haze = 0; W.pm10 = null; W.dust = null;
     async function air() {
+      if (!W.real) return; // 게임 날씨에선 맑은 공기
       try {
         const q = new URLSearchParams({ latitude: o[1].toFixed(3), longitude: o[0].toFixed(3), current: "pm10,pm2_5,dust", timezone: "Asia/Seoul" });
         const r = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + q, { signal: AbortSignal.timeout(10000) });

@@ -38,6 +38,7 @@ K.onBuilt(()=>{
    card.append(stats);
    const progress=document.createElement("div");progress.className="gm-xp";const fill=document.createElement("i");const lo=R.need(lv),hi=R.need(lv+1);fill.style.width=Math.round((S.xp-lo)/(hi-lo)*100)+"%";progress.append(fill);card.append(progress);
    body.append(button(L("캠퍼스 지도 열기","Open campus map"),openMap,true));
+   if(K.avatar?.open)body.append(button(L("👕 외모 바꾸기","👕 Change look"),()=>{closeMenu();K.avatar.open();}));
   }else if(currentTab==="quests"){
    const event=K.campusEvents?.current();
    if(event){

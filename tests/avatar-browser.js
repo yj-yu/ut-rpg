@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 module.exports=async({browser,base,out})=>{
  for(const mobile of [false,true]){
   const name=mobile?"mobile":"desktop";
-  const page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1280,height:800}});
+  const page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1280,height:800},deviceScaleFactor:1.25});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   try{
    await page.addInitScript(()=>{localStorage.setItem("kaist.worldLetter.v1","1");if(!sessionStorage.getItem("avq")){sessionStorage.setItem("avq","1");localStorage.removeItem("etaverse.avatar.v1");}});
@@ -25,11 +25,35 @@ module.exports=async({browser,base,out})=>{
    }
    await page.evaluate(()=>{__g.player.clearInput();__g.avatar.open();});
    await page.locator("#avatar-wardrobe").waitFor({state:"visible"});
+   // The renderer must not reset its backing buffer every frame at fractional DPR.
+   // A CSS height-only change must update both buffer and projection.
+   if(!mobile){
+    const canvas=page.locator("#avatar-preview");
+    await canvas.waitFor({state:"visible"});
+    const original=await canvas.evaluate(c=>({height:c.style.height,w:c.clientWidth,h:c.clientHeight}));
+    const correct=()=>{const c=document.getElementById("avatar-preview"),dpr=Math.min(2,devicePixelRatio||1);return !!c&&c.clientWidth>0&&c.clientHeight>0&&c.width===Math.floor(c.clientWidth*dpr)&&c.height===Math.floor(c.clientHeight*dpr);};
+    await page.waitForFunction(correct,null,{timeout:30000});
+    const mutations=await canvas.evaluate(c=>new Promise(resolve=>{
+     let count=0,frames=0;const ob=new MutationObserver(rs=>{count+=rs.length;});
+     ob.observe(c,{attributes:true,attributeFilter:["width","height"]});
+     const tick=()=>{if(++frames<8)requestAnimationFrame(tick);else{count+=ob.takeRecords().length;ob.disconnect();resolve(count);}};requestAnimationFrame(tick);
+    }));
+    assert.equal(mutations,0,"unchanged preview must not resize the drawing buffer");
+    await canvas.evaluate(c=>{c.style.height=(c.clientHeight-70)+"px";});
+    assert.equal(await canvas.evaluate(c=>c.clientWidth),original.w,"height-only resize");
+    await page.waitForFunction(correct,null,{timeout:30000});
+    await page.screenshot({path:out+"/avatar-preview-resize.png"});
+    await canvas.evaluate((c,h)=>{c.style.height=h;},original.height);
+    await page.waitForFunction(correct,null,{timeout:30000});
+   }
    await page.screenshot({path:out+"/avatar-"+name+"-wardrobe.png"});
    // 여성 선택, 헤어 두 번 넘기기, 상의 색 고르기 후 저장
    await page.locator("#avatar-wardrobe").getByRole("button",{name:"여성",exact:true}).click();
    await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile?.body==="f",null,{timeout:90000});
-   for(let i=0;i<2;i++){await page.locator("#avatar-wardrobe").getByRole("button",{name:"헤어 다음"}).click();await page.waitForFunction(()=>__g.avatar.status==="ready",null,{timeout:90000});}
+   for(let i=0;i<2;i++){await page.locator("#avatar-wardrobe").getByRole("button",{name:"얼굴 다음"}).click();await page.waitForFunction(()=>__g.avatar.status==="ready",null,{timeout:90000});}
+   // 헤어 스타일(다른 옷 머리 모양)도 한 번 넘겨 본다: 이 얼굴이 머리를 바꿀 수 있을 때만 줄이 있다
+   const hairBtn=page.locator("#avatar-wardrobe").getByRole("button",{name:"헤어 스타일 다음"});
+   const canHair=await hairBtn.count();if(canHair){await hairBtn.click();await page.waitForFunction(()=>__g.avatar.status==="ready"&&!!__g.avatar.profile.hair,null,{timeout:90000});}
    await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().click();
    await page.waitForFunction(()=>__g.avatar.status==="ready",null,{timeout:90000});
    await page.waitForTimeout(500);
@@ -39,7 +63,8 @@ module.exports=async({browser,base,out})=>{
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.avatar.v1")));assert.equal(saved.body,"f");assert.equal(saved.colors.top,"#2f7d5b");assert(saved.head&&saved.head!=="f-casual-head",saved.head);
    // 다시 불러와도 그대로
    const codes=await page.evaluate(()=>__g.avatar.encode(__g.avatar.profile));const back=await page.evaluate(c=>__g.avatar.decode(c),codes);
-   assert.equal(back.head,saved.head);assert.equal(back.colors.top.length,7);
+   assert.equal(back.head,saved.head);if(canHair){assert(saved.hair,"hairstyle saved");assert.equal(back.hair,saved.hair,"hairstyle survives multiplayer code");}
+   for(const c of codes)assert(/^[a-z0-9]{2,16}$/.test(c),"look code fits the server: "+c);assert.equal(back.colors.top.length,7);
    // A corrupt saved/remote look may contain valid IDs in the wrong slots.
    const mismatch=await page.evaluate(async()=>{
     const avatar=__g.avatar,p=avatar.profile;

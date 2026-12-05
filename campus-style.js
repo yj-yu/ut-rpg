@@ -47,10 +47,17 @@
     { id: "tote", slot: "back", icon: "👜", t: ["에코백", "Tote bag"], need: () => true, hint: ["처음부터", "From the start"] },
     { id: "bearpack", slot: "back", icon: "🧸", t: ["곰인형 가방", "Teddy backpack"], need: () => lv() >= 3, hint: ["레벨 3", "Level 3"] },
     { id: "wings", slot: "back", icon: "🪽", t: ["천사 날개", "Angel wings"], need: () => lv() >= 6, hint: ["레벨 6", "Level 6"] },
-    { id: "guitar", slot: "back", icon: "🎸", t: ["기타 가방", "Guitar case"], need: () => lv() >= 5, hint: ["레벨 5", "Level 5"] }
+    { id: "guitar", slot: "back", icon: "🎸", t: ["기타 가방", "Guitar case"], need: () => lv() >= 5, hint: ["레벨 5", "Level 5"] },
+    // 외투(outer): 새 캐릭터는 입은 상의를 한 겹 부풀린 껍질로 감싼다(campus-avatar.js). c 색, t 두께(m), 옛 인형에는 안 보인다
+    { id: "padding", slot: "outer", icon: "🧥", t: ["검은 패딩", "Black puffer"], outer: { c: "#24272e", t: .03 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "whitepad", slot: "outer", icon: "☁️", t: ["흰 패딩", "White puffer"], outer: { c: "#eef0f2", t: .03 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "coat", slot: "outer", icon: "🧥", t: ["낙타색 코트", "Camel coat"], outer: { c: "#b48a5c", t: .014 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "fleece", slot: "outer", icon: "🐑", t: ["뽀글이 후리스", "Fleece jacket"], outer: { c: "#efe7d6", t: .022 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "cardigan", slot: "outer", icon: "🧶", t: ["가디건", "Cardigan"], outer: { c: "#7f93ad", t: .009 }, need: () => true, hint: ["처음부터", "From the start"] },
+    { id: "windbreaker", slot: "outer", icon: "🌬️", t: ["학교 색 바람막이", "School-color windbreaker"], outer: { c: "school", t: .012 }, need: () => lv() >= 2, hint: ["레벨 2", "Level 2"] }
   ];
-  const SLOTS = ["hat", "face", "neck", "back"];
-  const anchorFor = (ud, slot) => ud && ((slot === "neck" || slot === "back" ? ud.bodyAnchor : ud.propAnchor) || ud.torso);
+  const SLOTS = ["hat", "face", "neck", "back", "outer"];
+  const anchorFor = (ud, slot) => ud && ((slot === "neck" || slot === "back" || slot === "outer" ? ud.bodyAnchor : slot === "hat" ? ud.hatAnchor || ud.propAnchor : ud.propAnchor) || ud.torso);
   const item = id => ITEMS.find(i => i.id === id);
 
   // 소품 메시: 머리 중심(몸통 좌표 y 1.65, 반지름 약 .12), 앞이 +z
@@ -93,6 +100,8 @@
       case "guitar": { const b = add(new T.CapsuleGeometry(.11, .3, 4, 12), "#2f2a2a", .03, 1.25, -.17); b.rotation.z = .35; b.scale.set(1, 1, .45); add(new T.BoxGeometry(.03, .5, .02), "#2b2e36", -.06, 1.3, .08).rotation.z = .5; } break;
       case "lanyard": add(new T.TorusGeometry(.12, .006, 4, 20, Math.PI), C(), 0, 1.45, .02).rotation.x = Math.PI * .6; add(new T.BoxGeometry(.08, .11, .008), "#f7f7f4", 0, 1.3, .15); break;
     }
+    // 외투는 표시만 남기고(그리기는 campus-avatar.js가 몸에 맞춰서) 색을 알려 준다
+    const it = item(id); if (it && it.outer) g.userData.outer = { c: it.outer.c === "school" ? C() : it.outer.c, t: it.outer.t };
     g.name = "style-" + id; return g;
   }
   const worn = {}; // slot -> Group

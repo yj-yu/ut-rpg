@@ -21,7 +21,7 @@ module.exports = async ({ browser, base, out }) => {
     K.achieve.check(); await wait(400);
     o.ach = Object.keys(K.achieve.state.got).length; o.streak = K.achieve.state.streak;
     const hc = K.hideseek.cat; if (hc) { P.x = hc.x + .8; P.z = hc.z; await wait(400); } o.hide = K.hideseek.state.n;
-    K.style.wear("cap"); K.style.wear("crown"); await wait(100); { const ud = K.player.mesh.userData; o.worn = [...new Set([ud.propAnchor, ud.bodyAnchor, ud.torso].filter(Boolean))].reduce((n, a) => n + a.children.filter(c => /^style-/.test(c.name)).length, 0); }
+    K.style.wear("cap"); K.style.wear("crown"); await wait(100); { const ud = K.player.mesh.userData; o.worn = [...new Set([ud.propAnchor, ud.hatAnchor, ud.bodyAnchor, ud.torso].filter(Boolean))].reduce((n, a) => n + a.children.filter(c => /^style-/.test(c.name)).length, 0); }
     const F = K.buildings.find(b => b.b.in && b.b.n); K.rush.start(F); o.rushOn = !!K.rush.active; const tB = K.rush.active && K.rush.active.B;
     if (tB) { const e0 = tB.p[0], e1 = tB.p[1]; P.x = (e0[0] + e1[0]) / 2; P.z = (e0[1] + e1[1]) / 2; for (let k = 0; k < 15 && !(K.rush.active && K.rush.active.n); k++) await wait(200); } o.rushN = K.rush.active ? K.rush.active.n : -1; K.rush.stop(); o.rushRuns = K.rush.state.runs;
     o.weekly = K.weekly.list().length; K.weekly.state.chests = 1; o.chest = K.weekly.chest(); await wait(100);

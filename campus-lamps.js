@@ -32,6 +32,7 @@
     spots.forEach(([x, z, yaw], i) => { Q.setFromAxisAngle(Y, yaw); V.set(x, K.hAt(x, z), z); M.compose(V, Q, S); poleMesh.setMatrixAt(i, M); headMesh.setMatrixAt(i, M); });
     poleMesh.name = "street-lamp-poles"; headMesh.name = "street-lamp-heads";
     poleMesh.computeBoundingSphere(); headMesh.computeBoundingSphere();
+    poleMesh.matrixAutoUpdate = headMesh.matrixAutoUpdate = false; poleMesh.updateMatrix(); headMesh.updateMatrix();
     K.scene.add(poleMesh, headMesh);
     // 정문 둘레 가로등에 학교 색 깃발(세로 현수막). 한 InstancedMesh, 인스턴스마다 색을 번갈아
     const SC = window.SCHOOL || {}, st = SC.start || [0, 0], cols = SC.colors || {};
@@ -44,7 +45,7 @@
       const fm = new T.InstancedMesh(merge([bg, bar, bar2]), new T.MeshLambertMaterial({ color: "#ffffff" }), fl.length), C = new T.Color();
       const c0 = cols.main || "#1f4e96", c1 = cols.sub || cols.accent || "#e9e4d8";
       fl.forEach(([x, z, yaw], i) => { Q.setFromAxisAngle(Y, yaw); V.set(x, K.hAt(x, z), z); M.compose(V, Q, S); fm.setMatrixAt(i, M); fm.setColorAt(i, C.set(i % 2 ? c1 : c0)); });
-      fm.name = "street-lamp-flags"; fm.computeBoundingSphere(); K.scene.add(fm);
+      fm.name = "street-lamp-flags"; fm.computeBoundingSphere(); fm.matrixAutoUpdate = false; fm.updateMatrix(); K.scene.add(fm);
     }
     // 밤에 가로등 밑 길바닥에 번지는 불빛(가산 혼합 원판)과 등 둘레 빛무리(점 하나씩). 자리는 한 번만 정하고 밤낮으로 보였다 숨긴다
     const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
@@ -63,6 +64,7 @@
     halos = new T.Points(hg, haloMat);
     pools.name = "street-lamp-pools"; halos.name = "street-lamp-halos"; pools.renderOrder = 1;
     pools.computeBoundingSphere(); hg.computeBoundingSphere(); pools.visible = halos.visible = false;
+    pools.matrixAutoUpdate = halos.matrixAutoUpdate = false; pools.updateMatrix(); halos.updateMatrix();
     K.scene.add(pools, halos);
     K.lamps = { count: spots.length, pools, halos };
   });

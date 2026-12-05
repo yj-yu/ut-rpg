@@ -111,9 +111,10 @@
       return hit ? { id: hit[0], ra: hit[3], dec: hit[4], ko: hit[5], en: hit[6], where: hit[7] } : null;
     }
     shower(); // 시작할 때 한 번(다가오는 극대 알림용)
+    const _rad = new T.Vector3(), _gp = new T.Vector3(), _metP = new T.Vector3();
     function radiant(sh) { // 별자리와 같은 식(항성시 KRPG.stars.lst, 캠퍼스 위도)
       const lst = K.stars?.lst; if (lst == null) return null; const lat = (K.D?.origin?.[1] ?? 36) * Math.PI / 180, H = (lst - sh.ra) * Math.PI / 12, de = sh.dec * Math.PI / 180, cd = Math.cos(de);
-      return new T.Vector3(-cd * Math.sin(H), Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(de)).normalize();
+      return _rad.set(-cd * Math.sin(H), Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(de)).normalize();
     }
     // 달의 위상: 실제 날짜로 2000-01-06 18:14 UTC 삭(새달)부터 29.53일 주기. phase 0 새달, .5 보름, illum 밝은 비율
     const moon = K.moon = { phase: .5, illum: 1 };
@@ -148,7 +149,7 @@
       starApi.lst = lst; starApi.up = [];
       // 은하 북극(적경 12.86시, 적위 27.13도)과 은하 중심(17.76시, -28.94도)
       const dirOf = (ra, dec, v) => { const H = (lst - ra) * Math.PI / 12, de = dec * Math.PI / 180, cd = Math.cos(de); return v.set(-cd * Math.sin(H), Math.sin(lat) * Math.sin(de) + Math.cos(lat) * cd * Math.cos(H), Math.sin(lat) * cd * Math.cos(H) - Math.cos(lat) * Math.sin(de)); };
-      const gp = dirOf(12.857, 27.13, new T.Vector3()); uni.uGal.value.set(gp.x, gp.y, gp.z, uni.uGal.value.w); dirOf(17.761, -28.94, uni.uGC.value);
+      const gp = dirOf(12.857, 27.13, _gp); uni.uGal.value.set(gp.x, gp.y, gp.z, uni.uGal.value.w); dirOf(17.761, -28.94, uni.uGC.value);
       starApi.planets = []; planetsRaDec(D).forEach((p, i) => { const v = dirOf(p[1], p[2], uni.uPl.value[i]); uni.uPl.value[i].w = p[3]; if (v.y > .05) starApi.planets.push(p[0]); });
       STARS.forEach((s, i) => {
         const H = (lst - s[1]) * Math.PI / 12, de = s[2] * Math.PI / 180, cd = Math.cos(de);
@@ -158,7 +159,7 @@
       });
     }
     const deep = new T.Color("#2f63b0"), night = new T.Color("#050a18"), hsl = {};
-    K.onFrame(function (dt) {
+    (K.onRender || K.onFrame)(function (dt) {
       dome.position.copy(cam.position);
       { const nw = performance.now(); if (nw - starT > 2000) { starT = nw; placeStars(); } } // 실제 시간 2초마다(프레임이 느려도)
       const hz = scene.fog.color; uni.uHorizon.value.copy(hz);
@@ -190,9 +191,9 @@
           const sh = shower(), R = sh && radiant(sh);
           if (R && R.y > .05 && Math.random() < .75) {
             // 유성우: 복사점(radiant)에서 바깥으로 뻗는 길. 복사점과 수직인 아무 방향 p로 큰 원을 따라 a1에서 a2까지
-            const p = new T.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5); p.sub(R.clone().multiplyScalar(p.dot(R))).normalize();
+            _metP.set(Math.random() - .5, Math.random() - .5, Math.random() - .5); _metP.addScaledVector(R, -_metP.dot(R)).normalize();
             const a1 = .25 + Math.random() * .45, a2 = a1 + .18 + Math.random() * .2;
-            uni.uMA.value.copy(R).multiplyScalar(Math.cos(a1)).addScaledVector(p, Math.sin(a1)).normalize(); uni.uMB.value.copy(R).multiplyScalar(Math.cos(a2)).addScaledVector(p, Math.sin(a2)).normalize();
+            uni.uMA.value.copy(R).multiplyScalar(Math.cos(a1)).addScaledVector(_metP, Math.sin(a1)).normalize(); uni.uMB.value.copy(R).multiplyScalar(Math.cos(a2)).addScaledVector(_metP, Math.sin(a2)).normalize();
             if (uni.uMB.value.y < .08) { met.wait = .5; return; }
           } else { const az = Math.random() * 6.28, el = .5 + Math.random() * .5, dz = az + (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .25);
             uni.uMA.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)); uni.uMB.value.set(Math.cos(dz) * Math.cos(el - .3), Math.sin(el - .3), Math.sin(dz) * Math.cos(el - .3)); }
@@ -218,7 +219,7 @@
         uni.uGlow.value += (Math.max(0, g) - uni.uGlow.value) * Math.min(1, dt * .5); K.glow = uni.uGlow.value; }
       const sunUp = uni.uSunDir.value.y, bowWant = BOW ? 1 : W.sunshower && sunUp > .03 && sunUp < .6 ? .8 : W.kind !== "rain" && W.kind !== "snow" && (W.wet || 0) > .25 && sunUp > .03 && sunUp < .6 && uni.uSun.value > .3 ? Math.min(1, ((W.wet || 0) - .25) * 3) : 0;
       uni.uBow.value += (bowWant - uni.uBow.value) * Math.min(1, dt * .5); K.rainbow = uni.uBow.value;
-      const S = K.sun; if (S) { uni.uSunDir.value.copy(S.position).sub(S.target ? S.target.position : new T.Vector3()).normalize(); uni.uSun.value = Math.min(1, S.intensity / 1.2) * (uni.uSunDir.value.y > -.05 ? 1 : 0); }
+      const S = K.sun; if (S) { uni.uSunDir.value.copy(S.position); if (S.target) uni.uSunDir.value.sub(S.target.position); uni.uSunDir.value.normalize(); uni.uSun.value = Math.min(1, S.intensity / 1.2) * (uni.uSunDir.value.y > -.05 ? 1 : 0); }
     });
   });
 })();

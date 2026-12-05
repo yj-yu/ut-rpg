@@ -412,7 +412,7 @@
     geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("normal", new T.BufferAttribute(nor, 3)); geo.setAttribute("color", new T.BufferAttribute(col, 3));
     geo.computeBoundingSphere();
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: .05 });
-    const mesh = new T.Mesh(geo, mat); mesh.name = "campus-landmarks"; mesh.castShadow = tier !== "low"; mesh.receiveShadow = tier === "high";
+    const mesh = new T.Mesh(geo, mat); mesh.name = "campus-landmarks"; mesh.castShadow = tier !== "low"; mesh.receiveShadow = tier === "high"; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     K.scene.add(mesh);
 
     // 이름판: 글자 아틀라스 텍스처 하나 + 사각형들
@@ -432,7 +432,7 @@
       const pg = new T.BufferGeometry();
       pg.setAttribute("position", new T.Float32BufferAttribute(pp, 3)); pg.setAttribute("uv", new T.Float32BufferAttribute(pu, 2)); pg.setAttribute("normal", new T.Float32BufferAttribute(pn, 3));
       pmesh = new T.Mesh(pg, new T.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .45, roughness: .6, metalness: .1, polygonOffset: true, polygonOffsetFactor: -2 }));
-      pmesh.name = "campus-landmark-plates"; K.scene.add(pmesh);
+      pmesh.name = "campus-landmark-plates"; pmesh.matrixAutoUpdate = false; pmesh.updateMatrix(); K.scene.add(pmesh);
     }
 
     // 실사 모델(o.model, 꼬리표 붙은 glTF JSON): 가까이 오면 불러와 도형 모델과 바꾼다. 같은 파일은 한 번만 받는다.
@@ -445,8 +445,8 @@
     function placeModel(m, base) {
       const o = m.o, g = new T.Group(); g.name = "landmark-model-" + m.id;
       const copies = o.kind === "hareubang" ? [[-(o.w || 6) / 2, 0], [(o.w || 6) / 2, 0]] : [[0, 0]];
-      for (const [cx, cz] of copies) { const mm = new T.Mesh(base.geo, base.mat); mm.position.set(cx, (o.my || 0), cz); mm.scale.setScalar(base.k * (o.ms || 1)); mm.rotation.y = (o.mrot || 0) * D2R; mm.castShadow = tier !== "low"; g.add(mm); }
-      g.applyMatrix4(m.M); K.scene.add(g); m.model = g; hideRange(m);
+      for (const [cx, cz] of copies) { const mm = new T.Mesh(base.geo, base.mat); mm.position.set(cx, (o.my || 0), cz); mm.scale.setScalar(base.k * (o.ms || 1)); mm.rotation.y = (o.mrot || 0) * D2R; mm.castShadow = tier !== "low"; mm.updateMatrix(); mm.matrixAutoUpdate = false; g.add(mm); }
+      g.applyMatrix4(m.M); g.updateMatrix(); g.matrixAutoUpdate = false; K.scene.add(g); g.updateMatrixWorld(true); m.model = g; hideRange(m);
     }
     function loadModel(m) {
       const url = m.o.model, mh = m.o.mh || 10;

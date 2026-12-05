@@ -163,14 +163,20 @@
     const snowify = (m, roads) => {
       if (!m || m.userData.snowCover) return; m.userData.snowCover = true;
       const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
-      m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uSnow = snowU; sh.fragmentShader = "uniform float uSnow;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-        "#include <color_fragment>\n" + (roads
-          // 땅: 풀밭(초록)은 하얗게 덮고, 사람과 차가 다니는 회색 길은 조금만 덮여 길이 보이게 둔다
-          ? " float gr = smoothstep(0.0, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93), uSnow * (0.3 + 0.7 * gr));"
-          : " diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uSnow);")); };
-      m.customProgramCacheKey = function () { return prevKey.call(this) + (roads ? "|snow-ground" : "|snow-roof"); }; m.needsUpdate = true;
+      m.onBeforeCompile = function (sh, r) {
+        if (prev) prev.call(this, sh, r);
+        sh.uniforms.uSnow = snowU;
+        sh.fragmentShader = "uniform float uSnow;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+          "#include <color_fragment>\n if (uSnow > 0.001) {" + (roads
+            // 땅: 풀밭(초록)은 하얗게 덮고, 사람과 차가 다니는 회색 길은 조금만 덮여 길이 보이게 둔다
+            ? " float gr = smoothstep(0.0, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93), uSnow * (0.3 + 0.7 * gr));"
+            : " diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uSnow);") + " }");
+      };
+      m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : "") + (roads ? "|snow-ground" : "|snow-roof"); };
+      m.needsUpdate = true;
     };
-    let snowReady = false, wob = 0;
+    snowify(gm, true); snowify(rm, false);
+    let wob = 0;
     let hailT = 0, hailSaid = false;
     K.onFrame(function (dt) {
       const P = K.player; if (!P) return;
@@ -192,7 +198,6 @@
       // 서리: 영하 가까운 맑은 새벽이면 풀밭과 지붕이 옅게 하얗다가 해가 오르면(10시쯤) 녹는다. W.frost(0..1), 눈과 같은 셰이더
       const hr = K.clock?.hour ?? 12, cold = Number.isFinite(W.temp) && W.temp <= 1 && W.kind !== "rain";
       W.frost = cold ? Math.max(0, Math.min(1, (10 - hr) / 2, (hr - 3) / 1.5)) : 0;
-      if ((W.snow > 0 || W.frost > 0) && !snowReady) { snowReady = true; snowify(gm, true); snowify(K.buildingMeshes?.roofs?.material, false); }
       snowU.value = Math.max(W.snow * .8, W.frost * .32);
       if (drops.visible || streaks.visible) {
         const snow = W.kind === "snow", v = (snow ? 1.5 : 14) * dt;

@@ -6,7 +6,7 @@
    3) 표준 PBR 재질(MeshStandardMaterial) 스페큘러 안티에일리어싱(fwidth 기반 미세 거칠기 보정, 기존 커스텀 셰이더 비침범)
    4) 공용 레포용 그림자 텍셀 스냅 안정화 (render.js가 없는 레포에서 이동 시 그림자 떨림 제거)
    5) 무중단 동적 해상도 스케일링(DRS) — render.js가 없는 레포에서 프레임 저하 시 셰이더 재컴파일 없이 부드럽게 방어
-   ?gfxmod=0 끄기, ?drs=0 DRS만 끄기. API: window.GfxModern = {version, ready, stats(), setEnabled(b)} */
+   ?gfxmod=0 끄기, ?drs=0 DRS만 끄기, ?post=0 high 포스트프로세싱 끄기. API: window.GfxModern = {version, ready, stats(), setEnabled(b)} */
 (function () {
   "use strict";
   if (window.GfxModern) return;
@@ -14,6 +14,7 @@
   const OFF = QS.get("gfxmod") === "0" || QS.get("gfx") === "0" || QS.get("gfx") === "off";
   const NO_FOG = QS.get("fog") === "0";
   const NO_IBL = QS.get("ibl") === "0";
+  const NO_POST = QS.get("post") === "0";
   const MOBILE = !!window.__isMobile || Math.min(innerWidth, innerHeight) < 760 || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 
   const ST = {
@@ -29,6 +30,9 @@
     fogActive: false,
     envSize: 0,
     envBakes: 0,
+    postActive: false,
+    postMs: 0,
+    scanSkipped: 0,
     errors: 0,
   };
 
@@ -36,6 +40,8 @@
   const FOG_A = { x: 0, y: 0.00028, z: 1 / 170, w: 0 };       // x:enable, y:density, z:1/scaleH, w:baseY
   const FOG_B = { x: 0, y: 1, z: 0, w: 0 };                    // xyz:sunDir, w:mieStrength
   const FOG_SUN = { x: 1, y: 0.85, z: 0.65 };                  // linear RGB sun-side haze
+
+  let _onToggle = null;
 
   const API = (window.GfxModern = {
     version: ST.version,
@@ -49,12 +55,14 @@
       if (!API.enabled) {
         FOG_A.x = 0;
         ST.fogActive = false;
+        ST.postActive = false;
         if (ST.drsActive && DRS.basePR && DRS.renderer) {
           DRS.scale = 1;
           DRS.renderer.setPixelRatio(DRS.basePR);
           ST.drsScale = 1;
         }
       }
+      if (_onToggle) _onToggle(API.enabled);
     },
   });
   if (OFF) return;
@@ -182,7 +190,7 @@
   }
 
   function scanScene(scene, T, targetAniso, budget) {
-    if (!scene || !API.enabled) return;
+    if (!scene || !API.enabled) return { ops: 0, done: false };
     let ops = 0;
     const stack = [scene];
     while (stack.length && ops < budget) {
@@ -203,6 +211,7 @@
         if (patchSpecAA(m, T)) ops++;
       }
     }
+    return { ops, done: stack.length === 0 };
   }
 
   function installShadowSnap(sun, renderer, hostScene, T) {
@@ -320,6 +329,202 @@
       (R.extensions.has("EXT_color_buffer_float") || R.extensions.has("EXT_color_buffer_half_float")));
   }
 
+  function installPost(host, R, hostScene, hostCam, T) {
+    const PP = { rt: null, b1: null, b2: null, b3: null, b4: null, w: 0, h: 0, ok: true, noMsaa: false };
+    const FSQ = new T.BufferGeometry();
+    FSQ.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    FSQ.setAttribute("uv", new T.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
+    const QV = "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}";
+    const mkPass = (fs, u) => new T.ShaderMaterial({ uniforms: u, vertexShader: QV, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false });
+
+    // 1) Karis anti-firefly 1/4 bright extract
+    const M_BRIGHT = mkPass(`uniform sampler2D tSrc;uniform vec2 uTx;uniform float uThr,uExp;varying vec2 vUv;
+      vec3 br(vec3 c){c*=uExp;float l=dot(c,vec3(0.2126,0.7152,0.0722));float rq=clamp(l-uThr+0.35,0.0,0.7);rq=rq*rq/(2.8+0.0001);return min(c*(max(rq,l-uThr)/max(l,0.0001)),vec3(12.0));}
+      float kw(vec3 c){return 1.0/(1.0+dot(c,vec3(0.2126,0.7152,0.0722)));}
+      void main(){vec3 a=br(texture2D(tSrc,vUv+uTx*vec2(-1.0,-1.0)).rgb),b=br(texture2D(tSrc,vUv+uTx*vec2(1.0,-1.0)).rgb),c=br(texture2D(tSrc,vUv+uTx*vec2(-1.0,1.0)).rgb),d=br(texture2D(tSrc,vUv+uTx*vec2(1.0,1.0)).rgb);
+      float wa=kw(a),wb=kw(b),wc=kw(c),wd=kw(d);gl_FragColor=vec4((a*wa+b*wb+c*wc+d*wd)/max(wa+wb+wc+wd,0.0001),1.0);}`,
+      { tSrc: { value: null }, uTx: { value: new T.Vector2() }, uThr: { value: 0.95 }, uExp: { value: 1 } });
+
+    // 2) Dual-Kawase 5-tap downsample (1/4->1/8->1/16) & 8-tap tent upsample (1/16+1/8->1/8)
+    const M_KDOWN = mkPass(`uniform sampler2D tSrc;uniform vec2 uTx;varying vec2 vUv;
+      void main(){vec3 c=texture2D(tSrc,vUv).rgb*4.0;
+      c+=texture2D(tSrc,vUv+uTx*vec2(-1.0,-1.0)).rgb+texture2D(tSrc,vUv+uTx*vec2(1.0,-1.0)).rgb+texture2D(tSrc,vUv+uTx*vec2(-1.0,1.0)).rgb+texture2D(tSrc,vUv+uTx*vec2(1.0,1.0)).rgb;
+      gl_FragColor=vec4(c*0.125,1.0);}`,
+      { tSrc: { value: null }, uTx: { value: new T.Vector2() } });
+
+    const M_KUP = mkPass(`uniform sampler2D tSrc,tAdd;uniform vec2 uTx;uniform float uMix;varying vec2 vUv;
+      void main(){vec3 c=(texture2D(tSrc,vUv+vec2(-uTx.x*2.0,0.0)).rgb+texture2D(tSrc,vUv+vec2(uTx.x*2.0,0.0)).rgb+texture2D(tSrc,vUv+vec2(0.0,-uTx.y*2.0)).rgb+texture2D(tSrc,vUv+vec2(0.0,uTx.y*2.0)).rgb)*0.0833333;
+      c+=(texture2D(tSrc,vUv+vec2(-uTx.x,-uTx.y)).rgb+texture2D(tSrc,vUv+vec2(uTx.x,-uTx.y)).rgb+texture2D(tSrc,vUv+vec2(-uTx.x,uTx.y)).rgb+texture2D(tSrc,vUv+vec2(uTx.x,uTx.y)).rgb)*0.1666667;
+      gl_FragColor=vec4(mix(c,c+texture2D(tAdd,vUv).rgb,uMix),1.0);}`,
+      { tSrc: { value: null }, tAdd: { value: null }, uTx: { value: new T.Vector2() }, uMix: { value: 0.55 } });
+
+    // 3) HDR-safe 5-tap CAS + bloom combine + AgX + subtle split-toning + vignette + dither
+    const M_COMP = mkPass(`uniform sampler2D tScene,tB1,tB2;uniform vec2 uTx;uniform float uExp,uBloom,uVig,uSat,uCon;uniform vec3 uShTint,uHiTint;
+      varying vec2 vUv;
+      vec3 agxCurve(vec3 x){vec3 x2=x*x,x4=x2*x2;return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232;}
+      vec3 agx(vec3 c){
+        const mat3 I=mat3(vec3(0.84247906,0.04232824,0.04237565),vec3(0.0784336,0.87846864,0.0784336),vec3(0.07922375,0.07916613,0.87914297));
+        const mat3 O=mat3(vec3(1.196879,-0.05289685,-0.05297163),vec3(-0.09802088,1.15190313,-0.09804345),vec3(-0.09902974,-0.09896118,1.15107367));
+        c=max(c*uExp,vec3(1e-6));c=I*c;
+        c=clamp((log2(c)-(-12.47393))/(4.026069-(-12.47393)),0.0,1.0);
+        c=agxCurve(c);c=O*c;return clamp(pow(max(c,vec3(0.0)),vec3(2.2)),0.0,1.0);}
+      vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
+      void main(){
+        vec3 c=texture2D(tScene,vUv).rgb;
+        vec3 n=texture2D(tScene,vUv+vec2(0.0,uTx.y)).rgb,s_=texture2D(tScene,vUv-vec2(0.0,uTx.y)).rgb;
+        vec3 e=texture2D(tScene,vUv+vec2(uTx.x,0.0)).rgb,w=texture2D(tScene,vUv-vec2(uTx.x,0.0)).rgb;
+        vec3 mn=min(c,min(min(n,s_),min(e,w))),mx=max(c,max(max(n,s_),max(e,w)));
+        vec3 avg=(n+s_+e+w)*0.25;float lm=dot(mn,vec3(0.2126,0.7152,0.0722)),lx=dot(mx,vec3(0.2126,0.7152,0.0722));
+        float lmn=lm/(1.0+lm),lmx=lx/(1.0+lx);float amp=clamp(min(lmn,1.0-lmx)/max(lmx,0.001),0.0,1.0);
+        c=clamp(c+(c-avg)*(0.22*sqrt(amp)),mn,mx);
+        vec3 b=texture2D(tB1,vUv).rgb*0.58+texture2D(tB2,vUv).rgb*0.42;c+=b*uBloom;
+        c=agx(c);float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,uSat);
+        c*=mix(uShTint,uHiTint,smoothstep(0.04,0.55,l));
+        c+=vec3(0.0035,0.0042,0.0062)*(1.0-smoothstep(0.0,0.14,l));
+        c=srgb(clamp(c,0.0,1.0));c=clamp((c-0.5)*uCon+0.5,0.0,1.0);
+        vec2 q=vUv-0.5;c*=1.0-uVig*dot(q,q)*2.0;
+        c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0;
+        gl_FragColor=vec4(c,1.0);}`,
+      { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, uTx: { value: new T.Vector2(1 / 1280, 1 / 720) }, uExp: { value: 1 }, uBloom: { value: 0.14 }, uVig: { value: 0.22 }, uSat: { value: 1.05 }, uCon: { value: 1.05 }, uShTint: { value: new T.Color("#f2f6ff") }, uHiTint: { value: new T.Color("#fffbf4") } });
+
+    const QS_ = new T.Scene();
+    const QM = new T.Mesh(FSQ, M_KDOWN);
+    const QC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    QM.frustumCulled = false;
+    QS_.add(QM);
+
+    const _rtSz = new T.Vector2();
+    const _shNight = new T.Color("#bacaff"), _shDusk = new T.Color("#c8c4f6"), _shDay = new T.Color("#f2f6ff");
+    const _hiNight = new T.Color("#ffe6c8"), _hiDusk = new T.Color("#ffd29c"), _hiDay = new T.Color("#fffbf4");
+    const _ovTint = new T.Color("#e8eef4");
+
+    function disposeRTs() {
+      for (const k of ["rt", "b1", "b2", "b3", "b4"]) {
+        if (PP[k]) { PP[k].dispose(); PP[k] = null; }
+      }
+      PP.w = PP.h = 0;
+    }
+
+    const isSoftwareGL = (() => {
+      try {
+        const gl = R.getContext && R.getContext();
+        if (!gl) return false;
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        const rStr = String((ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "") || gl.getParameter(gl.RENDERER) || "");
+        return /swiftshader|llvmpipe|software/i.test(rStr);
+      } catch (e) { return false; }
+    })();
+
+    function ensureRT() {
+      R.getDrawingBufferSize(_rtSz);
+      const w = Math.max(2, _rtSz.x | 0), h = Math.max(2, _rtSz.y | 0);
+      if (PP.rt && PP.w === w && PP.h === h) return;
+      disposeRTs();
+      const maxS = (R.capabilities && R.capabilities.maxSamples) || 0;
+      const wantS = (PP.noMsaa || isSoftwareGL) ? 0 : Math.min(maxS, w * h > 1440000 ? 2 : 4);
+      const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, stencilBuffer: false };
+      PP.rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, samples: wantS });
+      const w4 = Math.max(2, w >> 2), h4 = Math.max(2, h >> 2);
+      const w8 = Math.max(2, w >> 3), h8 = Math.max(2, h >> 3);
+      const w16 = Math.max(2, w >> 4), h16 = Math.max(2, h >> 4);
+      PP.b1 = new T.WebGLRenderTarget(w4, h4, o);
+      PP.b2 = new T.WebGLRenderTarget(w8, h8, o);
+      PP.b3 = new T.WebGLRenderTarget(w16, h16, o);
+      PP.b4 = new T.WebGLRenderTarget(w8, h8, o);
+      PP.w = w; PP.h = h;
+    }
+
+    function syncGrade() {
+      const uNight = host.skyDome?.material?.uniforms?.uNight?.value;
+      const day = uNight != null ? Math.max(0, Math.min(1, 1 - uNight)) : Math.max(0, Math.min(1, ((host.sun?.intensity ?? 1) - 0.15) / 1.4));
+      const sy = host.sunDir ? host.sunDir.y : 0.5;
+      const lowSun = Math.max(0, Math.min(1, 1 - Math.max(0, sy - 0.08) / 0.34));
+      const warm = day * lowSun * Math.max(0, Math.min(1, (sy + 0.04) / 0.14));
+      const wx = host.weather || {};
+      const rainK = wx.kind === "fog" ? 1.0 : wx.kind === "snow" ? 0.85 : wx.kind === "rain" ? 0.78 : Math.min(1, (wx.cloud || 0) * 0.4 + (wx.haze || 0) * 0.5);
+
+      const C = M_COMP.uniforms;
+      C.uExp.value = R.toneMappingExposure || 1.05;
+      C.uShTint.value.copy(_shNight).lerp(_shDay, day).lerp(_shDusk, warm * 0.75);
+      C.uHiTint.value.copy(_hiNight).lerp(_hiDay, day).lerp(_hiDusk, warm * 0.75);
+      if (rainK > 0.01) {
+        C.uShTint.value.lerp(_ovTint, rainK * 0.45);
+        C.uHiTint.value.lerp(_ovTint, rainK * 0.45);
+      }
+      C.uSat.value = (0.94 + 0.11 * day + 0.05 * warm) * (1 - 0.16 * rainK);
+      C.uCon.value = 1.04 + 0.01 * day;
+      C.uBloom.value = 0.28 * (1 - day) + 0.11 * day + 0.12 * warm + 0.10 * rainK * (1 - day);
+      C.uVig.value = 0.22;
+    }
+
+    const innerRender = R.render.bind(R);
+    function pass(mat, target) {
+      QM.material = mat;
+      R.setRenderTarget(target);
+      innerRender(QS_, QC);
+    }
+
+    R.render = function (scene, cam) {
+      if (scene !== hostScene || cam !== hostCam || R.getRenderTarget() !== null || !API.enabled || !PP.ok || R.xr?.isPresenting) {
+        return innerRender(scene, cam);
+      }
+      const prevTM = R.toneMapping;
+      const prevAC = R.autoClear;
+      const prevAR = R.info ? R.info.autoReset : true;
+      const t0 = performance.now();
+      try {
+        ensureRT();
+        syncGrade();
+        R.toneMapping = T.NoToneMapping;
+        R.setRenderTarget(PP.rt);
+        innerRender(scene, cam);
+
+        if (R.info) R.info.autoReset = false;
+        R.autoClear = false;
+        const U = M_BRIGHT.uniforms;
+        U.tSrc.value = PP.rt.texture; U.uTx.value.set(1 / PP.w, 1 / PP.h); U.uExp.value = M_COMP.uniforms.uExp.value; U.uThr.value = 0.95;
+        pass(M_BRIGHT, PP.b1);
+
+        const D = M_KDOWN.uniforms;
+        D.tSrc.value = PP.b1.texture; D.uTx.value.set(1 / PP.b1.width, 1 / PP.b1.height); pass(M_KDOWN, PP.b2);
+        D.tSrc.value = PP.b2.texture; D.uTx.value.set(1 / PP.b2.width, 1 / PP.b2.height); pass(M_KDOWN, PP.b3);
+
+        const K = M_KUP.uniforms;
+        K.tSrc.value = PP.b3.texture; K.tAdd.value = PP.b2.texture; K.uTx.value.set(1 / PP.b3.width, 1 / PP.b3.height); K.uMix.value = 0.55;
+        pass(M_KUP, PP.b4);
+
+        const C = M_COMP.uniforms;
+        C.tScene.value = PP.rt.texture; C.tB1.value = PP.b1.texture; C.tB2.value = PP.b4.texture; C.uTx.value.set(1 / PP.w, 1 / PP.h);
+        pass(M_COMP, null);
+
+        ST.postActive = true;
+        const dt = performance.now() - t0;
+        ST.postMs = Math.round((ST.postMs ? ST.postMs * 0.9 + dt * 0.1 : dt) * 10) / 10;
+      } catch (e) {
+        if (ST.errors++ < 3) console.warn("[gfx-modern] post", e);
+        disposeRTs();
+        if (!PP.noMsaa) {
+          PP.noMsaa = true;
+        } else {
+          PP.ok = false;
+          ST.postActive = false;
+        }
+        R.setRenderTarget(null);
+        R.toneMapping = prevTM;
+        R.autoClear = prevAC;
+        if (R.info) R.info.autoReset = prevAR;
+        return innerRender(scene, cam);
+      } finally {
+        R.setRenderTarget(null);
+        R.toneMapping = prevTM;
+        R.autoClear = prevAC;
+        if (R.info) R.info.autoReset = prevAR;
+      }
+    };
+
+    return disposeRTs;
+  }
+
   function install(found) {
     const T = window.THREE;
     if (!T) return;
@@ -347,6 +552,11 @@
       let sun = host.sun || null;
       if (!sun) scene.traverse((o) => { if (!sun && o.isDirectionalLight) sun = o; });
       if (sun) installShadowSnap(sun, R, scene, T);
+      const TIER = (host.tier || (MOBILE ? "low" : "mid")).toLowerCase();
+      let disposePost = null;
+      if (TIER === "high" && !NO_POST && envSupportsHalfFloat(R, T)) {
+        disposePost = installPost(host, R, scene, host.camera, T);
+      }
       if (!hasExternalPixelRatioScaler(host)) startDRS(R, host);
 
       const _fogWarm = new T.Color("#ffb670");
@@ -492,10 +702,23 @@
       }
 
       API.refreshEnv = () => bakeEnv(true);
+      _onToggle = (enabled) => {
+        if (!enabled) {
+          if (ENV.rt && host.scene && host.scene.environment === ENV.rt.texture) {
+            host.scene.environment = null;
+          }
+        } else {
+          if (ENV.rt && host.scene && !host.scene.environment) {
+            host.scene.environment = ENV.rt.texture;
+          }
+          updateFog();
+        }
+      };
       updateFog();
       setTimeout(() => { updateFog(); bakeEnv(true); }, 300);
-      if (typeof host.onFrame === "function") {
-        host.onFrame(() => {
+      const hook = typeof host.onRender === "function" ? host.onRender : typeof host.onFrame === "function" ? host.onFrame : null;
+      if (hook) {
+        hook(() => {
           updateFog();
           bakeEnv(false);
         });
@@ -508,19 +731,34 @@
       }
       if (R.domElement) {
         R.domElement.addEventListener("webglcontextlost", () => {
+          if (ENV.rt && host.scene && host.scene.environment === ENV.rt.texture) host.scene.environment = null;
           if (ENV.rt) { ENV.rt.dispose(); ENV.rt = null; }
           if (ENV.cube) { ENV.cube.dispose(); ENV.cube = null; }
-          ENV.pm = null;
+          if (ENV.pm) { ENV.pm.dispose(); ENV.pm = null; }
           ENV.key = "";
+          if (disposePost) { disposePost(); ST.postActive = false; }
         });
       }
     }
 
     // 4) 텍스처 비등방성 필터링 & 스페큘러 AA를 끊김 없이 주기적으로 분산 적용
+    const scanState = { settled: false, lastLen: -1, lastTail: null, fullScans: 0 };
     const runScan = () => {
       if (document.hidden || !API.enabled) return;
+      const kids = scene.children, len = kids ? kids.length : 0, tail = len ? kids[len - 1] : null;
+      if (scanState.settled && len === scanState.lastLen && tail === scanState.lastTail) {
+        ST.scanSkipped++;
+        return;
+      }
       try {
-        scanScene(scene, T, targetAniso, 24);
+        const res = scanScene(scene, T, targetAniso, 24);
+        if (res && res.done) {
+          scanState.lastLen = len;
+          scanState.lastTail = tail;
+          if (++scanState.fullScans >= 2 && res.ops === 0) scanState.settled = true;
+        } else {
+          scanState.settled = false;
+        }
       } catch (e) {
         if (ST.errors++ < 3) console.warn("[gfx-modern]", e);
       }

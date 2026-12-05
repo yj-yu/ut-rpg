@@ -29,7 +29,7 @@
       }
       return false;
     }
-    K.onFrame(function (dt) {
+    (K.onRender || K.onFrame)(function (dt) {
       const cam = K.camera; if (!cam) return;
       const W = K.weather || {}, d = u.uSunDir.value;
       let want = (u.uSun?.value || 0) * (1 - (u.uNight?.value || 0)) * (d.y > .02 ? 1 : 0);

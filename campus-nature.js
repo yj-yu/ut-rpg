@@ -362,7 +362,7 @@
     { const ob = flowerMat.onBeforeCompile; flowerMat.onBeforeCompile = sh => { ob(sh); sh.uniforms.uGrass = grassU; }; }
 
     const M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), S = new T.Vector3(), C = new T.Color(), UP = new T.Vector3(0, 1, 0);
-    function inst(geo, mat, n, name) { const m = new T.InstancedMesh(geo, mat, Math.max(1, n)); m.count = 0; m.name = name; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, C.set(1, 1, 1)); scene.add(m); return m; }
+    function inst(geo, mat, n, name) { const m = new T.InstancedMesh(geo, mat, Math.max(1, n)); m.count = 0; m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.updateMatrix(); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, C.set(1, 1, 1)); scene.add(m); return m; }
 
     /* 줄기: 모든 나무 */
     const trunkM = inst(trunkG, trunkMat, trees.length, "nature-trunks");
@@ -556,7 +556,7 @@
           " gl_FragColor = vec4(c, mix(0.93, 1.0, uIce));", "#include <tonemapping_fragment>", "#include <colorspace_fragment>", "#include <fog_fragment>", "}"].join("\n")
       });
       Object.assign(wm.uniforms, waterU);
-      waterMesh = new T.Mesh(wg, wm); waterMesh.name = "nature-water"; waterMesh.renderOrder = 2; scene.add(waterMesh);
+      waterMesh = new T.Mesh(wg, wm); waterMesh.name = "nature-water"; waterMesh.renderOrder = 2; waterMesh.matrixAutoUpdate = false; waterMesh.updateMatrix(); scene.add(waterMesh);
     }
 
     /* 먼 산: 지도를 둘러싼 능선 세 겹. 카메라를 반쯤 따라와 어디서 봐도 지도 밖에 있다. 아래쪽은 안개 색에 묻힌다 */
@@ -711,8 +711,8 @@
       }
       vcStat.drawn = drawn; vcStat.total = total;
     }
-    const vcDir = new T.Vector3();
-    function vcView() { const cam = K.camera; cam.getWorldDirection(vcDir); const hl = Math.hypot(vcDir.x, vcDir.z); return hl < .25 ? [0, 0] : [vcDir.x / hl, vcDir.z / hl]; }
+    const vcDir = new T.Vector3(), vcOut = [0, 0];
+    function vcView() { const cam = K.camera; cam.getWorldDirection(vcDir); const hl = Math.hypot(vcDir.x, vcDir.z); if (hl < .25) { vcOut[0] = 0; vcOut[1] = 0; } else { vcOut[0] = vcDir.x / hl; vcOut[1] = vcDir.z / hl; } return vcOut; }
     function applySeason(m) {
       vcRestore();
       month = m; colorTrees(m); colorShrubs(m); placeFlowers(m); placeLitter(m); colorPond(m);
@@ -753,8 +753,8 @@
     };
 
     /* 매 프레임: 바람 박자, 물결, 산 색(안개 따라), 잔디 포기와 잎 LOD 는 움직였을 때만 */
-    let slow = 0;
-    K.onFrame(function (dt) {
+    let slow = 0; const WHITE = new T.Color(1, 1, 1);
+    (K.onRender || K.onFrame)(function (dt) {
       windU.uWindT.value += dt; windU.uWindA.value = K.wind ? K.wind.strength : .1;
       waterU.uTime.value += dt; snowU.value = K.weather ? Math.max(K.weather.snow || 0, (K.weather.frost || 0) * .4) : 0; // 눈, 새벽 서리
       // 연못 얼음: 실제 기온이 영하 2°C 아래면 얼기 시작해 영하 6°C면 다 언다(?ice=on 시험). 녹고 어는 데 몇 초
@@ -782,7 +782,7 @@
       const fog = scene.fog ? scene.fog.color : scene.background;
       if (fog && fog.isColor) mtnU.uFog.value.copy(fog);
       if ((slow += dt) < .4) return; slow = 0;
-      if (fog && fog.isColor) waterU.uSky.value.copy(fog).lerp(new T.Color(1, 1, 1), .12);
+      if (fog && fog.isColor) waterU.uSky.value.copy(fog).lerp(WHITE, .12);
       const sd = K.sunDir || UP; mtnU.uSunDir.value.copy(sd); waterU.uSunDir.value.copy(sd);
       const day = Math.max(0, Math.min(1, sd.y * 3 + .15)); mtnU.uLight.value = .25 + .75 * day; waterU.uSun.value = day * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
       // 밤에는 물에 해 대신 달이 비친다(하늘 셰이더의 밤 정도 uNight와 달 방향, 달 밝기 KRPG.moon.illum)

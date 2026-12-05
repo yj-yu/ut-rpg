@@ -152,6 +152,8 @@
     const torus = (Rr, r, arc, n, rs) => T_(`t${Rr},${r},${arc},${n}${rs ? "," + rs : ""}`, () => new T.TorusGeometry(Rr, r, rs || 5, n || 10, arc)); // rs: 관 단면 칸(가는 관은 3이면 충분)
     // 위아래 면 없는 상자: 땅에 박히고 꼭대기가 눈높이보다 한참 위거나 아주 가는 기둥(면 12 → 8)
     const boxO = (w, h, d) => T_(`B${w},${h},${d}`, () => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(), q = new T.BufferGeometry(); for (const k of ["position", "normal"]) { const a = g.attributes[k].array; q.setAttribute(k, new T.BufferAttribute(new Float32Array([...a.slice(0, 36), ...a.slice(72)]), 3)); } return q; });
+    // 밑면 없는 상자: 땅이나 다른 소품 위에 얹혀 밑이 안 보일 때(면 12 → 10)
+    const boxB = (w, h, d) => T_(`U${w},${h},${d}`, () => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(), q = new T.BufferGeometry(); for (const k of ["position", "normal"]) { const a = g.attributes[k].array; q.setAttribute(k, new T.BufferAttribute(new Float32Array([...a.slice(0, 54), ...a.slice(72)]), 3)); } return q; });
     // 아래 반쪽 띠: 주차 차 바퀴처럼 위 반이 차체에 가려질 때(x축으로 눕히면 θ PI~2PI가 아래)
     const cylH = (r, h, n) => T_(`h${r},${h},${n}`, () => new T.CylinderGeometry(r, r, h, n || 4, 1, true, PI, PI));
     const rock = () => T_("rock", () => { const g = new T.DodecahedronGeometry(1, 1); const p = g.attributes.position; const r = i => { const v = Math.sin(Math.round(p.getX(i) * 97) * 12.9898 + Math.round(p.getY(i) * 97) * 78.233 + Math.round(p.getZ(i) * 97) * 37.719) * 43758.5453; return v - Math.floor(v); }; for (let i = 0; i < p.count; i++) { const k = .9 + r(i) * .2; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
@@ -272,7 +274,7 @@
       // 전봇대와 전선(두 가닥, 가운데가 처지게 두 토막)
       for (let i = 0; i < poles.length; i++) {
         const P0 = poles[i]; if (!P0) continue; const W = [P0[0], P0[1], P0[2], P0[3]];
-        put(cyl(.13, .17, 9, 7), "#9a968c", W, [0, 4.5, 0]); put(box(1.8, .12, .12), "#6a6a66", W, [0, 8.2, 0]); put(cylO(.28, .28, .7, 8), "#7d7f80", W, [.4, 7.3, .2]); put(disc(.28, 8), "#7d7f80", W, [.4, 6.95, .2], [PI / 2, 0, 0]); // 7m 위 통: 윗면은 안 보여 밑면만
+        put(cylO(.13, .17, 9, 7), "#9a968c", W, [0, 4.5, 0]); /* 9m 꼭대기와 땅속 밑면은 안 보여 띠만 */ put(box(1.8, .12, .12), "#6a6a66", W, [0, 8.2, 0]); put(cylO(.28, .28, .7, 8), "#7d7f80", W, [.4, 7.3, .2]); put(disc(.28, 8), "#7d7f80", W, [.4, 6.95, .2], [PI / 2, 0, 0]); // 7m 위 통: 윗면은 안 보여 밑면만
         const P1 = poles[i + 1]; if (!P1) continue;
         for (const ox of [-.75, .75]) {
           const ax = P0[0] + Math.cos(P0[3]) * ox, az = P0[2] - Math.sin(P0[3]) * ox, bx = P1[0] + Math.cos(P1[3]) * ox, bz = P1[2] - Math.sin(P1[3]) * ox;
@@ -513,7 +515,7 @@
       const lift = big && best.Lg > 34 ? .45 : 0, Wd = [x, y + lift, z, yaw], dep = big ? 3.4 : 2.4;
       put(box(dw, 2.5, .14), "#33414e", Wd, [0, 1.25, .04]);
       put(box(dw + .3, .14, .2), "#cfd2d4", Wd, [0, 2.57, .05]);
-      for (const sx of [-1, 0, 1]) put(box(.09, 2.5, .2), "#cfd2d4", Wd, [sx * dw / 2, 1.25, .05]);
+      for (const sx of [-1, 0, 1]) put(boxO(.09, 2.5, .2), "#cfd2d4", Wd, [sx * dw / 2, 1.25, .05]); // 위는 문틀 들보, 아래는 땅
       put(box(cw, .22, big ? 3 : 2), "#e2e0da", Wd, [0, 3.25, (big ? 3 : 2) / 2]);
       put(box(cw + .02, .06, (big ? 3 : 2) + .02), "#8c9196", Wd, [0, 3.13, (big ? 3 : 2) / 2]);
       if (big) for (const sx of [-1, 1]) put(cyl(.08, .08, 3.15 + lift, 8), "#9aa0a6", W, [sx * (cw / 2 - .3), (3.15 + lift) / 2, 2.7]);
@@ -789,7 +791,7 @@
           if (kind === "stair") { put(box(4.2, 3, 3.2), "#cfcac0", W, [0, 1.5, 0]); put(box(4.5, .25, 3.5), "#9c978d", W, [0, 3.1, 0]); put(box(1.1, 2.1, .08), "#5c646c", W, [0, 1.05, 1.62]); }
           else if (kind === "ac") { put(box(1.3, .9, .8), "#d6d8d6", W, [0, .45, 0]); put(disc(.3, 12), "#5a5f63", W, [0, .905, 0], [-PI / 2, 0, 0]); put(box(1.5, .12, 1), "#8a8e90", W, [0, .06, 0]); }
           else if (kind === "tank") { put(cyl(1.1, 1.1, 2.2, 14), "#8fb3c7", W, [0, 1.6, 0]); for (const sx of [-.7, .7]) put(box(.12, .6, 1.6), "#6b7075", W, [sx, .3, 0]); }
-          else { put(cyl(.22, .22, 1.2, 8), "#a9adb0", W, [0, .6, 0]); put(cyl(.32, .32, .12, 8), "#8d9194", W, [0, 1.22, 0]); }
+          else { put(cylO(.22, .22, 1.2, 8), "#a9adb0", W, [0, .6, 0]); /* 위는 갓, 아래는 옥상 */ put(cyl(.32, .32, .12, 8), "#8d9194", W, [0, 1.22, 0]); }
           roofN++; break;
         }
       }
@@ -826,7 +828,7 @@
           if (++run % 10 === 0) { const W0 = [a[0] + dx * s / Lg, 0, a[1] + dz * s / Lg, yaw]; W0[1] = gY(W0[0], W0[2]); put(box(.42, 1.75, .42), "#b1aa9d", W0, [0, .88, 0]); }
           // 다음 칸이 길이면 이 칸 끝에 기둥을 크게(문기둥 느낌)
           const y = gY(mx, mz), W = [mx, y, mz, yaw];
-          put(box(.12, 1.35, .12), "#3c4349", W, [-e / 2 + .06, 1.15, 0]);
+          put(boxB(.12, 1.35, .12), "#3c4349", W, [-e / 2 + .06, 1.15, 0]); // 밑은 담 위에 얹혀 안 보임
           { const q = [s + e / 2, y, s, s + e]; if (wr.length && !wfits(q)) wflush(); wr.push(q); }
           if (!LOW && near(mx, mz, 260)) { for (let q = .5; q < e; q += .5) put(boxO(.03, 1.0, .03), "#3c4349", W, [-e / 2 + q, 1.24, 0]); } else put(box(e, .95, .02), "#4a5157", W, [0, 1.24, 0]);
           fenceM += e;
@@ -1104,10 +1106,10 @@
             const sd = (hyd % 2) ? 1 : -1, x = x0 - uz * sd * (rw / 2 + .55), z = z0 + ux * sd * (rw / 2 + .55);
             if (!free(x, z, .8) || onOther(x, z, null, 0) || hyds.some(h => Math.hypot(h[0] - x, h[1] - z) < 60)) continue;
             const W = [x, gY(x, z) + YS, z, Math.atan2(-uz * sd, ux * sd)];
-            put(cyl(.13, .15, .62, 10), "#c62a2a", W, [0, .31, 0]);
+            put(cylO(.13, .15, .62, 10), "#c62a2a", W, [0, .31, 0]); // 위는 테, 아래는 땅
             put(cyl(.17, .17, .08, 10), "#c62a2a", W, [0, .62, 0]);
             put(cyl(.1, .14, .14, 10), "#e0b83a", W, [0, .72, 0]);
-            for (const sx of [-1, 1]) put(cyl(.06, .06, .14, 8), "#c62a2a", W, [sx * .17, .42, 0], [0, 0, PI / 2]);
+            for (const sx of [-1, 1]) { put(cylO(.06, .06, .14, 8), "#c62a2a", W, [sx * .17, .42, 0], [0, 0, PI / 2]); put(disc(.06, 8), "#c62a2a", W, [sx * .24, .42, 0], [0, sx * PI / 2, 0]); } // 안쪽 끝은 몸통 속
             put(cyl(.075, .075, .1, 8), "#e0b83a", W, [0, .42, .17], [PI / 2, 0, 0]);
             hyds.push([x, z]); hyd++; acc = 0;
           }
@@ -1255,8 +1257,8 @@
           const [x0, z0, x1, z1] = B.box, x = x0 + (x1 - x0) * (.3 + r() * .4), z = z0 + (z1 - z0) * (.3 + r() * .4);
           if (pip(x, z, p) && pip(x + 1.2, z, p) && pip(x - 1.2, z, p) && pip(x, z + 1.2, p) && pip(x, z - 1.2, p)) {
             const W = [x, B.top - .02, z, 0];
-            put(cyl(.75, .75, 1.3, 12), r() < .5 ? "#3f8a5a" : "#4f86b0", W, [0, 1.05, 0]);
-            put(box(1.8, .4, 1.8), "#80848a", W, [0, .2, 0]);
+            const tc = r() < .5 ? "#3f8a5a" : "#4f86b0"; put(cylO(.75, .75, 1.3, 12), tc, W, [0, 1.05, 0]); put(disc(.75, 12), tc, W, [0, 1.7, 0], [-PI / 2, 0, 0]); // 밑은 받침에 가려 윗면만
+            put(boxB(1.8, .4, 1.8), "#80848a", W, [0, .2, 0]);
             tanks++;
           }
         }

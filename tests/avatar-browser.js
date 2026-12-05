@@ -192,6 +192,22 @@ module.exports=async({browser,base,out})=>{
     assert.equal(await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().getAttribute("aria-pressed"),"false","reopened draft must not inherit the cancelled color");
     assert.equal(await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1")),initial.stored);
    }
+   // Repeated native keyboard activation must retain the same step control after render().
+   if(!mobile){
+    const next=page.locator("#avatar-wardrobe").getByRole("button",{name:"눈썹 다음",exact:true});
+    const prev=page.locator("#avatar-wardrobe").getByRole("button",{name:"눈썹 이전",exact:true});
+    const initial=await page.evaluate(()=>__g.avatar.profile.brow);
+    await next.focus();await page.keyboard.press("Enter");
+    assert(await next.evaluate(el=>el===document.activeElement),"Enter must retain eyebrow step focus");
+    await page.waitForFunction(v=>__g.avatar.profile.brow!==v,initial);
+    const once=await page.evaluate(()=>__g.avatar.profile.brow);
+    await page.keyboard.press("Space");
+    assert(await next.evaluate(el=>el===document.activeElement),"Space must retain eyebrow step focus");
+    await page.waitForFunction(v=>__g.avatar.profile.brow!==v,once);
+    await prev.focus();await page.keyboard.press("Enter");await page.keyboard.press("Space");
+    assert(await prev.evaluate(el=>el===document.activeElement),"reverse step must retain focus");
+    await page.waitForFunction(v=>__g.avatar.profile.brow===v,initial);
+   }
    // Paired bottoms/shoes must agree in the UI, preview and live profile.
    const wardrobe=page.locator("#avatar-wardrobe");
    const feetNext=wardrobe.getByRole("button",{name:"신발 다음",exact:true});

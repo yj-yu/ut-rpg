@@ -149,7 +149,11 @@
     const cylO = (a, b, h, n) => T_(`o${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n || 8, 1, true)); // 뚜껑 없는 띠(속이 다른 기둥에 가려질 때)
     const disc = (r, n) => T_(`d${r},${n}`, () => new T.CircleGeometry(r, n || 8)); // 앞(+z)만 보이는 원판: 얇은 원기둥 대신(면 1/4)
     const ico = (r, d) => T_(`i${r},${d}`, () => new T.IcosahedronGeometry(r, d || 0));
-    const torus = (Rr, r, arc, n) => T_(`t${Rr},${r},${arc},${n}`, () => new T.TorusGeometry(Rr, r, 5, n || 10, arc));
+    const torus = (Rr, r, arc, n, rs) => T_(`t${Rr},${r},${arc},${n}${rs ? "," + rs : ""}`, () => new T.TorusGeometry(Rr, r, rs || 5, n || 10, arc)); // rs: 관 단면 칸(가는 관은 3이면 충분)
+    // 위아래 면 없는 상자: 땅에 박히고 꼭대기가 눈높이보다 한참 위거나 아주 가는 기둥(면 12 → 8)
+    const boxO = (w, h, d) => T_(`B${w},${h},${d}`, () => { const g = new T.BoxGeometry(w, h, d).toNonIndexed(), q = new T.BufferGeometry(); for (const k of ["position", "normal"]) { const a = g.attributes[k].array; q.setAttribute(k, new T.BufferAttribute(new Float32Array([...a.slice(0, 36), ...a.slice(72)]), 3)); } return q; });
+    // 아래 반쪽 띠: 주차 차 바퀴처럼 위 반이 차체에 가려질 때(x축으로 눕히면 θ PI~2PI가 아래)
+    const cylH = (r, h, n) => T_(`h${r},${h},${n}`, () => new T.CylinderGeometry(r, r, h, n || 4, 1, true, PI, PI));
     const rock = () => T_("rock", () => { const g = new T.DodecahedronGeometry(1, 1); const p = g.attributes.position; const r = i => { const v = Math.sin(Math.round(p.getX(i) * 97) * 12.9898 + Math.round(p.getY(i) * 97) * 78.233 + Math.round(p.getZ(i) * 97) * 37.719) * 43758.5453; return v - Math.floor(v); }; for (let i = 0; i < p.count; i++) { const k = .9 + r(i) * .2; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
     // 화분 덤불처럼 작게 쓰는 바위: 면 36개(큰 바위 144개의 1/4)
     const rockS = () => T_("rockS", () => { const g = new T.DodecahedronGeometry(1, 0).toNonIndexed(); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = Math.sin(Math.round(p.getX(i) * 97) * 12.9898 + Math.round(p.getY(i) * 97) * 78.233 + Math.round(p.getZ(i) * 97) * 37.719) * 43758.5453, k = .9 + (v - Math.floor(v)) * .2; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
@@ -268,7 +272,7 @@
       // 전봇대와 전선(두 가닥, 가운데가 처지게 두 토막)
       for (let i = 0; i < poles.length; i++) {
         const P0 = poles[i]; if (!P0) continue; const W = [P0[0], P0[1], P0[2], P0[3]];
-        put(cyl(.13, .17, 9, 7), "#9a968c", W, [0, 4.5, 0]); put(box(1.8, .12, .12), "#6a6a66", W, [0, 8.2, 0]); put(cyl(.28, .28, .7, 8), "#7d7f80", W, [.4, 7.3, .2]);
+        put(cyl(.13, .17, 9, 7), "#9a968c", W, [0, 4.5, 0]); put(box(1.8, .12, .12), "#6a6a66", W, [0, 8.2, 0]); put(cylO(.28, .28, .7, 8), "#7d7f80", W, [.4, 7.3, .2]); put(disc(.28, 8), "#7d7f80", W, [.4, 6.95, .2], [PI / 2, 0, 0]); // 7m 위 통: 윗면은 안 보여 밑면만
         const P1 = poles[i + 1]; if (!P1) continue;
         for (const ox of [-.75, .75]) {
           const ax = P0[0] + Math.cos(P0[3]) * ox, az = P0[2] - Math.sin(P0[3]) * ox, bx = P1[0] + Math.cos(P1[3]) * ox, bz = P1[2] - Math.sin(P1[3]) * ox;
@@ -349,7 +353,7 @@
           if (s === 0 && cw < 5) continue;
           const ox = bx + ux * s + nx * sd * .45, oz = bz + uz * s + nz * sd * .45;
           if (bAt(ox, oz)) continue;
-          put(cyl(.11, .13, .85, 8), "#5a5f66", [ox, y, oz, yaw], [0, .425, 0]);
+          put(cylO(.11, .13, .85, 8), "#5a5f66", [ox, y, oz, yaw], [0, .425, 0]); put(disc(.11, 8), "#5a5f66", [ox, y, oz, yaw], [0, .85, 0], [-PI / 2, 0, 0]); // 밑면은 땅에 묻혀 윗면 원판만
           put(cylO(.115, .115, .07, 8), "#e9e4d6", [ox, y, oz, yaw], [0, .7, 0]);
         }
         // 넓은 길 건널목: 보행 신호기(맞은편을 보게)
@@ -543,12 +547,12 @@
     /* ---------- 6. 자전거 거치대 ---------- */
     function rack(x, z, yaw, n, bikes, roof) {
       const y = gY(x, z) + .01, W = [x, y, z, yaw];
-      for (let i = 0; i < n; i++) { const ox = (i - (n - 1) / 2) * .9; put(torus(.38, .03, PI, 8), "#9aa1a8", W, [ox, .45, 0], [0, PI / 2, 0]); put(box(.06, .45, .06), "#9aa1a8", W, [ox, .22, -.38]); put(box(.06, .45, .06), "#9aa1a8", W, [ox, .22, .38]); }
+      for (let i = 0; i < n; i++) { const ox = (i - (n - 1) / 2) * .9; put(torus(.38, .03, PI, 8, 3), "#9aa1a8", W, [ox, .45, 0], [0, PI / 2, 0]); put(box(.06, .45, .06), "#9aa1a8", W, [ox, .22, -.38]); put(box(.06, .45, .06), "#9aa1a8", W, [ox, .22, .38]); }
       put(box(n * .9, .04, .08), "#7f868d", W, [0, .02, 0]);
       for (let i = 0; i < bikes; i++) {
         const ox = (i * 2 - (n - 1) / 2 + .45) * .9; if (Math.abs(ox) > n * .45) continue;
         const c = ["#2b6cb0", "#c0392b", "#2d2d2d", "#e0e0e0", "#2e8b57"][(i + n) % 5];
-        for (const wz of [-.52, .52]) put(torus(.33, .035, 2 * PI, 8), "#1f2124", W, [ox + .18, .34, wz], [0, PI / 2, 0]);
+        for (const wz of [-.52, .52]) put(torus(.33, .035, 2 * PI, 8, 3), "#1f2124", W, [ox + .18, .34, wz], [0, PI / 2, 0]);
         put(box(.05, .05, 1.0), c, W, [ox + .18, .55, 0]); put(box(.05, .45, .05), c, W, [ox + .18, .55, -.18], [.35, 0, 0]);
         put(box(.07, .05, .22), "#222", W, [ox + .18, .82, -.2]); put(box(.5, .04, .04), "#333", W, [ox + .18, .88, .45]);
       }
@@ -760,7 +764,7 @@
         put(box(1.78, suv ? .78 : .62, 4.3), c, W, [0, suv ? .56 : .5, 0]);
         put(box(1.58, suv ? .56 : .5, suv ? 2.7 : 2.2), "#22282f", W, [0, suv ? 1.22 : 1.06, suv ? -.35 : -.2]);
         put(box(1.5, .07, suv ? 2.5 : 1.8), c, W, [0, suv ? 1.5 : 1.31, suv ? -.35 : -.25]);
-        for (const sx of [-.82, .82]) for (const sz of [-1.35, 1.35]) put(cyl(.33, .33, .22, 8), "#1b1c1e", W, [sx, .33, sz], [0, 0, PI / 2]);
+        for (const sx of [-.82, .82]) for (const sz of [-1.35, 1.35]) { put(cylH(.33, .22, 4), "#1b1c1e", W, [sx, .33, sz], [0, 0, PI / 2]); put(disc(.33, 8), "#1b1c1e", W, [sx * 1.134, .33, sz], [0, sx * PI / 2 / .82, 0]); } // 바퀴: 안쪽 면은 차 밑, 위 반 띠는 차체에 가려 바깥 원판과 아래 반 띠만
         put(box(1.5, .12, .04), "#f4f1e6", W, [0, .62, 2.16]); put(box(1.5, .1, .04), "#b3262b", W, [0, .68, -2.16]);
         cars++; (K.parkedCars = K.parkedCars || []).push({ x, z, yaw: W[3], w: 1.8, l: 4.3 });
       }
@@ -799,26 +803,35 @@
         const a = poly[i], c = poly[(i + 1) % poly.length], dx = c[0] - a[0], dz = c[1] - a[1], Lg = Math.hypot(dx, dz); if (Lg < .5) continue;
         const yaw = Math.atan2(dx, dz) + PI / 2;
         let prev = 0, prevEnd = null, run = 0; // prev: 1 담장 칸, 2 길 틈
+        // 돌 담, 덮개, 가로대 둘은 2.5m 칸마다 따로 두지 않고 끊기지 않은 구간을 한 줄로 잇는다(비탈은 기울여서, 땅이 휘면 끊는다)
+        let wr = [];
+        const wfits = q => { const f = wr[0]; return wr.every(o => Math.abs(f[1] + (q[1] - f[1]) * (o[0] - f[0]) / (q[0] - f[0] || 1) - o[1]) < .1); };
+        const wflush = () => {
+          if (!wr.length) return; const f = wr[0], l = wr[wr.length - 1], r0 = f[2], r1 = l[3], L = r1 - r0, k = l[0] > f[0] ? (l[1] - f[1]) / (l[0] - f[0]) : 0, sm = (r0 + r1) / 2;
+          const W = [a[0] + dx * sm / Lg, f[1] + k * (sm - f[0]), a[1] + dz * sm / Lg, yaw], len = Math.hypot(L, k * L), R = [0, 0, -Math.atan(k)];
+          put(box(len, .55, .32), "#b9b2a5", W, [0, .2, 0], R); put(box(len, .06, .38), "#a49d90", W, [0, .5, 0], R);
+          for (const yy of [.75, 1.72]) put(box(len, .05, .05), "#3c4349", W, [0, yy, 0], R); wr = [];
+        };
         const pillar = (x, z) => { const W = [x, gY(x, z), z, yaw]; put(box(.7, 2.0, .7), "#a8a196", W, [0, 1.0, 0]); put(box(.86, .14, .86), "#8f897e", W, [0, 2.07, 0]); };
         for (let s = 0; s < Lg; s += 2.5) {
-          const e = Math.min(2.5, Lg - s); if (e < .4) continue;
+          const e = Math.min(2.5, Lg - s); if (e < .4) { wflush(); continue; }
           const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg;
-          if (!near(mx, mz, LOW || MOB ? 380 : R) || !inB(mx, mz)) { prev = 0; continue; }
-          if (K.waterAt && K.waterAt(mx, mz) != null) { prev = 0; continue; } // 바다, 연못 위로는 담장을 세우지 않는다
+          if (!near(mx, mz, LOW || MOB ? 380 : R) || !inB(mx, mz)) { prev = 0; wflush(); continue; }
+          if (K.waterAt && K.waterAt(mx, mz) != null) { prev = 0; wflush(); continue; } // 바다, 연못 위로는 담장을 세우지 않는다
           const rd = K.roadAt && K.roadAt(mx, mz);
-          if (rd || onOther(mx, mz, null, 3)) { if (prev === 1 && prevEnd) pillar(prevEnd[0], prevEnd[1]); prev = 2; continue; }
-          if (bAt(mx, mz) || (K.buildingsNear && K.buildingsNear(mx, mz, 1.5).some(B => K.distToBuilding(B, mx, mz) < 1.2))) { prev = 0; continue; }
+          if (rd || onOther(mx, mz, null, 3)) { if (prev === 1 && prevEnd) pillar(prevEnd[0], prevEnd[1]); prev = 2; wflush(); continue; }
+          if (bAt(mx, mz) || (K.buildingsNear && K.buildingsNear(mx, mz, 1.5).some(B => K.distToBuilding(B, mx, mz) < 1.2))) { prev = 0; wflush(); continue; }
           if (prev === 2) pillar(a[0] + dx * s / Lg, a[1] + dz * s / Lg);
           prev = 1; prevEnd = [a[0] + dx * (s + e) / Lg, a[1] + dz * (s + e) / Lg];
           if (++run % 10 === 0) { const W0 = [a[0] + dx * s / Lg, 0, a[1] + dz * s / Lg, yaw]; W0[1] = gY(W0[0], W0[2]); put(box(.42, 1.75, .42), "#b1aa9d", W0, [0, .88, 0]); }
           // 다음 칸이 길이면 이 칸 끝에 기둥을 크게(문기둥 느낌)
           const y = gY(mx, mz), W = [mx, y, mz, yaw];
-          put(box(e, .55, .32), "#b9b2a5", W, [0, .2, 0]); put(box(e, .06, .38), "#a49d90", W, [0, .5, 0]);
           put(box(.12, 1.35, .12), "#3c4349", W, [-e / 2 + .06, 1.15, 0]);
-          for (const yy of [.75, 1.72]) put(box(e, .05, .05), "#3c4349", W, [0, yy, 0]);
-          if (!LOW && near(mx, mz, 260)) { for (let q = .5; q < e; q += .5) put(box(.03, 1.0, .03), "#3c4349", W, [-e / 2 + q, 1.24, 0]); } else put(box(e, .95, .02), "#4a5157", W, [0, 1.24, 0]);
+          { const q = [s + e / 2, y, s, s + e]; if (wr.length && !wfits(q)) wflush(); wr.push(q); }
+          if (!LOW && near(mx, mz, 260)) { for (let q = .5; q < e; q += .5) put(boxO(.03, 1.0, .03), "#3c4349", W, [-e / 2 + q, 1.24, 0]); } else put(box(e, .95, .02), "#4a5157", W, [0, 1.24, 0]);
           fenceM += e;
         }
+        wflush();
       }
     }
     stats.fenceM = Math.round(fenceM);
@@ -1392,7 +1405,7 @@
             const e = Math.min(4, Lg - s); if (e < .5) continue;
             const mx = a[0] + dx * (s + e / 2) / Lg, mz = a[1] + dz * (s + e / 2) / Lg; if (bAt(mx, mz) || onOther(mx, mz, null, .5)) { rails(); continue; }
             const W = [mx, gY(mx, mz), mz, yaw], q = [s + e / 2, W[1], s, s + e];
-            put(box(.08, 4, .08), "#5c6a5e", W, [-e / 2, 2, 0]);
+            put(boxO(.08, 4, .08), "#5c6a5e", W, [-e / 2, 2, 0]);
             if (run.length && !fits(q)) rails(); run.push(q);
           }
           rails();

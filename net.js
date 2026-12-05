@@ -67,6 +67,7 @@
       peer.unregister(); clearProxy(peer); K.scene.remove(peer.group);
       peer.label.material.map.dispose(); peer.label.material.dispose();
       peers.delete(peer.id);
+      K.emit("netPeerRemoved", peer.mesh);
     }
     function updateCabSeats() {
       for (const cab of K.vehicles.fleet) {

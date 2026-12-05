@@ -1,5 +1,55 @@
 // Actual game boot and authored GLB locomotion/wardrobe smoke, not a joint-only test.
 const assert=require("node:assert/strict");
+async function checkPeerRigLifecycle(source,netSource){
+ const a=source.indexOf("  function candidates(){"),b=source.indexOf("  function animateRig(",a);
+ const n=netSource.indexOf("    function removePeer("),m=netSource.indexOf("    function updateCabSeats(",n);
+ if(a<0||b<0||n<0||m<0)throw Error("peer lifecycle functions not found");
+ const run=new Function("assert",`return (async()=>{
+  const rigs=new Set(),dressed=new Map(),loading=new Set(),peers=new Map(),wanted=new Set(),handlers={},releases=[];
+  let resolveMake;
+  const make=()=>new Promise(resolve=>{resolveMake=resolve;}),paint=(inst,look)=>{inst.painted=look;},play=()=>{},wearProps=()=>{},fit=()=>{},setAnchor=()=>{},setAvatarShadows=()=>{};
+  const release=inst=>releases.push(inst),lookOf=c=>c.obj.pose.look||{style:[]},sameParts=(a,b)=>a.head===b.head,low=false,farReady=false;
+  const T={Vector3:class{distanceTo(){return 1;}}},scratch=new T.Vector3(),cam={position:{}},P={mesh:{}};
+  const scene={visible:true,remove(g){g.parent=null;}},K={scene,net:{peers},on(n,f){handlers[n]=f;},emit(n,x){handlers[n]?.(x);}};
+  const shown=o=>{for(let p=o;p;p=p.parent){if(!p.visible)return false;if(p===scene)return true;}return false;};
+  const budget={peer:6,other:4,crowd:10},range={peer:140,other:90,crowd:60},clearProxy=()=>{};
+  const add=id=>{const group={parent:scene,visible:true},mesh={parent:group,visible:true,userData:{figure:{visible:true}},getWorldPosition(){},add(){}};
+   const peer={id,mesh,group,pose:{},unregister(){},label:{material:{map:{dispose(){}},dispose(){}}}};
+   rigs.add(mesh);peers.set(id,peer);return peer;};
+  `+source.slice(a,b)+netSource.slice(n,m)+`
+  // A remote user seated in a vehicle can still have a visible mesh for one frame.
+  const car=add("car");car.pose.vehicle="sedan";assert.equal(candidates().length,0,"vehicle peer must not be treated as a local NPC");
+  assert.equal(rigs.has(car.mesh),false,"peer should not occupy the NPC registry");
+  removePeer(car);assert.equal(peers.size,0);
+  // Depart before the first candidate scan (the mesh is still parented to the detached group).
+  const quick=add("quick");removePeer(quick);assert.equal(quick.mesh.parent,quick.group);assert.equal(rigs.has(quick.mesh),false,"departed peer must not leak into the rig registry");
+  // Depart while an outfit is still loading. Its result must be released, never attached.
+  const pending=add("pending"),c=candidates()[0];assert.equal(c.kind,"peer");wanted.add(c.key);dress(c);assert.equal(loading.has(c.key),true);
+  removePeer(pending);assert.equal(wanted.has(c.key),false);const late={};resolveMake(late);await Promise.resolve();await Promise.resolve();
+  assert.equal(dressed.has(c.key),false);assert.equal(loading.has(c.key),false);assert.equal(releases.includes(late),true);
+  // A live dressed peer is returned immediately when it leaves, not on the next scan.
+  const live=add("live"),l=candidates()[0];wanted.add(l.key);dress(l);const inst={wrapper:{}};resolveMake(inst);await Promise.resolve();await Promise.resolve();
+  assert.equal(dressed.has(l.key),true);assert.equal(l.host.userData.figure.visible,false);removePeer(live);
+  assert.equal(dressed.has(l.key),false);assert.equal(l.host.userData.figure.visible,true);assert.equal(releases.includes(inst),true);assert.equal(wanted.size,0);
+  // A peer may enter a vehicle or change clothes before the next 400 ms candidate scan.
+  const rider=add("rider"),rc=candidates()[0];wanted.add(rc.key);dress(rc);
+  rider.pose.vehicle="sedan";const riding={wrapper:{}};resolveMake(riding);await Promise.resolve();await Promise.resolve();
+  assert.equal(dressed.has(rc.key),false,"a completed load must not dress a seated peer");
+  assert.equal(releases.includes(riding),true);assert.equal(loading.has(rc.key),false);removePeer(rider);
+  const change=add("change");change.pose.look={head:"old",color:"blue"};
+  const cc=candidates()[0];wanted.add(cc.key);dress(cc);change.pose.look={head:"new",color:"red"};
+  const stale={wrapper:{}};resolveMake(stale);await Promise.resolve();await Promise.resolve();
+  assert.equal(dressed.has(cc.key),false,"a superseded outfit must not flash on screen");
+  assert.equal(releases.includes(stale),true);assert.equal(cc.host.userData.figure.visible,true);assert.equal(loading.has(cc.key),false);
+  dress(cc);change.pose.look={head:"new",color:"green"};const current={wrapper:{}};resolveMake(current);await Promise.resolve();await Promise.resolve();
+  assert.equal(dressed.has(cc.key),true,"same parts should reuse the completed skeleton");
+  assert.equal(current.painted.color,"green","latest colors must be applied");
+  assert.equal(dressed.get(cc.key).lookKey,JSON.stringify(change.pose.look));removePeer(change);
+  assert.equal(rigs.size,0);assert.equal(peers.size,0);assert.equal(loading.size,0);
+ })();`);
+ await run(assert);
+}
+
 async function checkWardrobeSave(source){
  const pStart=source.indexOf("function persist(){"),pEnd=source.indexOf("const playerClip",pStart);
  const start=source.indexOf("async()=>{ok.disabled=true;const done=await apply(draft);"),end=source.indexOf(',"aw-ok");',start);
@@ -93,6 +143,7 @@ async function checkPooledShadows(source){
  return checks;
 }
 module.exports=async({browser,base,out})=>{
+ await checkPeerRigLifecycle(avatarSource,require("node:fs").readFileSync(require("node:path").join(__dirname,"../net.js"),"utf8"));
  await checkWardrobeSave(avatarSource);
  await checkPooledShadows(require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8"));
  for(const mobile of [false,true]){

@@ -618,7 +618,8 @@
   }
   function candidates(){
    const out=[],cp=cam.position,peers=K.net?.peers;
-   if(peers)for(const peer of peers.values()){const m=peer.mesh;if(!m||!shown(m)||peer.pose?.vehicle)continue;m.getWorldPosition(scratch);out.push({kind:"peer",key:m,host:m,obj:peer,d:scratch.distanceTo(cp)});}
+   // Online rigs have their own budget and lifecycle, not the local NPC registry.
+   if(peers)for(const peer of peers.values()){const m=peer.mesh;if(!m)continue;rigs.delete(m);if(!shown(m)||peer.pose?.vehicle)continue;m.getWorldPosition(scratch);out.push({kind:"peer",key:m,host:m,obj:peer,d:scratch.distanceTo(cp)});}
    for(const rig of rigs){
     if(rig===P.mesh||out.some(o=>o.host===rig))continue;
     if(!rig.parent){if(!dressed.has(rig))rigs.delete(rig);continue;}
@@ -630,10 +631,17 @@
   }
   function dress(c){
    if(dressed.has(c.key)||loading.has(c.key))return;
-   const look=lookOf(c);loading.add(c.key);
+   let look=lookOf(c);loading.add(c.key);
    make(look).then(inst=>{
     loading.delete(c.key);
     if(!wanted.has(c.key)){release(inst);return;}
+    // Loading can finish between candidate scans, after a peer changes outfit or enters a vehicle.
+    if(c.kind==="peer"){
+     if(K.net?.peers?.get(c.obj.id)!==c.obj||c.obj.pose?.vehicle||!shown(c.host)){release(inst);return;}
+     const latest=lookOf(c);
+     if(!sameParts(look,latest)){release(inst);return;}
+     look=latest; // Colors and facial details can use the skeleton that just finished loading.
+    }
     paint(inst,look);play(inst,"idle");if(c.kind!=="peer")wearProps(inst,look.style,false);
     const rec={inst,kind:c.kind,obj:c.obj,host:c.host,last:new T.Vector3(),speed:0,first:true,lookKey:JSON.stringify(look)};
     if(c.host){c.host.add(inst.wrapper);fit(inst,1.75);c.host.userData.figure.visible=false;setAnchor(c.host,inst);}
@@ -649,6 +657,8 @@
    if(r.kind==="crowd")r.obj.avatarDressed=false;
    release(r.inst);
   }
+  // A departing mesh may still be parented to its detached group.
+  K.on?.("netPeerRemoved",mesh=>{rigs.delete(mesh);wanted.delete(mesh);undress(mesh);});
   function animateRig(r,dt){
    const host=r.host;host.getWorldPosition(scratch);
    if(r.first){r.last.copy(scratch);r.first=false;}

@@ -726,16 +726,25 @@
   }
   function farLookOf(c){let l=farLook.get(c.key);if(!l||c.kind==="peer"){l=lookOf(c);farLook.set(c.key,l);}return l;}
   // 매 프레임: 가까이 입힌 사람을 뺀 나머지를 먼 캐릭터로
+  /* 먼 사람 걸러내기(2026-12-05): 구운 캐릭터는 한 사람 6천 삼각형이라, 화면 밖이나 몇 픽셀로 줄어드는 거리(데스크톱 360m, 휴대폰 220m)는 그리지 않는다.
+     경북대 데스크톱에서 200~940m 밖 67명이 42만 삼각형을 쓰고 있었다. 걸러낸 사람도 '그렸다'로 쳐서 옛 인형이나 군중 상자가 대신 나오지 않게 한다. */
+  const farFr=new T.Frustum(),farPV=new T.Matrix4(),farSp=new T.Sphere(new T.Vector3(),1.2),FAR_MAX=K.tier==="low"?220:360;
+  function farCull(pos){const c=K.camera;if(!c)return false;if(c.position.distanceToSquared(pos)>FAR_MAX*FAR_MAX)return true;farSp.center.copy(pos);farSp.center.y+=.9;return !farFr.intersectsSphere(farSp);}
+  const farPos=new T.Vector3();
   function drawFar(){
    if(!farReady)return;
    for(const k of farKinds.values())k.n=0;
+   if(K.camera){K.camera.updateMatrixWorld();farFr.setFromProjectionMatrix(farPV.multiplyMatrices(K.camera.projectionMatrix,K.camera.matrixWorldInverse));}
    const peers=K.net?.peers;
    if(peers)for(const peer of peers.values()){const m=peer.mesh;if(!m||dressed.has(m)||!shown(m)||!m.userData?.figure)continue;
+    if(farCull(farPos.setFromMatrixPosition(m.matrixWorld))){m.userData.figure.visible=false;continue;}
     m.userData.figure.visible=!farPut(farLookOf({kind:"peer",key:m,host:m,obj:peer}),seatAmount(m)>.5,m.matrixWorld,m.userData.legL?.rotation.x||0,m.userData.legR?.rotation.x||0);}
    for(const rig of rigs){if(rig===P.mesh||dressed.has(rig)||!rig.parent||!shown(rig))continue;
+    if(farCull(farPos.setFromMatrixPosition(rig.matrixWorld))){rig.userData.figure.visible=false;continue;}
     rig.userData.figure.visible=!farPut(farLookOf({kind:"other",key:rig,host:rig,obj:rig}),seatAmount(rig)>.5,rig.matrixWorld,rig.userData.legL?.rotation.x||0,rig.userData.legR?.rotation.x||0);}
    K.combat?.pedestrians?.forEach((p,i)=>{
     p.index??=i;p.avatarFar=false;if(dressed.has(p)||p.driver)return;
+    if(farReady&&farKinds.size&&farCull(p.position)){p.avatarFar=true;return;}
     const s=1.75*(p.stature||1)/1.75;eFar.set(p.prone?-Math.PI/2*Math.min(1,p.prone/.35):0,p.yaw,0,"YXZ");
     mFar.compose(p.position,qFar.setFromEuler(eFar),sFar.set(s,s,s));const ph=farPhase.get(p),mv=ph!=null&&ph!==p.phase&&!p.prone;farPhase.set(p,p.phase);const sw=mv?Math.sin(p.phase||0)*.42:0;
     p.avatarFar=farPut(farLookOf({kind:"crowd",key:p,host:null,obj:p}),false,mFar,-sw,sw);});

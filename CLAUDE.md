@@ -8,7 +8,8 @@
 ## 커밋, 배포
 - 작업이 끝나면 문법 검사(아래)와 필요하면 `node tests/run.js tests/boot.js /tmp/out` 한 번만 하고 `main`에 바로 커밋, push한다. PR이나 확인 질문은 필요 없다.
 - `main`에 push하면 GitHub Pages가 자동 배포된다(`.github/workflows/pages.yml`). push 뒤 워크플로 결과를 확인한다.
-- 커밋 메시지는 한국어로, 무엇을 왜 바꿨는지 짧게. force push, 히스토리 다시 쓰기, 브랜치 삭제는 하지 않는다.
+- 커밋 메시지는 한국어로, 무엇을 왜 바꿨는지 짧게. force push와 히스토리 다시 쓰기는 하지 않는다.
+- 작업 브랜치와 PR은 끝나면 바로 정리한다. main에 들어간 브랜치는 원격에서 지우고, 반영했거나 그만둔 PR은 바로 닫는다(열린 PR 브랜치와 다른 세션이 쓰는 중인 브랜치는 그대로). 클라우드 세션은 프록시가 브랜치 삭제를 막으므로(HTTP 403) 지울 브랜치를 `/mnt/project-files/branch-cleanup/pending.tsv`(저장소, 브랜치, SHA)에 적고 사용자에게 알린다.
 - 여러 세션이 같이 push할 수 있다. push 전에 `git pull --rebase`.
 
 ## 구조

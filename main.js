@@ -10,9 +10,11 @@
     return new Promise(r => requestAnimationFrame(() => setTimeout(() => r(D), 0)));
   }).then(D => {
     const K = KRPG.buildWorld(D, $("view"));
-    prog(100);
-    // 로딩 화면(loading.js)이 닫힐 때 들어간다
-    const enter = () => { $("loading")?.remove(); $("hud").hidden = false; K.start(); window.__g = K; /* 테스트와 콘솔 디버그용 */ };
-    try { if (window.KaistLoading) window.KaistLoading.finish(enter); else enter(); } catch (e) { console.warn(e); enter(); }
+    prog(70, L("캐릭터와 소품 받는 중", "Loading characters and props"));
+    // 세계는 로딩 화면 뒤에서 먼저 돌고(begin), 에셋이 다 오면 로딩 화면이 닫히며 들어간다(enter). loading.js finish 참고.
+    let started = false;
+    const begin = () => { if (!started) { started = true; K.start(); } };
+    const enter = () => { begin(); $("loading")?.remove(); $("hud").hidden = false; window.__g = K; /* 테스트와 콘솔 디버그용 */ };
+    try { if (window.KaistLoading) window.KaistLoading.finish(enter, begin); else enter(); } catch (e) { console.warn(e); enter(); }
   }).catch(e => { console.error(e); $("loadmsg").textContent = L("지도를 불러오지 못했어요: ", "Could not load the map: ") + e.message; window.KaistLoading?.fail(); });
 })();

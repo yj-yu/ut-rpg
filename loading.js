@@ -4,6 +4,17 @@
 "use strict";
 const box=document.getElementById("loading"), msg=document.getElementById("loadmsg"), fill=document.getElementById("loadbar");
 if(!box||!msg||!fill)return;
+/* 에셋 세기(2026-12-06): 같은 출처로 가는 fetch(GLTFLoader의 FileLoader 포함)와 THREE 기본 LoadingManager(그림 텍스처)가
+   몇 개 시작했고 몇 개 끝났는지 센다. finish()는 세계를 로딩 화면 뒤에서 먼저 돌리고, 받는 것이 다 끝나 조용해지면 연다. */
+const net={started:0,ended:0};
+const same=u=>{try{return new URL(typeof u==="string"?u:u&&u.url||String(u),location.href).origin===location.origin;}catch(e){return false;}};
+const f0=window.fetch;
+if(typeof f0==="function")window.fetch=function(u,o){const mine=same(u);if(!mine)return f0.apply(this,arguments);net.started++;let p;try{p=f0.apply(this,arguments);}catch(e){net.ended++;throw e;}
+ const done=()=>{net.ended++;};p.then(done,done);return p;};
+const DM=window.THREE&&THREE.DefaultLoadingManager;
+if(DM&&DM.itemStart&&DM.itemEnd){const s0=DM.itemStart.bind(DM),e0=DM.itemEnd.bind(DM),r0=DM.itemError?.bind(DM);
+ DM.itemStart=u=>{net.started++;s0(u);};DM.itemEnd=u=>{net.ended++;e0(u);};if(r0)DM.itemError=u=>{r0(u);};}
+const busy=()=>Math.max(0,net.started-net.ended);
 const L=(ko,en)=>window.I18N?I18N.L(ko,en):ko;
 const S=window.SCHOOL||{}, M=S.mascot||null, C=S.colors||{};
 const pair=a=>Array.isArray(a)?L(a[0],a[1]||a[0]):String(a||"");
@@ -55,6 +66,7 @@ css.textContent=`
 .ks-tip{position:absolute!important;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(600px,88vw);box-sizing:border-box;padding:12px 16px;background:${hex(main,-.65)}cc;border:1px solid #ffffff1c;border-radius:12px;text-align:left;font-size:14px;line-height:1.5;color:#e2ecf8;word-break:keep-all}
 .ks-tip b{color:${acc};margin-right:8px}
 #loading.ks-out{opacity:0;transition:opacity .35s}
+.ks-skip{margin-top:4px;padding:8px 16px;border-radius:99px;border:1px solid ${acc};background:${hex(main,-.5)}cc;color:#fff;font:inherit;font-size:14px;cursor:pointer}
 @media(max-height:620px){.ks-badge{width:96px;height:96px}.ks-tip{display:none}#loading.kaist-splash{gap:6px}}
 @media(prefers-reduced-motion:reduce){.ks-star{animation:none}#loading.ks-out,#loading .bar i{transition:none}}
 `;
@@ -94,10 +106,26 @@ const welcome=pair(S.short)||L("캠퍼스","campus");
 window.KaistLoading={
  progress(v,label){if(!ended)render(Math.min(99,v),label);},
  fail(){ended=true;stop();box.classList.add("ks-error");gag.textContent=L("캠퍼스를 불러오지 못했어요.","Could not load the campus.");stage.textContent=L("불러오기 실패","Loading failed");},
- finish(cb){if(ended)return;ended=true;stop();render(99,L("거의 다 됐어요","Almost there"));gag.textContent=L("99%... 정문 앞에서 학생증 찾는 중!","99%... digging for your student ID at the gate!");
- let timer;
- function close(e){if(closed)return;closed=true;clearTimeout(timer);removeEventListener("keydown",close,true);box.removeEventListener("pointerdown",close);if(e){e.preventDefault();e.stopPropagation();}render(100,L("입장!","Enter!"));gag.textContent=L(welcome+"에 온 걸 환영해요!","Welcome to "+welcome+"!");box.classList.add("ks-out");setTimeout(()=>{stopAll();cb();},reduce?0:350);}
- addEventListener("keydown",close,true);box.addEventListener("pointerdown",close);timer=setTimeout(close,reduce?0:900);
+ /* finish(enter, begin): begin이 있으면 세계를 로딩 화면 뒤에서 먼저 돌려(begin) 캐릭터, 늦게 붙는 모듈, 가까운 모델을 받게 하고,
+    다 받아지면 enter로 들어간다. 너무 오래 걸리면 '바로 시작' 단추가 나오고, 아주 오래 걸리면(MAX) 그냥 연다. */
+ finish(cb,begin){if(ended)return;ended=true;
+ let timer=0,poll=0,quiet=0,last=performance.now(),skip=null;const t0=last,K=window.KRPG||{},low=K.tier==="low",MAX=low?40000:30000,base0=net.ended;
+ const block=e=>{if(skip&&e.target===skip)return;e.stopImmediatePropagation();};
+ function close(){if(closed)return;closed=true;clearTimeout(timer);clearInterval(poll);stop();removeEventListener("keydown",block,true);skip?.remove();
+  render(100,L("입장!","Enter!"));gag.textContent=L(welcome+"에 온 걸 환영해요!","Welcome to "+welcome+"!");box.classList.add("ks-out");setTimeout(()=>{stopAll();cb();},reduce?0:350);}
+ if(typeof begin!=="function"){render(99,L("거의 다 됐어요","Almost there"));timer=setTimeout(close,reduce?0:600);return;}
+ try{begin();}catch(e){console.warn(e);return close();}
+ addEventListener("keydown",block,true);
+ const pending=()=>{const w=[];
+  if(K.fxlazy&&!K.fxlazy.done)w.push("fx");if(K.funlazy&&!K.funlazy.done)w.push("fun");
+  if(K.avatar&&K.avatar.status==="loading")w.push("avatar");if(busy())w.push("net");return w;};
+ function tick(){const now=performance.now(),dt=now-last;last=now;const w=pending();quiet=w.length?0:quiet+dt;
+  const all=Math.max(1,net.started-base0),got=Math.max(0,Math.min(all,net.ended-base0));
+  const frac=w.length?Math.min(.95,got/(all+12),1-Math.exp(-(now-t0)/7000)):1; // 아직 시작 안 한 요청도 있으니 남은 몫을 조금 남겨 둔다
+  render(70+29*frac,w.includes("avatar")?L("캐릭터 옷 입히는 중","Dressing your character"):w.length?L("건물, 사람, 소품 불러오는 중 ","Loading people and props ")+got+"/"+all:L("거의 다 됐어요","Almost there"));
+  if(now-t0>6000&&!skip){skip=document.createElement("button");skip.type="button";skip.className="ks-skip";skip.textContent=L("기다리지 않고 바로 시작","Start now");skip.onclick=close;row.after(skip);}
+  if(quiet>=800&&now-t0>=1200||now-t0>MAX)close();}
+ poll=setInterval(tick,100);tick();
  }
 };
 })();

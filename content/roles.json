@@ -233,6 +233,65 @@
      }
     }
    ]
+  },
+  {
+   "id": "archstudio",
+   "icon": "📐",
+   "n": "건축설계 전시팀",
+   "d": "창작 이야기. 캠퍼스 보행 동선을 살피고 졸업작품 모형을 완성한다.",
+   "color": "#985c37",
+   "xp": 180,
+   "en": {
+    "n": "Architecture Exhibition Team",
+    "d": "A fictional story: study campus walking routes and finish a graduation exhibition model."
+   },
+   "steps": [
+    {
+     "spot": "gate",
+     "t": "정문에서 보행 동선 조사 시작",
+     "say": "전시팀 친구가 빈 스케치북을 건넨다. 이번 모형의 주제는 누구나 편하게 걸을 수 있는 캠퍼스다.",
+     "en": {
+      "t": "Begin the pedestrian survey at the gate",
+      "say": "A teammate hands you an empty sketchbook. The model's theme is a campus anyone can walk through comfortably."
+     }
+    },
+    {
+     "b": "중앙도서관",
+     "t": "도서관에서 설계 자료 정리하기(E)",
+     "say": "지형과 경사를 표시하고 이용자의 입장에서 길을 다시 그린다. 그림보다 사람들이 다니는 길이 먼저다.",
+     "en": {
+      "t": "Organize design references at the Central Library (E)",
+      "say": "Mark slopes and redraw the paths from a visitor's perspective. People come before pretty drawings."
+     }
+    },
+    {
+     "b": "건설환경관",
+     "t": "건설환경관에서 모의 경사 검토(E)",
+     "say": "친구가 모형 경사로의 길이를 다시 계산해 준다. 조금 돌아가더라도 누구나 이용할 수 있는 길을 남기기로 한다.",
+     "en": {
+      "t": "Review the model ramp at Civil and Environmental Engineering Hall (E)",
+      "say": "A teammate recalculates the model ramp. You keep an accessible route even if it takes a little longer."
+     }
+    },
+    {
+     "b": "학생회관",
+     "t": "학생회관에서 모형 의견 듣기(E)",
+     "say": "학생들에게 작은 스케치를 보여 준다. 비를 피할 쉼터와 쉬어 갈 자리가 필요하다는 의견을 받아 적는다.",
+     "en": {
+      "t": "Collect design feedback at the Student Center (E)",
+      "say": "Show students a sketch and note their suggestions for shelter from rain and places to rest."
+     }
+    },
+    {
+     "b": "건축관",
+     "t": "건축관에서 졸업작품 모의 전시(E)",
+     "say": "모형 옆에 보행 동선 지도를 붙인다. 심사를 마친 팀원이 웃으며 말한다. 이젠 우리가 만든 길도 한번 걸어 보자!",
+     "en": {
+      "t": "Hold a mock graduation exhibition at Architecture Hall (E)",
+      "say": "You place a pedestrian map next to the model. After the review, a teammate smiles: now let's walk the paths we designed!"
+     }
+    }
+   ]
   }
  ]
 }

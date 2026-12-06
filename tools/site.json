@@ -88,7 +88,9 @@
    "en": "ROTC Building"
   },
   "스마트ICT관": {
-   "en": "Smart ICT Hall"
+   "en": "Smart ICT Hall",
+   "fl": 6,
+   "h": 24
   },
   "건설환경관": {
    "en": "Civil and Environmental Engineering Hall"
@@ -122,6 +124,10 @@
   },
   "국원문화관": {
    "en": "Gukwon Culture Hall"
+  },
+  "대원생활관": {
+   "fl": 9,
+   "h": 35.4
   }
  }
 }

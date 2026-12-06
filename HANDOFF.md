@@ -44,3 +44,9 @@
 
 ## 캠퍼스 랜드마크
 - `campus-landmarks.js` + `SCHOOL.landmarks`: 정문, 시계탑, 석탑, 조형물 등 대표 랜드마크를 실제 OSM 자리에. 자세한 것은 `docs/LANDMARKS.md`.
+
+## 2026-12-07 충주캠퍼스 높이 및 건축설계 전시 이야기
+- 대원생활관(E16, OSM 777780290) 6층/23.2m → 9층/35.4m, 스마트ICT관(E17, OSM 777780341) 4층/15.8m → 6층/24.0m. 높이는 빌더 식(층×3.8+1.2m)의 추정치, 실측 아님. campus.json과 tools/site.json 동일 override. 기존 윤곽, 고도, 도로, 재질, 건물 이름 및 저장 규격 유지.
+- 실제 근거: [대학 공식 연혁(2015-03-31 대원생활관 준공)](https://aicc.ut.ac.kr/kor/sub01_02_01_01.do), [2025-08-06 공식 시설 기록(스마트ICT관 지하~6층)](https://www.ut.ac.kr/prog/fcltsDtqry/kor/sub07_05_05_04/view.do?cntno=12491), [공식 캠퍼스 지도](https://www.ut.ac.kr/prog/campusMap/kor/sub01_07_02/list.do?campus_code=dorm1), [위키백과 학교 개요](https://ko.wikipedia.org/wiki/국립한국교통대학교), [나무위키 미러 캠퍼스 설명](https://www.namu.moe/w/국립한국교통대학교/충주캠퍼스) (원본 접근 실패, 보조 자료로만 사용).
+- 건축설계 전시팀(archstudio) 창작 역할 5단계, 완료 180 XP 및 각 단계 기존 기본 40 XP, 인근 창작 대사 3개, 한/영. [공식 2026 졸업작품전 공지](https://www.ut.ac.kr/cop/bbs/BBSMSTR_000000000331/selectBoardArticle.do?nttId=1122005&pageIndex=1) (5/28~6/4 신건축관 1층 로비), [건축학과 시설](https://aicc.ut.ac.kr/archi/sub08_01.do), [공개 졸업작품전 이력](https://www.ut.ac.kr/cop/bbs/BBSMSTR_000000000776/selectBoardList.do). 실제 행사와 창작 시나리오 구분. 사진/텍스처/실존인물 사용 없음.
+- 기존 엔진 역할 로더, visit 이벤트, 명소 반경 및 XP 코드 확인. 데이터 단언 41개 통과, 현 main 기준 6e53dc0e67a2edabf4814322fc13bfd63de43490. 직전 Pages 47633948715 build/deploy 성공, 브라우저 검사 단계 없음. 로컬 GitHub DNS 실패로 실제 플레이/스크린샷/Mapillary 검증 불가, Blender 미설치. 별도 외관/입구/계단 변경은 근거와 검증 부족으로 보류. 다음: 새 Pages 및 실제 PC/모바일 역할 진행, E16/E17 외관/창문 수 확인.

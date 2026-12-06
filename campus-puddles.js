@@ -30,21 +30,34 @@
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
     const mat = new T.MeshBasicMaterial({ map: tex, color: new T.Color(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 });
     // 비가 오는 동안에는 빗방울 동심원이 웅덩이마다 다른 박자로 퍼진다(웅덩이 픽셀에서만 계산)
-    const rip = { uPT: { value: 0 }, uRain: { value: 0 } };
+    const rip = { uPT: { value: 0 }, uRain: { value: 0 }, uPSky: { value: new T.Color("#8da8c4") }, uPNight: { value: 0 }, uPIce: { value: 0 } };
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, rip);
-      sh.vertexShader = "varying float vPS;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n vPS = fract(instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.71);\n#else\n vPS = 0.0;\n#endif");
-      sh.fragmentShader = "varying float vPS; uniform float uPT; uniform float uRain;\n" + sh.fragmentShader.replace("#include <map_fragment>", [
+      sh.vertexShader = "varying float vPS;\nvarying vec3 vPW;\n" + sh.vertexShader.replace("#include <begin_vertex>", [
+        "#include <begin_vertex>",
+        "#ifdef USE_INSTANCING",
+        " vPS = fract(instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.71);",
+        " vPW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;",
+        "#else",
+        " vPS = 0.0; vPW = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+        "#endif"
+      ].join("\n"));
+      sh.fragmentShader = "varying float vPS; varying vec3 vPW; uniform float uPT; uniform float uRain; uniform vec3 uPSky; uniform float uPNight; uniform float uPIce;\n" + sh.fragmentShader.replace("#include <map_fragment>", [
         "#include <map_fragment>",
         "#ifdef USE_MAP",
         " vec2 rq = (vMapUv - 0.5) * 2.0; float ring = 0.0;",
+        " vec3 pv = normalize(cameraPosition - vPW);",
+        " float pfr = 0.08 + 0.92 * pow(1.0 - clamp(pv.y, 0.0, 1.0), 4.0);",
+        " vec3 pref = mix(uPSky * 0.65, uPSky * 1.25, pfr);",
+        " vec3 nightRef = vec3(0.95, 0.68, 0.36) * (0.25 + 0.75 * pfr) * uPNight * (0.55 + 0.45 * sin(vPS * 19.0 + rq.x * 3.0));",
+        " diffuseColor.rgb = mix(diffuseColor.rgb * 0.75, pref + nightRef * 0.45, pfr * (1.0 - uPIce * 0.75));",
         " for (int k = 0; k < 3; k++) { float fk = float(k); vec2 c = vec2(fract(vPS * 7.0 + fk * 0.37), fract(vPS * 13.0 + fk * 0.61)) - 0.5;",
         "  float t = fract(uPT * (0.8 + fk * 0.13) + vPS + fk * 0.33); float r = length(rq - c * 0.9);",
         "  ring += (1.0 - smoothstep(0.0, 0.07, abs(r - t * 0.7))) * (1.0 - t); }",
         " diffuseColor.rgb += ring * 0.45 * uRain;",
         "#endif"].join("\n"));
     };
-    mat.customProgramCacheKey = () => "puddle-ripples";
+    mat.customProgramCacheKey = () => "puddle-ripples-v2";
     const mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, MAX);
     const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
     mesh.name = "puddles"; mesh.renderOrder = 1; mesh.visible = false; mesh.frustumCulled = false; mesh.count = 0;
@@ -62,10 +75,10 @@
     }
     const sky = new T.Color(), dark = new T.Color("#2a333d"), ICE = new T.Color("#c9d6e2");
     let acc = 0;
-    K.onFrame(function (dt) {
+    (K.onRender || K.onFrame)(function (dt) {
       // 영하면 웅덩이가 살얼음으로 얼어 희뿌옇고 빗방울 동심원도 없다
       const tp = K.weather?.temp, ice = Number.isFinite(tp) && tp <= 0; state.ice = ice && mesh.visible;
-      rip.uPT.value += dt; rip.uRain.value = K.weather?.kind === "rain" && !ice ? 1 : 0;
+      rip.uPT.value += dt; rip.uRain.value = K.weather?.kind === "rain" && !ice ? 1 : 0; rip.uPIce.value = ice ? 1 : 0;
       if ((acc += dt) < .25) return; acc = 0;
       const wet = K.weather?.wet || 0;
       mesh.visible = wet > .35 && !K.inside;
@@ -73,6 +86,8 @@
       const pp = K.player?.pos; if (pp && Math.hypot(pp.x - cx, pp.z - cz) > 50) place(pp.x, pp.z);
       // 하늘(안개) 색을 비추되 조금 어둡게, 젖을수록 진하게
       sky.copy(K.scene.fog ? K.scene.fog.color : dark); mat.color.copy(dark).lerp(sky, .4); if (ice) mat.color.lerp(ICE, .55);
+      rip.uPSky.value.copy(sky);
+      rip.uPNight.value = K.skyDome?.material?.uniforms?.uNight?.value || (K.clock?.night ? 1 : 0);
       mat.opacity = Math.min(1, (wet - .35) / .4) * .72;
     });
   });

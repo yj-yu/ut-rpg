@@ -178,7 +178,7 @@
     snowify(gm, true); snowify(rm, false);
     let wob = 0;
     let hailT = 0, hailSaid = false;
-    K.onFrame(function (dt) {
+    (K.onRender || K.onFrame)(function (dt) {
       const P = K.player; if (!P) return;
       const wet = W.kind === "rain" || W.kind === "snow";
       // 진눈깨비: 비인데 기온이 1.5°C 아래이거나 어는 비(코드 66, 67)면 빗줄기에 흰 알갱이가 섞인다
@@ -190,7 +190,7 @@
       W.wet = Math.max(0, Math.min(1, W.wet + (W.kind === "rain" ? dt / 60 : -dt / 180)));
       if (g0 && Math.abs(W.wet - wetShown) > .01) {
         wetShown = W.wet; gm.color.copy(g0.c).multiplyScalar(1 - .3 * W.wet); gm.roughness = g0.r - .4 * W.wet;
-        if (far) far.material.color.copy(f0).multiplyScalar(1 - .25 * W.wet);
+        if (far && !K.clock) far.material.color.copy(f0).multiplyScalar(1 - .25 * W.wet);
         if (w0) wm.color.copy(w0).multiplyScalar(1 - .14 * W.wet);
         if (r0) rm.color.copy(r0).multiplyScalar(1 - .22 * W.wet);
       }

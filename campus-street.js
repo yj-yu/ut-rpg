@@ -1587,13 +1587,13 @@
     const HI = K.tier === "high", psM = tiled(propsS.p, propsS.n, null, propsS.c, propMat, "street-props-small", !LOW, LOW || MOB ? 150 : 500, LOW || MOB ? 150 : HI ? 420 : 280);
     // 먼 칸 숨기기(휴대폰 520m, 그 밖 900m 너머, 휴대폰 작은 소품은 150m). 시야 거리 안 건물 부품은 그대로 둔다
     let ft = 0;
-    K.onFrame((dt, end, wallDt) => {
+    (K.onRender || K.onFrame)((dt, end, wallDt) => {
       if ((ft += wallDt || dt) < .4) return; ft = 0; const cp = K.camera.position;
       for (const grp of tileGroups) { const far = grp.userData.far; for (const m of grp.children) { const sp = m.geometry.boundingSphere; m.visible = Math.hypot(sp.center.x - cp.x, sp.center.z - cp.z) - sp.radius < far; } }
     });
     // 젖은 날: 아스팔트와 보도블록이 어둡고 반들거린다(+ 프레넬 하늘 광택)
     let wt = 0, lastWet = -1;
-    K.onFrame((dt, end, wallDt) => {
+    (K.onRender || K.onFrame)((dt, end, wallDt) => {
       if ((wt += wallDt || dt) < .5) return; wt = 0;
       const fog = K.scene.fog ? K.scene.fog.color : K.scene.background;
       if (fog && fog.isColor) roadU.uRdSky.value.copy(fog);

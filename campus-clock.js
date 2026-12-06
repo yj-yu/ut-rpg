@@ -35,6 +35,7 @@ K.onBuilt(()=>{
  const sunDay=new T.Color("#fff1d8"),sunDusk=new T.Color("#f5a66b"),sunNight=new T.Color("#7789aa");
  const hemiSkyDay=new T.Color("#dbeaff"),hemiSkyDusk=new T.Color("#b6bce0"),hemiSkyNight=new T.Color("#4e689e");
  const hemiGndDay=new T.Color("#6b7a55"),hemiGndDusk=new T.Color("#594b3e"),hemiGndNight=new T.Color("#242632");
+ const farDay=new T.Color("#a4b98c"),farDusk=new T.Color("#6e6958"),farNight=new T.Color("#131c2b");
  const ambient=scene.children.find(o=>o.isAmbientLight);
  let lastNight=null,lastLabel="";
  const panel=document.createElement("div");panel.id="gk-time";panel.className="gk-panel";
@@ -79,6 +80,7 @@ K.onBuilt(()=>{
    K.hemi.groundColor.copy(hemiGndNight).lerp(hemiGndDay,light).lerp(hemiGndDusk,warmK*.45);
    K.hemi.intensity=.42+.68*light;
    if(ambient)ambient.intensity=.08+.34*light;
+   if(K.farGround?.material?.color){const wetK=1-.25*(wx.wet||0);K.farGround.material.color.copy(farNight).lerp(farDay,light).lerp(farDusk,warmK*.45).multiplyScalar(wetK*(.65+.35*(wx.light??1)));}
    K.renderer.toneMappingExposure=1.18-.14*light+.06*warmK;
    if(lastNight!==night()){lastNight=night();K.emit("worldtime",{minute,hour:h,night:lastNight,day:Math.floor(minute/DAY)});}
    const label=dateLabel()+"  "+timeLabel();if(label!==lastLabel){date.textContent=dateLabel();clock.textContent=timeLabel();lastLabel=label;}

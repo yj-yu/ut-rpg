@@ -28,7 +28,7 @@
     gm.customProgramCacheKey = function () { return prevKey.call(this) + "|cloudshadow"; };
     gm.needsUpdate = true;
     const state = K.cloudShadow = { strength: 0 };
-    K.onFrame(function (dt) {
+    (K.onRender || K.onFrame)(function (dt) {
       const cs = dt * (.5 + 3 * (K.wind?.strength ?? .15)); uni.uCST.value += cs; // 하늘 구름과 같은 빠르기와 방향으로
       uni.uCSO.value.x -= cs * .0127 * (K.wind?.dx ?? .87); uni.uCSO.value.y -= cs * .0127 * (K.wind?.dz ?? .49);
       const su = K.skyDome?.material?.uniforms; if (su) uni.uCSC.value = su.uCover.value;

@@ -763,8 +763,11 @@
         if (ST.errors++ < 3) console.warn("[gfx-modern]", e);
       }
     };
-    setTimeout(runScan, 1200);
-    setInterval(runScan, 4000);
+    const scheduleScan = () => {
+      runScan();
+      setTimeout(scheduleScan, scanState.settled ? 15000 : 4000);
+    };
+    setTimeout(scheduleScan, 1200);
     API.ready = true;
   }
 

@@ -355,6 +355,7 @@
     windify(flowerMat, 0, .35, .6, "flower", f => f.replace("#include <color_fragment>", "#include <color_fragment>\n#if defined( USE_COLOR_ALPHA ) || defined( USE_COLOR )\n if (vColor.r < 0.0) diffuseColor.rgb = vec3(0.16, 0.3, 0.1) * uGrass;\n#endif").replace("void main() {", "uniform vec3 uGrass;\nvoid main() {"));
     const tuftMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
     windify(tuftMat, 0, .6, 1.4, "tuft", null, .85);
+    if (!LOW) foliageSSS(tuftMat, "tuft", 0.75, 0.65);
     const rockMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
     windify(rockMat, 0, 1, 0, "rock", null, .55);
     // 꽃 아래 잎 색에 계절 잔디 색을 곱한다
@@ -520,9 +521,19 @@
     /* 물: 연못, 저수지 면. 땅을 조금 파서 물가를 만들고 하늘을 비춘다 */
     const ponds = D.a.filter(a => /^(water|basin|reservoir|pond)$/.test(a.t) && a.p.length > 2 && !(K.seaAt && sea(a.p[0][0], a.p[0][1])));
     let waterMesh = null; const pondInfo = [];
-    const waterU = { uTime: { value: 0 }, uSky: { value: new T.Color("#bcd7ee") }, uDeep: { value: new T.Color("#2e5a63") }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 1 }, uIce: { value: 0 }, uSnowI: { value: 0 } }; // uIce: 얼음 덮임(0..1), uSnowI: 얼음 위 눈
+    const waterU = { uTime: { value: 0 }, uSky: { value: new T.Color("#bcd7ee") }, uZenith: { value: new T.Color("#4f83c4") }, uSunCol: { value: new T.Color("#fff1d8") }, uDeep: { value: new T.Color("#2e5a63") }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSun: { value: 1 }, uWind: { value: .15 }, uRain: { value: 0 }, uIce: { value: 0 }, uSnowI: { value: 0 } }; // uIce: 얼음 덮임(0..1), uSnowI: 얼음 위 눈
     if (ponds.length) {
-      const pos = [], idx = []; const gpos = K.ground.geometry.attributes.position; let carved = false;
+      const pos = [], shore = [], idx = []; const gpos = K.ground.geometry.attributes.position; let carved = false;
+      const distRing = (x, z, ring) => {
+        let m2 = Infinity;
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+          const ex = a[0] + dx * t - x, ez = a[1] + dz * t - z, d2 = ex * ex + ez * ez;
+          if (d2 < m2) m2 = d2;
+        }
+        return Math.min(1, Math.sqrt(m2) / 3.5);
+      };
       for (const a of ponds) {
         let lv = Infinity; for (const q of a.p) lv = Math.min(lv, hAt(q[0], q[1]));
         let ccx = 0, ccz = 0; for (const q of a.p) { ccx += q[0]; ccz += q[1]; } ccx /= a.p.length; ccz /= a.p.length; lv = Math.min(lv, hAt(ccx, ccz)) + .15; pondInfo.push([a, lv]);
@@ -531,29 +542,61 @@
         for (let i = 0; i < gpos.count; i++) { const x = gpos.getX(i), z = gpos.getZ(i); if (x < bx0 || x > bx1 || z < bz0 || z > bz1) continue; if (pip(x, z, a.p) && gpos.getY(i) > lv - 1.2) { gpos.setY(i, lv - 1.2); carved = true; } }
         let ar = 0; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length]; ar += p[0] * q[1] - q[0] * p[1]; }
         const ring = ar < 0 ? a.p.slice().reverse() : a.p, base = pos.length / 3;
-        for (const q of ring) pos.push(q[0], lv, q[1]);
-        for (const t of T.ShapeUtils.triangulateShape(ring.map(q => new T.Vector2(q[0], q[1])), [])) idx.push(base + t[0], base + t[2], base + t[1]);
+        for (const q of ring) { pos.push(q[0], lv, q[1]); shore.push(0); }
+        const midMap = new Map();
+        const midOf = (i0, i1) => {
+          const k = i0 < i1 ? i0 * 65536 + i1 : i1 * 65536 + i0;
+          let m = midMap.get(k);
+          if (m != null) return m;
+          const mx = (ring[i0][0] + ring[i1][0]) * .5, mz = (ring[i0][1] + ring[i1][1]) * .5;
+          m = pos.length / 3;
+          pos.push(mx, lv, mz);
+          shore.push(distRing(mx, mz, ring));
+          midMap.set(k, m);
+          return m;
+        };
+        for (const t of T.ShapeUtils.triangulateShape(ring.map(q => new T.Vector2(q[0], q[1])), [])) {
+          const a0 = base + t[0], b0 = base + t[2], c0 = base + t[1];
+          const ab = midOf(t[0], t[2]), bc = midOf(t[2], t[1]), ca = midOf(t[1], t[0]);
+          idx.push(a0, ab, ca, ab, b0, bc, ca, bc, c0, ab, bc, ca);
+        }
       }
       if (carved) { gpos.needsUpdate = true; K.ground.geometry.computeVertexNormals(); }
-      const wg = new T.BufferGeometry(); wg.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); wg.setIndex(idx); wg.computeBoundingSphere();
+      const wg = new T.BufferGeometry(); wg.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); wg.setAttribute("aShore", new T.Float32BufferAttribute(shore, 1)); wg.setIndex(idx); wg.computeBoundingSphere();
       const wm = new T.ShaderMaterial({
         uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {}]), transparent: true, fog: true, depthWrite: true,
-        vertexShader: ["varying vec3 vW;", "#include <fog_pars_vertex>", "void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;", "#include <fog_vertex>", "}"].join("\n"),
-        fragmentShader: ["uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uSunDir; uniform float uSun; uniform float uIce; uniform float uSnowI; varying vec3 vW;", "#include <fog_pars_fragment>",
-          "void main(){ vec2 p = vW.xz; float t = uTime;",
-          " float nx = 0.05 * (sin(p.x * 0.8 + t * 1.2) + 0.6 * sin((p.x + p.y) * 1.7 - t * 1.6) + 0.3 * sin(p.y * 3.9 + t * 2.3));",
-          " float nz = 0.05 * (cos(p.y * 0.9 - t) + 0.6 * cos((p.y - p.x) * 1.5 + t * 1.4) + 0.3 * cos(p.x * 4.3 - t * 2.1));",
+        vertexShader: ["attribute float aShore; varying vec3 vW; varying float vShore;", "#include <fog_pars_vertex>", "void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vShore = aShore; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;", "#include <fog_vertex>", "}"].join("\n"),
+        fragmentShader: ["uniform float uTime; uniform vec3 uSky; uniform vec3 uZenith; uniform vec3 uSunCol; uniform vec3 uDeep; uniform vec3 uSunDir; uniform float uSun; uniform float uWind; uniform float uRain; uniform float uIce; uniform float uSnowI; varying vec3 vW; varying float vShore;", "#include <fog_pars_fragment>",
+          "float wHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+          "void main(){ vec2 p = vW.xz; float ws = 0.65 + clamp(uWind, 0.0, 1.0) * 1.1; float t = uTime * (0.85 + clamp(uWind, 0.0, 1.0) * 0.5); float amp = 0.042 * ws;",
+          " float nx = amp * (sin(p.x * 0.8 + t * 1.2) + 0.6 * sin((p.x + p.y) * 1.7 - t * 1.6) + 0.3 * sin(p.y * 3.9 + t * 2.3));",
+          " float nz = amp * (cos(p.y * 0.9 - t) + 0.6 * cos((p.y - p.x) * 1.5 + t * 1.4) + 0.3 * cos(p.x * 4.3 - t * 2.1));",
+          " if (uRain > 0.01 && uIce < 0.99) {",
+          "   for (int k = 0; k < 2; k++) {",
+          "     float fk = float(k); vec2 gp = p * 0.48 + vec2(fk * 3.7, fk * 5.1); vec2 gi = floor(gp); vec2 gf = fract(gp) - 0.5;",
+          "     float h = wHash(gi + fk * 17.3); vec2 dc = gf - (vec2(h, fract(h * 13.7)) - 0.5) * 0.5;",
+          "     float rd = length(dc); float rt = fract(uTime * (0.85 + h * 0.35) + h);",
+          "     float ring = sin((rd - rt * 0.45) * 28.0) * exp(-abs(rd - rt * 0.45) * 14.0) * (1.0 - rt);",
+          "     vec2 rdir = dc / max(rd, 0.001); float rk = ring * 0.14 * uRain * (1.0 - uIce);",
+          "     nx += rdir.x * rk; nz += rdir.y * rk;",
+          "   } }",
           " vec3 N = normalize(vec3(nx * (1.0 - uIce), 1.0, nz * (1.0 - uIce))); vec3 V = normalize(cameraPosition - vW);",
           " float fr = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);",
-          " vec3 c = mix(uDeep, uSky, clamp(fr * 1.2 + 0.06, 0.0, 1.0));",
-          " vec3 R = reflect(-V, N); c += vec3(1.0, 0.95, 0.82) * pow(max(dot(R, normalize(uSunDir)), 0.0), 220.0) * 2.2 * uSun;",
+          " vec3 R = reflect(-V, N); vec3 skyRef = mix(uSky, uZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));",
+          " vec3 shallow = mix(uDeep * vec3(1.15, 1.32, 1.18), vec3(0.22, 0.36, 0.34), 0.35);",
+          " vec3 baseWater = mix(shallow, uDeep, smoothstep(0.0, 0.85, vShore));",
+          " vec3 c = mix(baseWater, skyRef, clamp(fr * 1.15 + 0.06, 0.0, 1.0));",
+          " float sd = max(dot(R, normalize(uSunDir)), 0.0);",
+          " float glint = (pow(sd, 36.0) * 0.28 + pow(sd, 240.0) * 2.4) * uSun * (1.0 - uIce * 0.85);",
+          " c += uSunCol * glint;",
           // 언 연못: 물결이 멎고 푸르스름한 흰 얼음, 금 간 무늬와 군데군데 눈
           " if (uIce > 0.0) { vec2 q = p * 0.35; float cr = abs(sin(q.x * 3.1 + sin(q.y * 2.3)) * sin(q.y * 2.7 + sin(q.x * 1.9))); float crack = 1.0 - smoothstep(0.0, 0.05, cr);",
           "   float blot = 0.5 + 0.5 * sin(p.x * 0.7 + sin(p.y * 0.5) * 2.0) * sin(p.y * 0.6 + 1.3);",
           "   vec3 ice = mix(vec3(0.46, 0.57, 0.63), vec3(0.76, 0.83, 0.87), blot * 0.55 + fr * 0.45) - crack * 0.06;",
           "   ice = mix(ice, vec3(0.95, 0.97, 0.99), clamp(uSnowI * (0.5 + blot), 0.0, 1.0));",
           "   c = mix(c, ice, uIce); }",
-          " gl_FragColor = vec4(c, mix(0.93, 1.0, uIce));", "#include <tonemapping_fragment>", "#include <colorspace_fragment>", "#include <fog_fragment>", "}"].join("\n")
+          " float wa = mix(0.55, 0.94, smoothstep(0.0, 0.55, vShore));",
+          " gl_FragColor = vec4(c, mix(wa, 1.0, uIce));", "#include <tonemapping_fragment>", "#include <colorspace_fragment>", "#include <fog_fragment>", "}"].join("\n")
       });
       Object.assign(wm.uniforms, waterU);
       waterMesh = new T.Mesh(wg, wm); waterMesh.name = "nature-water"; waterMesh.renderOrder = 2; waterMesh.matrixAutoUpdate = false; waterMesh.updateMatrix(); scene.add(waterMesh);
@@ -606,15 +649,19 @@
           "float natH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
           "float natN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(natH(i), natH(i + vec2(1.0, 0.0)), f.x), mix(natH(i + vec2(0.0, 1.0)), natH(i + vec2(1.0, 1.0)), f.x), f.y); }",
           sh.fragmentShader].join("\n").replace("#include <map_fragment>", ["#include <map_fragment>",
+          " float natGreen = smoothstep(0.015, 0.08, diffuseColor.g - max(diffuseColor.r * 0.92, diffuseColor.b));",
           " { vec2 wp = vNatW.xz; float n1 = natN(wp * 0.045), n2 = natN(wp * 0.31 + 7.0)" + (LOW ? ", n3 = 0.5;" : ", n3 = natN(wp * 2.3 + 3.0);"),
-          "   float green = smoothstep(0.015, 0.08, diffuseColor.g - max(diffuseColor.r * 0.92, diffuseColor.b));",
-          "   vec3 tint = mix(vec3(1.0), uNatGrass, green);",
+          "   vec3 tint = mix(vec3(1.0), uNatGrass, natGreen);",
           "   float mott = 0.84 + 0.2 * n1 + 0.1 * n2 + 0.07 * n3;",
-          "   diffuseColor.rgb *= tint * mix(0.95 + 0.06 * n3, mott, green);",
-          "   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.05, 0.78), green * smoothstep(0.6, 0.85, n1) * 0.5); }"].join("\n"));
+          "   diffuseColor.rgb *= tint * mix(0.95 + 0.06 * n3, mott, natGreen);",
+          "   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.05, 0.78), natGreen * smoothstep(0.6, 0.85, n1) * 0.5); }"].join("\n"))
+          .replace("#include <roughnessmap_fragment>", [
+            "#include <roughnessmap_fragment>",
+            " roughnessFactor = clamp(mix(roughnessFactor * 0.78, min(1.0, roughnessFactor + 0.06), natGreen), 0.25, 1.0);"
+          ].join("\n"));
       };
       const ck = gm.customProgramCacheKey ? gm.customProgramCacheKey.bind(gm) : null;
-      gm.customProgramCacheKey = () => (ck ? ck() : "") + "+nature";
+      gm.customProgramCacheKey = () => (ck ? ck() : "") + "+nature2";
       gm.needsUpdate = true;
     }
 
@@ -668,6 +715,7 @@
     }
     const reedMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
     windify(reedMat, 0, .6, 2.2, "reed", null, .7);
+    if (!LOW) foliageSSS(reedMat, "reed", 0.85, 0.75);
     const reedM = inst(tuftG, reedMat, reeds.length, "nature-reeds");
     reeds.forEach((r, i) => { M.compose(V.set(r[0], Math.min(hAt(r[0], r[1]), r[2]) - .1, r[1]), Q.setFromAxisAngle(UP, r[4] * 6.28), S.set(r[3] * 2.2, r[3] * 4.2, r[3] * 2.2)); reedM.setMatrixAt(i, M); });
     reedM.count = reeds.length;
@@ -772,13 +820,15 @@
         }
         if (snap) vcApply(vcX, vcZ, vcFX, vcFZ);
       }
-      if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);
-      if (VC_ON && (vcN = (vcN + 1) % 3) === 0) { // 세 프레임에 한 번 카메라를 보고, 많이 움직였거나 돌았으면 다시 고른다
-        const f = vcView(), c = cam.position, turned = f[0] * vcFX + f[1] * vcFZ < .97 || (f[0] === 0) !== (vcFX === 0);
-        if (turned || (c.x - vcX) ** 2 + (c.z - vcZ) ** 2 > 225) vcApply(c.x, c.z, f[0], f[1]);
-        if (f[0] * lodFX + f[1] * lodFZ < .97 || (f[0] === 0) !== (lodFX === 0)) relod(px, pz);
+      if (!K.inside) {
+        if (Math.floor(px / TC) !== tuftCX || Math.floor(pz / TC) !== tuftCZ) relayTufts(px, pz);
+        if (VC_ON && (vcN = (vcN + 1) % 3) === 0) { // 세 프레임에 한 번 카메라를 보고, 많이 움직였거나 돌았으면 다시 고른다
+          const f = vcView(), c = cam.position, turned = f[0] * vcFX + f[1] * vcFZ < .97 || (f[0] === 0) !== (vcFX === 0);
+          if (turned || (c.x - vcX) ** 2 + (c.z - vcZ) ** 2 > 225) vcApply(c.x, c.z, f[0], f[1]);
+          if (f[0] * lodFX + f[1] * lodFZ < .97 || (f[0] === 0) !== (lodFX === 0)) relod(px, pz);
+        }
+        if ((px - lodX) ** 2 + (pz - lodZ) ** 2 > 400) relod(px, pz);
       }
-      if ((px - lodX) ** 2 + (pz - lodZ) ** 2 > 400) relod(px, pz);
       const fog = scene.fog ? scene.fog.color : scene.background;
       if (fog && fog.isColor) mtnU.uFog.value.copy(fog);
       if ((slow += dt) < .4) return; slow = 0;
@@ -787,6 +837,11 @@
       const day = Math.max(0, Math.min(1, sd.y * 3 + .15)); mtnU.uLight.value = .25 + .75 * day; waterU.uSun.value = day * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
       // 밤에는 물에 해 대신 달이 비친다(하늘 셰이더의 밤 정도 uNight와 달 방향, 달 밝기 KRPG.moon.illum)
       const su = K.skyDome?.material?.uniforms, un = su?.uNight?.value || 0;
+      if (su?.uZenith?.value) waterU.uZenith.value.copy(su.uZenith.value);
+      else if (fog && fog.isColor) waterU.uZenith.value.copy(fog).multiplyScalar(.55);
+      if (K.sun?.color) waterU.uSunCol.value.copy(K.sun.color);
+      waterU.uWind.value = K.wind ? (K.wind.strength || .15) : .15;
+      waterU.uRain.value = K.weather && K.weather.kind === "rain" ? 1 : 0;
       const folSunVis = day * (1 - un) * (K.weather && /rain|cloudy|fog/.test(K.weather.kind || "") ? .25 : 1);
       folU.uFolSun.value.set(sd.x, sd.y, sd.z, folSunVis);
       if (K.sun?.color) folU.uFolSunCol.value.copy(K.sun.color);

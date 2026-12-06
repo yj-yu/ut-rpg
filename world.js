@@ -48,7 +48,8 @@
     const sun = new T.DirectionalLight("#fff2dc", 2.2); sun.position.set(-180, 260, 120);
     if (renderer.shadowMap.enabled) {
       sun.castShadow = true; const S = TIER === "high" ? 2048 : 1024; sun.shadow.mapSize.set(S, S);
-      const c = sun.shadow.camera; c.left = c.bottom = -90; c.right = c.top = 90; c.near = 10; c.far = 700; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035;
+      const span = TIER === "high" ? 90 : 75;
+      const c = sun.shadow.camera; c.left = c.bottom = -span; c.right = c.top = span; c.near = 10; c.far = 700; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035;
     }
     const SHADOW_THROTTLE = renderer.shadowMap.enabled && TIER === "mid";
     if (SHADOW_THROTTLE) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
@@ -114,7 +115,7 @@
     ground.receiveShadow = true; ground.name = "ground"; ground.matrixAutoUpdate = false; ground.updateMatrix(); scene.add(ground); K.ground = ground;
     // 지도 밖은 먼 들판 한 장
     const far = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshBasicMaterial({ color: "#a4b98c" }));
-    far.rotation.x = -Math.PI / 2; far.position.set((X0 + X1) / 2, -2, (Z0 + Z1) / 2); far.updateMatrix(); far.matrixAutoUpdate = false; scene.add(far);
+    far.name = "far-ground"; far.rotation.x = -Math.PI / 2; far.position.set((X0 + X1) / 2, -2, (Z0 + Z1) / 2); far.updateMatrix(); far.matrixAutoUpdate = false; scene.add(far); K.farGround = far;
 
     /* 건물: 벽 한 메시 + 지붕 한 메시(그리기 호출 2번). 정점 색으로 건물마다 색을 다르게 */
     // 외벽 무늬와 종류 고르기는 campus-facades.js(KRPG.facadeKit)
@@ -290,6 +291,27 @@
     const wgeo = bufGeo(wp, wn, wc, wu); wgeo.setAttribute("fsd", new T.Float32BufferAttribute(wf, 2));
     const wmat = new T.MeshStandardMaterial({ map: facade, vertexColors: true, roughness: .82, metalness: .02 });
     const rmat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: T.DoubleSide });
+    {
+      const lowRf = TIER === "low";
+      rmat.onBeforeCompile = sh => {
+        sh.vertexShader = "varying vec3 vRfW;\nvarying vec3 vRfN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRfW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRfN = normalize(mat3(modelMatrix) * objectNormal);");
+        sh.fragmentShader = [
+          "varying vec3 vRfW; varying vec3 vRfN;",
+          "float rfH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+          "float rfN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rfH(i), rfH(i + vec2(1.0, 0.0)), f.x), mix(rfH(i + vec2(0.0, 1.0)), rfH(i + vec2(1.0, 1.0)), f.x), f.y); }",
+          sh.fragmentShader
+        ].join("\n").replace("#include <color_fragment>", [
+          "#include <color_fragment>",
+          " { vec2 rp = vRfW.xz; float n1 = rfN(rp * 0.28)" + (lowRf ? ", n2 = 0.5;" : ", n2 = rfN(rp * 1.85 + 5.1);"),
+          "   float flatK = smoothstep(0.7, 0.98, abs(vRfN.y));",
+          "   float grain = 0.90 + 0.14 * n1 + 0.06 * n2;",
+          "   float seam = 1.0 - 0.05 * flatK * smoothstep(0.92, 0.99, abs(sin(rp.x * 0.42)) * abs(sin(rp.y * 0.42)));",
+          "   float weather = mix(1.0, 0.87, smoothstep(0.58, 0.86, n1) * (0.45 + 0.35 * flatK));",
+          "   diffuseColor.rgb *= grain * seam * weather; }"
+        ].join("\n"));
+      };
+      rmat.customProgramCacheKey = () => "roof-grain-v1" + (lowRf ? "-l" : "");
+    }
     const walls = new T.Mesh(wgeo, wmat);
     const roofs = new T.Mesh(bufGeo(rp, rn, rc), rmat);
     walls.castShadow = roofs.castShadow = renderer.shadowMap.enabled; walls.receiveShadow = roofs.receiveShadow = renderer.shadowMap.enabled;
@@ -321,10 +343,11 @@
       const glint = { value: 0 }, glintDir = { value: new T.Vector3(0, 0, 1) }; K.buildingMeshes.glint = glint;
       FK.patch(walls.material, { uLateCut: lateCut, uGlint: glint, uGlintDir: glintDir, uAtlasN: { value: facade.image.width }, uAtlasMaxLod: { value: facade.image.width > 600 ? 4 : 3 } });
       let et = 0;
+      const nightPeak = TIER === "high" ? .98 : TIER === "mid" ? .72 : .62;
       K.onRender(dt => {
         if ((et += dt) < .5) return; et = 0;
         const h = K.clock ? K.clock.hour : 12, glow = Math.max(0, Math.min(1, (h - 18.2) / 1.6, 1), Math.min(1, (6.3 - h) / 1));
-        const v = Math.max(0, glow) * .6; if (Math.abs(v - walls.material.emissiveIntensity) > .01) walls.material.emissiveIntensity = v;
+        const v = Math.max(0, glow) * nightPeak; if (Math.abs(v - walls.material.emissiveIntensity) > .01) walls.material.emissiveIntensity = v;
         const late = h >= 12 ? Math.max(0, h - 22) / 3 : Math.min(1, (h + 2) / 3); lateCut.value = Math.min(1, late) * .55;
       });
       // 해가 낮을 때만 켠다. 반사 방향은 그릴 때마다 그 카메라 기준으로 바꿔 넣는다(창 반사는 보는 각도에 따라 달라진다)

@@ -53,10 +53,13 @@
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
     poolMat = new T.MeshBasicMaterial({ map: tex, color: "#ffcf8a", transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     pools = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, spots.length);
-    const hp = new Float32Array(spots.length * 3);
+    const hp = new Float32Array(spots.length * 3), N = new T.Vector3();
     spots.forEach(([x, z, yaw], i) => {
       const fx = Math.sin(yaw), fz = Math.cos(yaw), cx = x + fx * 1.6, cz = z + fz * 1.6;
-      V.set(cx, Math.max(K.hAt(cx, cz), K.hAt(x, z)) + .12, cz); M.compose(V, Q.identity(), S.set(12, 1, 12)); pools.setMatrixAt(i, M);
+      const hx = (K.hAt(cx + 2, cz) - K.hAt(cx - 2, cz)) * .25, hz = (K.hAt(cx, cz + 2) - K.hAt(cx, cz - 2)) * .25;
+      N.set(-Math.max(-.55, Math.min(.55, hx)), 1, -Math.max(-.55, Math.min(.55, hz))).normalize();
+      Q.setFromUnitVectors(Y, N);
+      V.set(cx, K.hAt(cx, cz) + .16, cz); M.compose(V, Q, S.set(12, 1, 12)); pools.setMatrixAt(i, M);
       hp.set([x + fx * .45, K.hAt(x, z) + 4.88, z + fz * .45], i * 3);
     });
     const hg = new T.BufferGeometry(); hg.setAttribute("position", new T.BufferAttribute(hp, 3));
@@ -70,7 +73,7 @@
   });
   let t = 0;
   // 0.5초(실제 시간)마다 한 번만 고친다. 느린 기기에서도 밤이 되면 바로 켜지게 게임 dt가 아닌 실제 시간으로 잰다
-  K.onFrame((dt, end, wallDt) => {
+  (K.onRender || K.onFrame)((dt, end, wallDt) => {
     if (!headMat || !end || (t += Number.isFinite(wallDt) ? wallDt : dt) < .5) return; t = 0;
     // 비구름으로 어두운 날(햇빛 배율 0.6 아래)은 늦은 오후와 이른 아침에도 미리 켠다
     const h = K.clock ? K.clock.hour : 12, dark = (K.weather?.light ?? 1) < .6, s = K.clock?.sun || { rise: 6.3, set: 18.6 }, want = h >= s.set + .4 || h < s.rise - .3 ? 1.6 : h >= s.set - .6 || h < s.rise + .2 || (dark && (h >= s.set - 2 || h < s.rise + 1.2)) ? .6 : 0; // 해 지는 시각을 따라 켜고 끈다

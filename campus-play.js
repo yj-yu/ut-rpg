@@ -35,6 +35,7 @@ window.KRPG.onBuilt(K => {
     api.asking = false; setPref(mode === "multi" ? "auto" : "off");
     try { sessionStorage.setItem("univ.play.asked", "1"); } catch (e) {}
     const el = $("campus-play"); if (el) el.remove();
+    try { window.KaistLoading?.release?.(); } catch (e) {} // 로딩 화면 안에서 골랐으면 받기가 끝나는 대로 들어간다
     if (mode === "multi" && joinPlaza()) K.toast(K.chat && K.social ? L("광장 방에 들어가는 중이에요. T로 채팅, V로 인사해 보세요", "Joining the plaza room. Press T to chat, V to wave") : L("광장 방에 들어가는 중이에요", "Joining the plaza room"));
     else if (mode !== "multi") K.toast(L("혼자 둘러봐요. 🌐 함께 단추로 언제든 들어갈 수 있어요", "Exploring solo. Tap 🌐 Online to join others any time"));
     K.emit("playMode", mode);
@@ -71,13 +72,21 @@ window.KRPG.onBuilt(K => {
   const loadingGone = () => { const l = $("loading"); return !l || l.hidden || getComputedStyle(l).display === "none" || !document.body.contains(l); };
   // 처음 온 사람에게 뜨는 조작법 카드(#card dl.controls)나 다른 모달 창(예: KAIST 편지)이 열려 있으면 닫을 때까지 기다린다(창이 겹치지 않게)
   const helpOpen = () => { const c = $("card"); return (!!c && !c.hidden && !!c.querySelector("dl.controls")) || [...document.querySelectorAll("dialog[open]")].some(d => { try { return d.matches(":modal"); } catch (e) { return true; } }); };
-  let waited = 0; const show = () => {
+  // 2026-12-06: 로딩 화면이 아직 있으면 그 안에 넣어 기다리는 동안 고르게 한다(들어간 뒤 창이 또 뜨지 않게). 못 넣으면 예전처럼 걷힌 뒤 띄운다.
+  let waited = 0, inLoad = false; const show = () => {
     if (!api.asking) return;
+    if (!inLoad && !loadingGone() && window.KaistLoading?.ask) {
+      try { inLoad = window.KaistLoading.ask(box); } catch (e) { inLoad = false; }
+      if (inLoad) { setTimeout(() => (last === "multi" ? multi : solo).focus({ preventScroll: true }), 50); return; }
+    }
+    if (inLoad) return;
     if (!loadingGone() && (waited += 200) < 30000) { setTimeout(show, 200); return; }
     if (helpOpen()) { setTimeout(show, 300); return; }
     document.body.append(box); setTimeout(() => (last === "multi" ? multi : solo).focus(), 50);
   };
   show();
+  // 로딩 화면이 고르기 전에 닫혔으면(바로 시작, 실패) 같은 창을 화면 위로 옮긴다
+  K.on("entered", () => { if (api.asking && inLoad && !document.body.contains(box)) { inLoad = false; show(); } });
   box.addEventListener("keydown", e => {
     if (e.target === nameIn) return;
     e.stopPropagation();

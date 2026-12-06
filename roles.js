@@ -116,6 +116,23 @@
     K.toast(L(`${r.n}(으)로 시작! ${r.steps[S.step].t}`, `Playing as ${r.n}. ${r.steps[S.step].t}`));
     K.emit("role", r);
   }
+  function inLoading() {
+    const LD = window.KaistLoading; if (!LD?.ask || !$("loading") || navigator.webdriver) return false; // 자동 시험은 예전처럼 들어간 뒤 카드
+    const el = document.createElement("div"); el.id = "ks-role";
+    el.innerHTML = `<p>${esc(L("누구로 걸어 볼까요?", "Who will you be today?"))}</p><small class="ks-rs">${esc(L("역할마다 캠퍼스를 도는 길이 달라요. 언제든 ⇄ 로 바꿀 수 있어요.", "Each role walks a different route. Switch any time with ⇄."))}</small>` +
+      DATA.roles.filter(r => !r.ch || S.done[r.ch]).map(r => `<button type="button" class="rolebtn" data-r="${r.id}"><span>${esc(r.icon)}</span><b>${esc(r.n)}</b><small>${esc(r.d)}</small></button>`).join("") +
+      `<button type="button" class="ks-later">${esc(L("나중에 고를게요", "Maybe later"))}</button>`;
+    let ok = false; try { ok = LD.ask(el); } catch (e) {}
+    if (!ok) return false;
+    let decided = false;
+    const done = () => { decided = true; try { LD.release(el); } catch (e) {} el.remove(); };
+    for (const b of el.querySelectorAll(".rolebtn")) b.onclick = () => { done(); setRole(b.dataset.r); };
+    el.querySelector(".ks-later").onclick = done;
+    el.addEventListener("keydown", e => e.stopPropagation());
+    // 고르기 전에 로딩 화면이 닫히면(바로 시작) 예전처럼 들어간 뒤 카드로 묻는다
+    K.on("entered", () => { if (!decided && !S.role) { el.remove(); const iv = setInterval(() => { if (S.role) return clearInterval(iv); if ($("card").hidden && !$("campus-play")) { clearInterval(iv); pick(); } }, 600); } });
+    return true;
+  }
   function look() { const r = role(); if (r && K.makeStudent) K.player.setLook(K.makeStudent(r.color)); }
 
   function arrive(st) {
@@ -147,6 +164,8 @@
       findSpots(); addChapters(); look(); paint();
       K.spots = SPOTS; K.role = { state: S, pick, setRole, target: () => { const st = step(); return st && target(st); } };
       // 처음이면 도움말 카드가 닫힌 뒤 역할 고르기
+      // 2026-12-06: 아직 로딩 화면이면 그 안에서 고르게 한다(들어간 뒤 창이 연달아 뜨지 않게). '나중에'면 이번 접속에서는 다시 묻지 않는다.
+      if (!S.role && inLoading()) return;
       if (!S.role) { const iv = setInterval(() => { if (S.role) return clearInterval(iv); if ($("card").hidden) { clearInterval(iv); pick(); } }, 600); }
     });
     // 건물 카드(E)로 목표 건물을 열면 도착

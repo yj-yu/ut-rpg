@@ -5,11 +5,27 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const KIND = { lecture: ["강의동", "Lecture hall"], lab: ["연구 시설", "Research facility"], dorm: ["기숙사", "Dormitory"], food: ["식당, 카페", "Food and cafe"], library: ["도서관", "Library"], club: ["학생 공간", "Student space"], admin: ["행정", "Administration"], other: ["기타", "Other"] };
 
-  function toast(msg, gold) {
+  /* 알림(2026-12-06): 로딩 화면 뒤에서 세계가 먼저 도는 동안 생긴 알림은 모아 두었다가 들어간 뒤 보여 주고,
+     한꺼번에 몰리면 조금씩 띄워 내보낸다(읽기 전에 밀려 사라지지 않게). 같은 글이 겹치면 하나만. */
+  const tq = []; let tLast = 0, tTimer = 0;
+  function show(msg, gold) {
+    tLast = performance.now();
     const d = document.createElement("div"); d.className = "toast" + (gold ? " gold" : ""); d.textContent = msg;
     $("toasts").appendChild(d); setTimeout(() => d.remove(), gold ? 4200 : 2600);
     while ($("toasts").children.length > 4) $("toasts").firstChild.remove();
   }
+  function pump() {
+    if (tTimer || !tq.length || !K.entered) return;
+    tTimer = setTimeout(() => { tTimer = 0; const t = tq.shift(); if (t) show(t[0], t[1]); pump(); }, Math.max(0, 450 - (performance.now() - tLast)));
+  }
+  function toast(msg, gold) {
+    if (tq.some(t => t[0] === msg)) return;
+    if (K.entered && !tq.length && performance.now() - tLast >= 450) return show(msg, gold);
+    tq.push([msg, !!gold]);
+    if (tq.length > 8) { const i = tq.findIndex(t => !t[1]); tq.splice(i < 0 ? 0 : i, 1); }
+    pump();
+  }
+  K.on("entered", () => { tLast = performance.now() + 500; pump(); });
   K.toast = toast;
 
   function stat() {
@@ -277,7 +293,13 @@
       for (const button of buttons) button.hidden = !touch || !(button.dataset.fleet === "roof" ? roof : rocket);
     }
     updateDriveControl();
-    if (!K.rpg.state.xp && !K.coachFirst) setTimeout(() => { if ($("card").hidden) help(); }, 400); // 휴대폰 첫 판은 campus-mobile.js의 그림 안내
+    // 처음 온 사람: 휴대폰은 campus-mobile.js의 그림 안내. 데스크톱은 로딩 화면에서 키를 보여 줬으면 긴 카드 대신 짧은 알림 하나(loading.js taught)
+    const firstHelp = () => {
+      if (K.rpg.state.xp || K.coachFirst) return;
+      if (window.KaistLoading?.taught) toast(L("❓ 조작법은 언제든 메뉴의 ❓에서 다시 볼 수 있어요", "❓ You can see all controls any time from ❓ in the menu"));
+      else setTimeout(() => { if ($("card").hidden) help(); }, 400);
+    };
+    if (K.entered) firstHelp(); else K.on("entered", firstHelp);
 
     K.on("xp", stat);
     K.on("levelup", e => toast(L(`레벨 업! Lv.${e.level}  ${e.title}`, `Level up! Lv.${e.level}  ${e.title}`), true));

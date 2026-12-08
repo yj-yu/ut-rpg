@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { once } from "node:events";
+import { once, on, EventEmitter } from "node:events";
 import { WebSocket } from "ws";
 import { Room } from "./room.js";
 
@@ -187,6 +187,46 @@ test("a background host hands its last frame to a visible guest without stealing
   assert.equal(s.room.host, b.member.id);
 });
 
+// Periodic state broadcasts may arrive before the claim reply.
+async function sendClaim(socket, vehicleId, signal) {
+  const packets = on(socket, "message", { signal, close:["close"] });
+  try {
+    socket.send(JSON.stringify({t:"claim",vehicleId}));
+    for await (const [raw] of packets) {
+      const packet = JSON.parse(raw);
+      if (packet.t === "claim") return packet;
+    }
+    throw new Error("Socket closed before claim acknowledgement");
+  } finally { await packets.return(); }
+}
+
+test("claim acknowledgement survives interleaved state packets", {timeout:2000}, async t => {
+  const state={t:"state",players:[]}, expected={t:"claim",vehicleId:"car-0",ok:true,owner:"a"};
+  const fixture = messages => {
+    const socket=new EventEmitter();
+    socket.send=raw=>{
+      assert.deepEqual(JSON.parse(raw),{t:"claim",vehicleId:"car-0"});
+      queueMicrotask(()=>{for(const p of messages)socket.emit("message",Buffer.from(JSON.stringify(p)));});
+    };
+    return socket;
+  };
+  for(const messages of [[expected],[state,expected],[state,state,expected],[state,{...expected,ok:false}],[state,{...expected,vehicleId:"car-1"}]]) {
+    const socket=fixture(messages);
+    assert.deepEqual(await sendClaim(socket,"car-0",t.signal),messages.at(-1));
+    assert.equal(socket.listenerCount("message"),0);
+    assert.equal(socket.listenerCount("close"),0);
+  }
+  const closed=fixture([state]), pending=sendClaim(closed,"car-0",t.signal);
+  closed.emit("close");
+  await assert.rejects(pending,/Socket closed/);
+  assert.equal(closed.listenerCount("message"),0);
+  const canceled=fixture([state]), controller=new AbortController();
+  const aborted=sendClaim(canceled,"car-0",controller.signal);
+  controller.abort();
+  await assert.rejects(aborted,{name:"AbortError"});
+  assert.equal(canceled.listenerCount("message"),0);
+});
+
 test("the HTTP game and WebSocket share a port; separate rooms cannot see each other", {timeout:12000}, async t => {
   const node = spawn(process.execPath, [fileURLToPath(new URL("index.js", import.meta.url))], {
     env:{...process.env,PORT:"0",HOST:"127.0.0.1"},stdio:["ignore","pipe","inherit"]
@@ -199,6 +239,23 @@ test("the HTTP game and WebSocket share a port; separate rooms cannot see each o
   for (const path of ["/","/three.min.js","/config.js","/content/vehicles/distance.json","/fleet-models.js","/campus.json"]) {
     const res=await fetch(base+path,{method:"HEAD"}); assert.equal(res.status,200,path);
   }
+  // The bundled HTTP server must serve the same skeletal assets as Pages.
+  const manifestResponse=await fetch(base+"/avatar-assets/manifest.json");
+  assert.equal(manifestResponse.status,200);
+  assert.match(manifestResponse.headers.get("content-type"),/^application\/json/);
+  const manifest=await manifestResponse.json();
+  const assets=[...Object.values(manifest.bodies).map(b=>b.anims),...manifest.parts.map(p=>p.file)];
+  for (const asset of assets) {
+    const res=await fetch(base+"/avatar-assets/"+asset,{method:"HEAD"});
+    assert.equal(res.status,200,asset);
+    assert.equal(res.headers.get("content-type"),"model/gltf-binary",asset);
+    assert.ok(Number(res.headers.get("content-length"))>12,asset);
+  }
+  const glb=await fetch(base+"/avatar-assets/"+assets[0]);
+  assert.equal(glb.status,200);
+  assert.equal(Buffer.from(await glb.arrayBuffer()).subarray(0,4).toString(),"glTF");
+  for(const denied of ["/avatar-assets/manifest.json.bak","/avatar-assets/parts/missing.glb","/avatar-assets/parts/%2e%2e%2f%2e%2e%2fserver/index.js","/avatar-assets/parts/private.js","/server/index.js"])
+    assert.equal((await fetch(base+denied)).status,404,denied);
   assert.equal((await fetch(base+"/server/index.js")).status,404);
   assert.ok(Object.hasOwn(await (await fetch(base+"/lan-address")).json(), "host"));
   const open = async room => {
@@ -217,8 +274,8 @@ test("the HTTP game and WebSocket share a port; separate rooms cannot see each o
   const [packet] = await once(resume,"message"), welcome=JSON.parse(packet);
   assert.equal(welcome.id,a.id); assert.notEqual(welcome.token,a.token);
   assert.equal((await retired)[0],4003);
-  resume.send(JSON.stringify({t:"claim",vehicleId:"car-0"}));
-  const [ack]=await once(resume,"message"); assert.equal(JSON.parse(ack).ok,true);
+  const ack=await sendClaim(resume,"car-0",t.signal);
+  assert.deepEqual(ack,{t:"claim",vehicleId:"car-0",ok:true,owner:a.id});
   const full=scene();
   for (let i=0;i<16;i++) assert.ok(full.enter("guest").member);
   assert.equal(full.enter("extra").member,null);

@@ -5,21 +5,37 @@ module.exports=async({browser,base,out})=>{
  for(const mobile of [false,true]){
   const page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1100,height:720}});
   const errors=[],consoleErrors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text());});
+  let stage="boot";
   try{
    await page.goto(base+"index.html?gfx=low&server=off&weather=off");
    await page.waitForFunction(()=>window.__g?.vehicles?.starter&&window.__g?.player&&window.__g?.role&&!document.getElementById("hud").hidden,null,{timeout:120000});
    // Run 47382079557: an open role/help card intercepted desktop E and hid
    // mobile #b-act (gwanak-theme.css). Complete onboarding like mobiletest.js
    // before freezing frame hooks. Do not dismiss cards during the actual ride.
-   await page.evaluate(()=>window.__g.role.setRole("fresh"));
+   stage="role selection";
+   // A fresh spawn already inside its first landmark must actually finish that
+   // step before dismissing onboarding. Slow software rendering can delay the
+   // arrival card until after a fixed number of dismissals (run 47642032878).
+   const spawnArrival=await page.evaluate(()=>{
+    const K=window.__g;K.role.setRole("fresh");
+    const step=K.role.state.step,t=K.role.target(),p=K.player.pos;
+    return step===0&&!!t&&Number.isFinite(t.r)&&Math.hypot(p.x-t.x,p.z-t.z)<t.r;
+   });
    await page.waitForFunction(()=>window.__g.role.state.role==="fresh");
+   if(spawnArrival){
+    stage="initial landmark arrival";
+    await page.waitForFunction(()=>window.__g.role.state.step>0,null,{timeout:120000});
+   }
    for(let i=0;i<4;i++){
     await page.waitForTimeout(700);
     await page.evaluate(()=>window.__g.closeCard());
    }
    await page.waitForTimeout(800);
+   stage="onboarding card/dialog clearance";
    await page.waitForFunction(()=>document.getElementById("card").hidden&&!document.querySelector("dialog[open]"),null,{timeout:5000});
+   stage="action button visibility";
    if(mobile)await page.locator("#b-act").waitFor({state:"visible",timeout:5000});
+   stage="starter approach and entry";
    const info=await page.evaluate(()=>{
     const K=window.__g,V=K.vehicles,P=K.player,v=V.starter,st=window.SCHOOL.start;
     K.closeCard?.();for(const d of document.querySelectorAll("dialog[open]"))d.close();document.activeElement?.blur();
@@ -43,6 +59,7 @@ module.exports=async({browser,base,out})=>{
    const entered=await page.evaluate(()=>{const V=window.__g.vehicles;return {active:V.active===V.starter,phase:V.transition?.phase,prompt:V.prompt()};});
    assert(entered.active,"E/action did not enter starter: "+JSON.stringify({input,entered,errors,consoleErrors:consoleErrors.slice(0,12)}));
    await page.evaluate(()=>{window.__g.vehicles.active.speed=0;});
+   stage="stationary safe exit";
    const beforeExit=await page.evaluate(()=>starterSnapshot());
    console.log("starter before exit",mobile?"mobile":"desktop",JSON.stringify(beforeExit));
    assert(beforeExit.cardHidden&&!beforeExit.dialogs.length,"Unexpected modal during ride: "+JSON.stringify(beforeExit));
@@ -56,7 +73,12 @@ module.exports=async({browser,base,out})=>{
    assert(!afterExit.active&&!afterExit.phase&&!afterExit.blocked&&!afterExit.occupied,"E/action did not reach a safe exit: "+JSON.stringify({beforeExit,exitInput,afterExit,errors,consoleErrors:consoleErrors.slice(0,12)}));
    assert.deepEqual(errors,[]);
    await page.screenshot({path:out+"/starter-"+(mobile?"mobile":"desktop")+".png"});
-  }catch(e){await page.screenshot({path:out+"/starter-failure-"+(mobile?"mobile":"desktop")+".png"}).catch(()=>{});failures.push((mobile?"mobile":"desktop")+": "+(e.stack||String(e)));}finally{await page.close();}
+  }catch(e){
+   const state=await page.evaluate(async()=>{const K=window.__g,card=document.getElementById("card"),act=document.getElementById("b-act"),hud=document.getElementById("hud");return {entered:!!K?.entered,role:K?.role?.state?.role,step:K?.role?.state?.step,cardHidden:card?.hidden,cardTitle:card?.hidden?null:card?.querySelector("h2")?.textContent,dialogs:[...document.querySelectorAll("dialog[open]")].map(d=>({id:d.id,title:d.querySelector("h2")?.textContent})),hudHidden:hud?.hidden,actionDisplay:act?getComputedStyle(act).display:null,actionVisibility:act?getComputedStyle(act).visibility:null,focusId:document.activeElement?.id,loading:!!document.getElementById("loading"),webdriver:navigator.webdriver,down:K?.combat?.down};}).catch(e=>({diagnosticError:String(e)}));
+   console.error("starter failure state",mobile?"mobile":"desktop",JSON.stringify({stage,state,errors,consoleErrors:consoleErrors.slice(-12)}));
+   await page.screenshot({path:out+"/starter-failure-"+(mobile?"mobile":"desktop")+".png"}).catch(()=>{});
+   failures.push((mobile?"mobile":"desktop")+": "+stage+": "+(e.stack||String(e)));
+  }finally{await page.close();}
  }
  assert.deepEqual(failures,[],"Independent keyboard/touch cases failed");
 };

@@ -629,15 +629,22 @@
    // 이미 입은 사람은 조금 더 멀어질 때까지 둔다(경계에서 깜빡이지 않게)
    return ["peer","other","crowd"].flatMap(k=>out.filter(o=>o.kind===k&&o.d<range[k]*(dressed.has(o.key)?1.15:1)).sort((a,b)=>(a.d*(dressed.has(a.key)?.85:1))-(b.d*(dressed.has(b.key)?.85:1))).slice(0,budget[k]));
   }
+  // A candidate may disappear or enter a vehicle between scans, including during a GLB load.
+  function validCandidate(c){
+   if(c.kind==="crowd")return !c.obj.driver&&!!K.combat?.pedestrians?.includes(c.obj);
+   if(c.kind==="peer")return K.net?.peers?.get(c.obj.id)===c.obj&&!c.obj.pose?.vehicle&&shown(c.host);
+   return shown(c.host);
+  }
+  // A missing or temporarily unavailable GLB must not restart a crowd load every scan (400 ms).
+  const dressRetry=new WeakMap();
   function dress(c){
-   if(dressed.has(c.key)||loading.has(c.key))return;
+   if(dressed.has(c.key)||loading.has(c.key)||(dressRetry.get(c.key)||0)>performance.now())return;
    let look=lookOf(c);loading.add(c.key);
    make(look).then(inst=>{
-    loading.delete(c.key);
-    if(!wanted.has(c.key)){release(inst);return;}
+    loading.delete(c.key);dressRetry.delete(c.key);
+    if(!wanted.has(c.key)||!validCandidate(c)){release(inst);return;}
     // Loading can finish between candidate scans, after a peer changes outfit or enters a vehicle.
     if(c.kind==="peer"){
-     if(K.net?.peers?.get(c.obj.id)!==c.obj||c.obj.pose?.vehicle||!shown(c.host)){release(inst);return;}
      const latest=lookOf(c);
      if(!sameParts(look,latest)){release(inst);return;}
      look=latest; // Colors and facial details can use the skeleton that just finished loading.
@@ -649,7 +656,7 @@
     // 그림자는 내 캐릭터와 멀티 친구만(보행자까지 그리면 그림자 그리기 호출이 배로 는다)
     setAvatarShadows(inst,!low&&c.kind==="peer");
     dressed.set(c.key,rec);
-   }).catch(e=>{loading.delete(c.key);console.warn("Avatar crowd fallback:",e.message||e);});
+   }).catch(e=>{loading.delete(c.key);dressRetry.set(c.key,performance.now()+10000);console.warn("Avatar crowd fallback:",e.message||e);});
   }
   function undress(key){
    const r=dressed.get(key);if(!r)return;dressed.delete(key);
@@ -806,8 +813,9 @@
     for(const c of pick)dress(c);
    }
    for(const [key,r] of dressed){
-    if(r.kind==="crowd"){if(!K.combat?.pedestrians?.includes(r.obj)){undress(key);continue;}animateCrowd(r,dt);}
-    else{if(!shown(r.host)){undress(key);continue;}animateRig(r,dt);}
+    if(!validCandidate(r)){undress(key);continue;}
+    if(r.kind==="crowd")animateCrowd(r,dt);
+    else animateRig(r,dt);
    }
    if(!farBaking&&status==="ready")startFar();
    drawFar();

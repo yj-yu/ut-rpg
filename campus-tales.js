@@ -310,7 +310,9 @@
         if (c && c.s) { const p = c.s.p; beam.visible = true; beam.position.set(p.x, gy(p.x, p.z) + 30, p.z); beam.material.opacity = .22 + Math.sin(now * 3) * .06; }
         else beam.visible = false;
       }
-      if (tick % 8 === 0) {
+      // Walking discoveries must not interrupt entering, riding or leaving a vehicle.
+      // Keep the trail marker and minimap active, but defer proximity interactions.
+      if (tick % 8 === 0 && !K.vehicles?.active && !K.vehicles?.transition) {
         const cd = card();
         if (busy && cd && cd.hidden) busy = false; // × 로 카드를 닫아도 멈추지 않게
         if (c && c.s && !busy && cd && cd.hidden) {

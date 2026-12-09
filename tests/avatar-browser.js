@@ -180,7 +180,66 @@ async function checkPooledShadows(source){
  for(const enabled of [false,true,false]){setShadows(inst,enabled);assert.equal(inst.pieces[0].mesh.castShadow,enabled);assert.equal(inst.shells[0].castShadow,enabled);checks+=2;}
  return checks;
 }
+
+async function checkInitialAssetRecovery({browser,base,out}){
+ for(const mobile of [false,true]){
+  const name=mobile?"mobile":"desktop",page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1280,height:800}});
+  const saved={body:"m",head:"m-casualhoodie-head",top:"m-casualhoodie-top",legs:"m-casualhoodie-legs",feet:"m-casualhoodie-feet",colors:{hair:"#123456",top:"#2f7d5b"}};
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  let blockManifest=!mobile,blockHead=true,manifests=0,failedHeads=0;
+  const site=new URL(base);
+  await page.route(u=>u.origin===site.origin&&u.pathname.startsWith(site.pathname+"avatar-assets/"),async route=>{
+   const path=new URL(route.request().url()).pathname;
+   if(path.endsWith("/manifest.json")){manifests++;if(blockManifest)return route.fulfill({status:503,body:"QA manifest unavailable"});}
+   if(path.endsWith("/m-casualhoodie-head.glb")&&blockHead){failedHeads++;return route.fulfill({status:503,body:"QA GLB unavailable"});}
+   await route.continue();
+  });
+  const failed=()=>page.waitForFunction(()=>window.__g?.avatar?.status==="failed"&&!document.getElementById("hud").hidden,null,{timeout:150000});
+  const ready=()=>page.waitForFunction(()=>window.__g?.avatar?.status==="ready",null,{timeout:150000});
+  const fallback=async()=>assert(await page.evaluate(()=>!__g.avatar.model&&__g.player.mesh.userData.figure.visible),"classic fallback should remain visible");
+  const retry=async()=>{
+   const prev=manifests;
+   assert(await page.evaluate(()=>{const a=__g.avatar;a.open();const p=a.pending;a.open();return a.status==="loading"&&a.pending===p&&!document.getElementById("avatar-wardrobe").open;}),"manual retry must not duplicate pending work");
+   await page.waitForFunction(()=>__g.avatar.status!=="loading",null,{timeout:150000});
+   assert.equal(manifests,prev+1,"one manifest per manual retry");
+  };
+  try{
+   await page.addInitScript(p=>{localStorage.setItem("kaist.worldLetter.v1","1");localStorage.setItem("etaverse.avatar.v1",JSON.stringify(p));},saved);
+   await page.goto(base+"?gfx=low&server=off&weather=off",{waitUntil:"commit"});
+   await failed();await fallback();
+   await page.evaluate(()=>{__g.closeCard?.();for(const d of document.querySelectorAll("dialog[open]"))d.close();document.activeElement?.blur();});
+   assert.equal(manifests,1);
+   await page.screenshot({path:out+"/avatar-"+name+"-fallback.png",timeout:90000});
+   if(!mobile){
+    blockManifest=false;await retry();await failed();await fallback();
+    assert(failedHeads>0,"actual GLB failure was injected");
+    blockHead=false;await retry();await ready();
+    const p=await page.evaluate(()=>__g.avatar.profile);
+    assert.equal(p.head,saved.head);assert.equal(p.colors.top,saved.colors.top);
+   }else{
+    assert(failedHeads>0,"actual saved GLB failed");
+    await retry();await failed();await fallback();
+    const prev=manifests;
+    await page.evaluate(()=>__g.avatar.open());
+    const wardrobe=page.locator("#avatar-wardrobe");await wardrobe.waitFor({state:"visible"});
+    assert.equal(manifests,prev,"permanent failure must allow alternate outfit without another manifest retry");
+    await wardrobe.getByRole("button",{name:"캐주얼 A",exact:true}).click();await ready();
+    await wardrobe.getByRole("button",{name:"이 모습으로",exact:true}).click();
+    await page.waitForFunction(()=>!document.getElementById("avatar-wardrobe").open,null,{timeout:90000});
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.avatar.v1")).head),"m-casual2-head");
+   }
+   assert(await page.evaluate(()=>__g.avatar.skinCount>=4&&__g.avatar.model?.parent?.parent===__g.player.mesh&&!__g.player.mesh.userData.figure.visible),"recovered skeleton must attach and hide classic figure");
+   if(!mobile)assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("etaverse.avatar.v1"))),saved,"retry must not rewrite saved appearance");
+   assert.deepEqual(errors,[]);
+   console.log(name,"initial avatar recovery assertions passed; capture pending",JSON.stringify({manifests,failedHeads}));
+   await page.screenshot({path:out+"/avatar-"+name+"-recovered.png",timeout:90000});
+   console.log(name,"initial avatar recovery PASS",JSON.stringify({manifests,failedHeads}));
+  }catch(e){await page.screenshot({path:out+"/avatar-"+name+"-recovery-failure.png"}).catch(()=>{});throw e;}finally{await page.close();}
+ }
+}
+
 module.exports=async({browser,base,out})=>{
+ await checkInitialAssetRecovery({browser,base,out});
  await require('./avatar-seat.cjs')(avatarSource);
  await checkPeerRigLifecycle(avatarSource,require("node:fs").readFileSync(require("node:path").join(__dirname,"../net.js"),"utf8"));
  await checkWardrobeSave(avatarSource);
@@ -189,12 +248,27 @@ module.exports=async({browser,base,out})=>{
   const name=mobile?"mobile":"desktop";
   const page=await browser.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1280,height:800},deviceScaleFactor:1.25});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  const assetRequests=[],site=new URL(base),stamp="qa-avatar-cache";
+  page.on("request",request=>{
+   const u=new URL(request.url());
+   if(u.origin===site.origin&&u.pathname.startsWith(site.pathname+"avatar-assets/")&&/\.(json|glb)$/.test(u.pathname))assetRequests.push(u);
+  });
+  // Match the Pages HTML stamp on this local served fixture, without altering production HTML.
+  await page.route(u=>u.origin===site.origin&&u.pathname===site.pathname,async route=>{
+   const response=await route.fetch(),html=await response.text(),tag='<script src="campus-avatar.js"></script>';
+   assert(html.includes(tag),"avatar script tag missing from served HTML");
+   await route.fulfill({response,body:html.replace(tag,'<script src="campus-avatar.js?v='+stamp+'"></script>')});
+  });
   try{
    await page.addInitScript(()=>{localStorage.setItem("kaist.worldLetter.v1","1");if(!sessionStorage.getItem("avq")){sessionStorage.setItem("avq","1");localStorage.removeItem("etaverse.avatar.v1");}});
    await page.goto(base+"?gfx=low&server=off&weather=off", {waitUntil:"commit"});
    await page.waitForFunction(()=>window.__g?.avatar?.status==="ready"&&!document.getElementById("hud").hidden,null,{timeout:150000});
    const info=await page.evaluate(()=>{const k=__g,a=k.avatar,p=k.player;return {skinCount:a.skinCount,clip:a.clip,hidden:!p.mesh.userData.figure.visible,attached:a.model.parent.parent===p.mesh,profile:a.profile};});
    assert(info.skinCount>=4&&info.clip==="Idle"&&info.hidden&&info.attached,JSON.stringify(info));
+   assert(assetRequests.some(u=>u.pathname.endsWith("/manifest.json")),"manifest request missing");
+   assert(assetRequests.some(u=>u.pathname.endsWith(".glb")),"GLB request missing");
+   assert(assetRequests.every(u=>u.searchParams.get("v")===stamp),"unstamped initial avatar request: "+assetRequests.map(u=>u.href).join(", "));
+   console.log(name,"versioned avatar requests",assetRequests.length);
    await page.evaluate(()=>{__g.closeCard?.();for(const d of document.querySelectorAll("dialog[open]"))d.close();document.activeElement?.blur();__g.player.cam.dist=5;});
    await page.waitForTimeout(700);
    await page.evaluate(()=>{__g.closeCard?.();document.activeElement?.blur();});

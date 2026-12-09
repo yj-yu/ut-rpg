@@ -11,7 +11,8 @@
  "use strict";
  const K=window.KRPG, T=window.THREE, L=(ko,en)=>window.I18N?.L(ko,en)||ko;
  if(!K||!T?.GLTFLoader)return;
- const ROOT=new URL("./avatar-assets/",document.currentScript.src);
+ const SCRIPT_URL=new URL(document.currentScript.src), ROOT=new URL("./avatar-assets/",SCRIPT_URL);
+ const ASSET_VERSION=SCRIPT_URL.searchParams.get("v");
  // 같은 주소(github.io)를 쓰는 다른 세계와 저장을 나누려면 SCHOOL.avatar.key
  const KEY=window.SCHOOL?.avatar?.key||"etaverse.avatar.v1", INTRO=KEY==="etaverse.avatar.v1"?"etaverse.avatar.intro":KEY+".intro";
  const PARTS=["head","top","legs","feet"], COLORS=["hair","top","bottom","shoes","skin"];
@@ -41,7 +42,12 @@
  const allOpen=new URLSearchParams(location.search).get("avatarall")==="1";
  const needOf=p=>unlocks[p?.outfit]||0, level=()=>K.rpg?.level?.()||1, locked=p=>!allOpen&&needOf(p)>level();
  let clipNames={idle:"Idle",walk:"Walk",run:"Run",interact:"Interact",death:"Death"};
- const url=f=>new URL(f,ROOT).href;
+ const url=f=>{
+  const asset=new URL(f,ROOT);
+  // Match the Pages script revision for bundled assets only; preserve custom URLs and explicit pins.
+  if(ASSET_VERSION&&asset.protocol===ROOT.protocol&&asset.origin===ROOT.origin&&asset.pathname.startsWith(ROOT.pathname)&&!asset.searchParams.has("v"))asset.searchParams.set("v",ASSET_VERSION);
+  return asset.href;
+ };
  function register(def={}){
   for(const [id,b] of Object.entries(def.bodies||{}))bodies.set(id,{id,...b,url:url(b.anims)});
   for(const p of def.parts||[]){if(!p.id||!p.file||!PARTS.includes(p.slot))continue;if(!parts.has(p.id))order.push(p.id);parts.set(p.id,{...p,url:url(p.file)});}
@@ -1025,10 +1031,10 @@
    if(stepFocus){const next=[...dialog.querySelectorAll("button.aw-step:not(:disabled)")].find(b=>b.getAttribute("aria-label")===stepFocus);next?.focus({preventScroll:true});}
   }
   function open(first){
-   if(dialog.open||!parts.size)return;
-   if(document.querySelector("dialog[open]"))return;
+   if(dialog.open||document.querySelector("dialog[open]"))return;
+   if(!initialWardrobeReady(first))return;
    P.clearInput?.();K.dock?.close?.();K.closeCard?.();
-   const restored=finishWardrobe(),base=restored||profile;
+   const restored=finishWardrobe(),base=restored||profile||initialProfile;
    before=base?structuredClone(base):null;draft=normalize(base||{});styleBefore=K.style?.state?Object.fromEntries(SSL.map(sl=>[sl,K.style.state[sl]||""])):null;
    // 캐릭터 얼굴이 보이게 카메라를 앞으로 돌린다(닫으면 원래대로)
    camBefore={yaw:P.cam.yaw,dist:P.cam.dist};
@@ -1052,15 +1058,36 @@
    firstRun=false;try{localStorage.setItem(INTRO,"1");}catch(_){}open(true);
   }
 
-  const school=window.SCHOOL?.avatar;
-  pending=fetch(url("manifest.json")).then(r=>{if(!r.ok)throw Error("manifest "+r.status);return r.json();}).then(m=>{
-   clipNames={...clipNames,...m.clips};everyday=school?.everyday||m.everyday||null;unlocks={...(m.unlocks||{}),...(school?.unlocks||{})};
-   register(m);if(school?.replacePresets)presets.clear();if(school)register(school);
-   for(const [k,v] of Object.entries(school?.swatch||{}))if(Array.isArray(v)&&SWATCH[k])SWATCH[k]=v;
-   if(!parts.size||!bodies.size)throw Error("no character parts");
-   let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY));}catch(_){}
-   const st=!saved&&school?.start&&presets.get(school.start),first=normalize(saved||(st?{...st,preset:st.id}:null));if(!saved){first.colors={...(st?.colors||{}),...first.colors};first.colors.hair=first.colors.hair||BLACK_HAIR;}
-   return wear(first);
-  }).catch(e=>{status="failed";error=String(e.message||e);console.warn("Avatar fallback:",error);return false;});
+  // Like KAIST, retry the initial assets on an explicit wardrobe request.
+  // Never start another request while the first is still pending.
+  let initialProfile=null,initialModelRetry=false;
+  function initialWardrobeReady(first){
+   if(player&&parts.size)return true;
+   if(!first){
+    if(status==="failed"){
+     // A permanently unavailable saved GLB must not lock the player out of alternate clothes.
+     if(initialProfile&&initialModelRetry&&parts.size&&bodies.size)return true;
+     if(initialProfile)initialModelRetry=true;
+     loadInitialAvatar();
+    }
+    K.toast?.(L("캐릭터를 불러오는 중입니다. 완료 후 꾸미기를 다시 열어 주세요.","Loading character. Open Wardrobe again when it is ready."));
+   }
+   return false;
+  }
+  function loadInitialAvatar(){
+   status="loading";error="";
+   const school=window.SCHOOL?.avatar;
+   pending=fetch(url("manifest.json")).then(r=>{if(!r.ok)throw Error("manifest "+r.status);return r.json();}).then(m=>{
+    clipNames={...clipNames,...m.clips};everyday=school?.everyday||m.everyday||null;unlocks={...(m.unlocks||{}),...(school?.unlocks||{})};
+    register(m);if(school?.replacePresets)presets.clear();if(school)register(school);
+    for(const [k,v] of Object.entries(school?.swatch||{}))if(Array.isArray(v)&&SWATCH[k])SWATCH[k]=v;
+    if(!parts.size||!bodies.size)throw Error("no character parts");
+    let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY));}catch(_){}
+    const st=!saved&&school?.start&&presets.get(school.start),first=normalize(saved||(st?{...st,preset:st.id}:null));if(!saved){first.colors={...(st?.colors||{}),...first.colors};first.colors.hair=first.colors.hair||BLACK_HAIR;}
+    initialProfile=first;return wear(first);
+   }).catch(e=>{status="failed";error=String(e.message||e);console.warn("Avatar fallback:",error);return false;});
+   return pending;
+  }
+  loadInitialAvatar();
  });
 })();

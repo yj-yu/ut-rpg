@@ -33,7 +33,7 @@
  const V=(x,y,z)=>new T.Vector3(x,y??x,z??x);
  const PROP=qs.get("avatarprop")==="real"?null:[[/^Head$/,V(1.28)],[/^UpperLeg[LR]$/,V(1.1,.95,1.1)],[/^UpperArm[LR]$/,V(1.12,1,1.12)]];
  const reshape=inst=>{for(const [b,v] of inst.shape)b.scale.copy(v);};
- const tick=(inst,dt)=>{inst.mixer.update(dt);reshape(inst);hatHair(inst);outerShell(inst);};
+ const tick=(inst,dt)=>{restoreSeat(inst);inst.mixer.update(dt);reshape(inst);hatHair(inst);outerShell(inst);};
 
  /* ---------- 목록 ---------- */
  const bodies=new Map(),parts=new Map(),presets=new Map();let order=[],everyday=null,unlocks={};
@@ -521,7 +521,7 @@
  }
  function release(inst){
   globalThis.KRPG?.avatarBake?.unbake(inst); // 구운 몸(campus-avatarbake.js)은 풀어서 돌려놓는다(옷장 미리보기가 같은 묶음을 다시 쓴다)
-  wearProps(inst,[]);inst.mixer.stopAllAction();inst.clip=null;inst.wrapper.removeFromParent();inst.wrapper.rotation.set(0,0,0);inst.wrapper.position.set(0,0,0); // 미리보기에서 돌린 각도가 남으면 다음에 입는 사람이 거꾸로 걷는다
+  restoreSeat(inst);wearProps(inst,[]);inst.mixer.stopAllAction();inst.clip=null;inst.wrapper.removeFromParent();inst.wrapper.rotation.set(0,0,0);inst.wrapper.position.set(0,0,0); // 미리보기에서 돌린 각도가 남으면 다음에 입는 사람이 거꾸로 걷는다
   // Cap the entire idle pool, not just each outfit. Random crowd combinations can otherwise retain hundreds of rigs.
   let idleCount=0;for(const [key,entries] of pool){if(entries.length)idleCount+=entries.length;else pool.delete(key);}
   const list=pool.get(inst.key)||[];if(list.length<4&&idleCount<24){list.push(inst);pool.set(inst.key,list);}
@@ -543,8 +543,19 @@
   bone.parent.getWorldQuaternion(qp);ax.applyQuaternion(qp.invert());
   bone.quaternion.premultiply(qa.setFromAxisAngle(ax.normalize(),angle));bone.updateMatrixWorld(true);
  }
+ // The mixer may skip writing constant quaternion samples. Remove our previous
+ // seating overlay before sampling another frame (or returning a rig to the pool).
+ function restoreSeat(inst){
+  const pose=inst.seatPose;if(!pose?.active)return;
+  for(const [bone,q] of pose.bones)bone.quaternion.copy(q);
+  pose.active=false;
+ }
  function sit(inst,s){
+  restoreSeat(inst);
   if(s<=.01)return;inst.wrapper.updateMatrixWorld(true);
+  const pose=inst.seatPose??={active:false,bones:["UpperLegL","LowerLegL","UpperLegR","LowerLegR"].map(name=>inst.bones[name]).filter(Boolean).map(bone=>[bone,new T.Quaternion()])};
+  for(const [bone,q] of pose.bones)q.copy(bone.quaternion);
+  pose.active=true;
   for(const side of ["L","R"]){bend(inst.bones["UpperLeg"+side],-1.5*s,inst);bend(inst.bones["LowerLeg"+side],1.55*s,inst);}
  }
  // 앉음 정도. 옛 인형은 다리 높이로, 새 인형(rigVersion 2, 다리 기본 높이 .75)은 두 허벅지가 함께 앞으로 들렸는지로 본다(걸을 때는 한쪽씩이라 0).

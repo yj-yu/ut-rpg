@@ -107,7 +107,8 @@ function checkAvatarRelease(source){
  const start=source.indexOf(" function release(inst){"),end=source.indexOf("\n function play(",start);
  if(start<0||end<0)throw Error("avatar release not found");
  const helper=source.slice(source.indexOf(" function dropOwnedAppearance("),source.indexOf(" function paint("));
- const pool=new Map(),release=new Function("pool","wearProps",helper+source.slice(start,end)+"\nreturn release;")(pool,()=>{});
+ const restore=source.slice(source.indexOf(" function restoreSeat("),source.indexOf(" function sit("));
+ const pool=new Map(),release=new Function("pool","wearProps",helper+restore+source.slice(start,end)+"\nreturn release;")(pool,()=>{});
  let disposed=0,uncached=0;
  const make=(key,withHair)=>({key,clip:"walk",model:{},mixer:{stopAllAction(){},uncacheRoot(){uncached++;}},wrapper:{removeFromParent(){},rotation:{set(){}},position:{set(){}}},pieces:[{mesh:{skeleton:{dispose(){disposed++;}}}},...(withHair?[{mesh:{isMesh:true}}]:[]),{mesh:{skeleton:{dispose(){disposed++;}}}}]});
  for(let i=0;i<4;i++)release(make("hair",true));
@@ -149,7 +150,8 @@ function checkOwnedAppearance(source){
  assert.equal(tieDisposed,126);assert.equal(badgeDisposed,42);assert.equal(sharedDisposed,0);
  const releaseStart=source.indexOf(" function release(inst){"),releaseEnd=source.indexOf("\n function play(",releaseStart);
  const pool=new Map([["same",[{}, {}, {}, {}]]]);
- const release=new Function("pool","wearProps",source.slice(helperStart,paintStart)+source.slice(releaseStart,releaseEnd)+"\nreturn release;")(pool,()=>{});
+ const restore=source.slice(source.indexOf(" function restoreSeat("),source.indexOf(" function sit("));
+ const release=new Function("pool","wearProps",source.slice(helperStart,paintStart)+restore+source.slice(releaseStart,releaseEnd)+"\nreturn release;")(pool,()=>{});
  const spare={...inst,key:"spare",tieObj:tieGroup(),badge:varsityBadge(),mixer:{stopAllAction(){},uncacheRoot(){}},wrapper:{removeFromParent(){},rotation:{set(){}},position:{set(){}}}};
  release(spare);assert.equal(tieDisposed,126,"pooled attachment remains owned by pooled rig");assert.equal(badgeDisposed,42);
  const rejected={...spare,key:"same",tieObj:tieGroup(),badge:varsityBadge()};
@@ -179,6 +181,7 @@ async function checkPooledShadows(source){
  return checks;
 }
 module.exports=async({browser,base,out})=>{
+ await require('./avatar-seat.cjs')(avatarSource);
  await checkPeerRigLifecycle(avatarSource,require("node:fs").readFileSync(require("node:path").join(__dirname,"../net.js"),"utf8"));
  await checkWardrobeSave(avatarSource);
  await checkPooledShadows(require("node:fs").readFileSync(require("node:path").join(__dirname,"../campus-avatar.js"),"utf8"));

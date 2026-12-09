@@ -13,6 +13,7 @@ on:
       - 'avatar-assets/**'
       - 'net.js'
       - 'tests/avatar-browser.js'
+      - 'tests/avatar-seat.cjs'
       - '.github/workflows/campus-avatar-qa.yml'
 permissions:
   contents: read

@@ -238,6 +238,13 @@ async function checkInitialAssetRecovery({browser,base,out}){
  }
 }
 
+async function captureAvatarSample(page,path){
+ const started=Date.now();
+ console.log("avatar sample capture pending",path);
+ await page.screenshot({path,timeout:90000});
+ console.log("avatar sample captured",path,Date.now()-started+"ms");
+}
+
 module.exports=async({browser,base,out})=>{
  await checkInitialAssetRecovery({browser,base,out});
  await require('./avatar-seat.cjs')(avatarSource);
@@ -276,10 +283,10 @@ module.exports=async({browser,base,out})=>{
     const b=await page.locator("#stick").boundingBox();assert(b,"mobile joystick");
     const cdp=await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height*.17),id:1}]});
-    try{await page.waitForFunction(()=>["Walk","Run"].includes(__g.avatar.clip),null,{timeout:30000});await page.screenshot({path:out+"/avatar-"+name+"-move.png"});}
+    try{await page.waitForFunction(()=>["Walk","Run"].includes(__g.avatar.clip),null,{timeout:30000});await captureAvatarSample(page,out+"/avatar-"+name+"-move.png");}
     finally{await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await cdp.detach();}
    }else{
-    await page.keyboard.down("w");try{await page.waitForFunction(()=>__g.avatar.clip==="Walk",null,{timeout:30000});await page.screenshot({path:out+"/avatar-walk.png"});await page.keyboard.down("Shift");try{await page.waitForFunction(()=>__g.avatar.clip==="Run",null,{timeout:30000});await page.screenshot({path:out+"/avatar-run.png"});}finally{await page.keyboard.up("Shift");}}finally{await page.keyboard.up("w");}
+    await page.keyboard.down("w");try{await page.waitForFunction(()=>__g.avatar.clip==="Walk",null,{timeout:30000});await captureAvatarSample(page,out+"/avatar-walk.png");await page.keyboard.down("Shift");try{await page.waitForFunction(()=>__g.avatar.clip==="Run",null,{timeout:30000});await captureAvatarSample(page,out+"/avatar-run.png");}finally{await page.keyboard.up("Shift");}}finally{await page.keyboard.up("w");}
    }
    await page.evaluate(()=>{__g.player.clearInput();__g.avatar.open();});
    await page.locator("#avatar-wardrobe").waitFor({state:"visible"});
@@ -368,11 +375,11 @@ module.exports=async({browser,base,out})=>{
     await canvas.evaluate(c=>{c.style.height=(c.clientHeight-70)+"px";});
     assert.equal(await canvas.evaluate(c=>c.clientWidth),original.w,"height-only resize");
     await page.waitForFunction(correct,null,{timeout:30000});
-    await page.screenshot({path:out+"/avatar-preview-resize.png"});
+    await captureAvatarSample(page,out+"/avatar-preview-resize.png");
     await canvas.evaluate((c,h)=>{c.style.height=h;},original.height);
     await page.waitForFunction(correct,null,{timeout:30000});
    }
-   await page.screenshot({path:out+"/avatar-"+name+"-wardrobe.png"});
+   await captureAvatarSample(page,out+"/avatar-"+name+"-wardrobe.png");
    // 여성 선택, 헤어 두 번 넘기기, 상의 색 고르기 후 저장
    await page.locator("#avatar-wardrobe").getByRole("button",{name:"여성",exact:true}).click();
    await page.waitForFunction(()=>__g.avatar.status==="ready"&&__g.avatar.profile?.body==="f",null,{timeout:90000});
@@ -383,7 +390,7 @@ module.exports=async({browser,base,out})=>{
    await page.locator("#avatar-wardrobe").getByRole("button",{name:"#2f7d5b"}).first().click();
    await page.waitForFunction(()=>__g.avatar.status==="ready",null,{timeout:90000});
    await page.waitForTimeout(500);
-   await page.screenshot({path:out+"/avatar-"+name+"-preview.png"});
+   await captureAvatarSample(page,out+"/avatar-"+name+"-preview.png");
    if(!mobile){
     const prior=await page.evaluate(()=>localStorage.getItem("etaverse.avatar.v1"));
     await page.evaluate(()=>{
@@ -427,7 +434,7 @@ module.exports=async({browser,base,out})=>{
    const crowd=await page.evaluate(()=>__g.avatar.dressed);console.log(name,"dressed others",JSON.stringify(crowd));
    const near=await page.evaluate(()=>__g.combat.pedestrians.filter(p=>!p.driver&&p.position.distanceTo(__g.camera.position)<20).length);
    if(near)assert(crowd.length>0,"nearby people use the new characters");
-   await page.screenshot({path:out+"/avatar-"+name+"-custom.png"});
+   await captureAvatarSample(page,out+"/avatar-"+name+"-custom.png");
    assert.deepEqual(errors,[]);
    console.log(name,JSON.stringify(info),"wardrobe persisted");
    await page.reload({waitUntil:"commit"});await page.waitForFunction(()=>window.__g?.avatar?.status==="ready",null,{timeout:150000});

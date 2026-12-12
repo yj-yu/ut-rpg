@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'campus-avatar.js'
+      - 'tests/avatar-contact.cjs'
+      - 'tests/npc-attention.cjs'
       - 'campus-traffic.js'
       - 'campus-tales.js'
       - 'server/index.js'
@@ -29,10 +31,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify ankle contact and NPC attention
+        run: node tests/avatar-contact.cjs && node tests/npc-attention.cjs
       - name: Install browser QA
         run: |
           npm install --prefix "$RUNNER_TEMP/browser-qa" playwright@1.51.1
-          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/browser-qa/node_modules/.bin/playwright" install chromium
       - name: Bundled server regression
         run: |
           npm ci --prefix server

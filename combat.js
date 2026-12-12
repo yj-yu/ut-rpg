@@ -606,8 +606,15 @@
       return walkTo(person, p.x + rx * away * 2, p.z + rz * away * 2, 3.4, dt);
     }
 
+    // As in KAIST campus-chatter, hold the current route while speaking.
+    // Use a separate timer: rest controls cooldowns and cannot stop a walk.
+    K.on?.("talk", ({person}) => {
+      if (pedestrians.includes(person) && !person.driver && !K.ambient?.replica(person)) person.chat = 4;
+    });
     function updatePerson(person, index, dt) {
       const p = person.position, dist = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
+      if (person.chat > 0 && (dist > 4 || Math.abs(P.pos.y-p.y) > 2.4 || unavailable() ||
+          person.anger || person.prone || person.impact || person.pull || K.ambient?.replica(person))) person.chat = 0;
       person.assaultTime = Math.max(0, (person.assaultTime || 0) - dt);
       if (K.ambient?.replica(person)) {
         if (dist>115) return false;
@@ -657,6 +664,10 @@
           person.windup = 0;
           const [x, z] = person.route[person.next];
           if (dodge(person, dt)) step = .67;
+          else if (person.chat > 0) {
+            person.chat = Math.max(0, person.chat - dt);
+            if (dist > .05) person.yaw = Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
+          }
           else if (person.wait > 0) person.wait = Math.max(0, person.wait - dt);
           else if (Math.hypot(x - p.x, z - p.z) < .22) {
             // 길 끝에서 잠깐 멈췄다 돌아선다. 같이 걷는 두 사람은 속도가 같아 같은 시간만큼 쉰다.

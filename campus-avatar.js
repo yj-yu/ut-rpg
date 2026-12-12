@@ -29,12 +29,15 @@
  const AV=()=>window.SCHOOL?.avatar||{};
  const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h;};
  const qs=new URLSearchParams(location.search);
- // 조금 더 귀엽게: 머리를 살짝 키우고 팔다리를 조금 굵게(뼈 크기만 바꿔 옷 부품과 동작은 그대로 맞는다).
+ // 조금 더 귀엽게: 머리를 살짝 키우고 팔을 조금 굵게(뼈 크기만 바꿔 옷 부품과 동작은 그대로 맞는다).
  // 각진 면은 smooth()가 둥글게 비춘다. ?avatarprop=real 이면 원본 그대로.
  const V=(x,y,z)=>new T.Vector3(x,y??x,z??x);
- const PROP=qs.get("avatarprop")==="real"?null:[[/^Head$/,V(1.28)],[/^UpperLeg[LR]$/,V(1.1,.95,1.1)],[/^UpperArm[LR]$/,V(1.12,1,1.12)]];
+ // FootL/R are independent targets. Scaling the thigh displaces the shin by 5–6 cm.
+ const PROP=qs.get("avatarprop")==="real"?null:[[/^Head$/,V(1.28)],[/^UpperArm[LR]$/,V(1.12,1,1.12)]];
  const reshape=inst=>{for(const [b,v] of inst.shape)b.scale.copy(v);};
- const tick=(inst,dt)=>{restoreSeat(inst);inst.mixer.update(dt);reshape(inst);hatHair(inst);outerShell(inst);};
+ // Body-specific stride lengths from KAIST, capped at game traversal speeds.
+ const gaitRate=(inst,clip,v,lo,hi)=>{const f=inst?.body==="f",run=clip==="run",nat=run?(f?2.23:2.75):(f?.94:1.16),top=run?1.5:1.45,amp=1+(top-1)*Math.min(1,Math.max(0,(v-nat)/(nat*(run?3:2))));if(inst)inst.strideAmp=amp;return Math.min(hi,Math.max(lo,v/(nat*amp)));};
+ const tick=(inst,dt)=>{restoreSeat(inst);restoreStride(inst);inst.mixer.update(dt);reshape(inst);stride(inst,dt);hatHair(inst);outerShell(inst);};
 
  /* ---------- 목록 ---------- */
  const bodies=new Map(),parts=new Map(),presets=new Map();let order=[],everyday=null,unlocks={};
@@ -239,7 +242,7 @@
    backFrame=new T.Group();backFrame.name="avatar-back-frame";backFrame.position.z=backGap(pieces,M,profile.body+"|"+profile.top);bodyFrame.add(backFrame);}
   // three.js는 뼈 이름의 점을 지운다(UpperLeg.L -> UpperLegL)
   const legBones={};for(const n of ["UpperLegL","UpperLegR","LowerLegL","LowerLegR"])legBones[n]=byName.get(n);
-  return {key,parts:{body:profile.body,head:profile.head,top:profile.top,legs:profile.legs,feet:profile.feet,hair:hairId},headId,spot,headFrame,hatFrame,hatFit,hatKey:"",bodyFrame,backFrame,props:null,propKey:"",chestSpot,chestBone:chest,faceKey:null,faceObj:null,badge:null,shape,body:profile.body,wrapper,model,mixer,actions,pieces,height,minY,skin,clip:null,look:"",bones:legBones};
+  return {key,parts:{body:profile.body,head:profile.head,top:profile.top,legs:profile.legs,feet:profile.feet,hair:hairId},headId,spot,headFrame,hatFrame,hatFit,hatKey:"",bodyFrame,backFrame,props:null,propKey:"",chestSpot,chestBone:chest,faceKey:null,faceObj:null,badge:null,shape,body:profile.body,wrapper,model,mixer,actions,pieces,height,minY,skin,clip:null,look:"",bones:legBones,legRig:bindLegRig(byName)};
  }
  /* 얼굴: 원본 눈은 작고 모두 같아서, 머리 부품의 눈 자리를 찾아 우리가 만든 눈을 머리 뼈에 붙인다.
     눈 자리는 머리 메시의 눈 재질 정점에서 바로 구한다(머리 부품이 바뀌어도 맞음). 눈 메시는 공유 도형, 공유 재질. */
@@ -527,7 +530,7 @@
  }
  function release(inst){
   globalThis.KRPG?.avatarBake?.unbake(inst); // 구운 몸(campus-avatarbake.js)은 풀어서 돌려놓는다(옷장 미리보기가 같은 묶음을 다시 쓴다)
-  restoreSeat(inst);wearProps(inst,[]);inst.mixer.stopAllAction();inst.clip=null;inst.wrapper.removeFromParent();inst.wrapper.rotation.set(0,0,0);inst.wrapper.position.set(0,0,0); // 미리보기에서 돌린 각도가 남으면 다음에 입는 사람이 거꾸로 걷는다
+  restoreSeat(inst);restoreStride(inst);if(inst.strideState?.legs)for(const leg of inst.strideState.legs)leg.floor=0;inst.strideFrom=inst.appliedStride=1;inst.strideAmp=1;inst.groundProbe=null;inst.airT=undefined;inst.dip=inst.lift=inst.land=0;wearProps(inst,[]);inst.mixer.stopAllAction();inst.clip=null;inst.wrapper.removeFromParent();inst.wrapper.rotation.set(0,0,0);inst.wrapper.position.set(0,0,0); // 미리보기에서 돌린 각도가 남으면 다음에 입는 사람이 거꾸로 걷는다
   // Cap the entire idle pool, not just each outfit. Random crowd combinations can otherwise retain hundreds of rigs.
   let idleCount=0;for(const [key,entries] of pool){if(entries.length)idleCount+=entries.length;else pool.delete(key);}
   const list=pool.get(inst.key)||[];if(list.length<4&&idleCount<24){list.push(inst);pool.set(inst.key,list);}
@@ -538,6 +541,15 @@
   const next=inst.actions[name];next.setEffectiveTimeScale(rate);
   if(inst.clip===name)return;
   const old=inst.actions[inst.clip];next.reset().setEffectiveWeight(1).play();
+  // Match stride length to the same crossfade as the animation. A stop
+  // should ease out the previous stride instead of teleporting the shoes.
+  inst.strideFrom=old&&(name==="walk"||name==="run"||name==="idle")?inst.appliedStride||1:1;
+  // Left heel contact is near phase .10 of Walk and .50 of Run. Keep
+  // the same leading foot when toggling sprint, including the longer F clips.
+  if(old&&((name==="run"&&inst.clip==="walk")||(name==="walk"&&inst.clip==="run"))){
+   const phase=old.time/old.getClip().duration;
+   next.time=((phase+(name==="run"?.4:.6))%1)*next.getClip().duration;
+  }
   if(old&&old!==next)old.crossFadeTo(next,.16,false);
   inst.clip=name;
  }
@@ -554,15 +566,124 @@
  function restoreSeat(inst){
   const pose=inst.seatPose;if(!pose?.active)return;
   for(const [bone,q] of pose.bones)bone.quaternion.copy(q);
+  for(const foot of pose.feet||[]){foot.f.position.copy(foot.pos);foot.f.quaternion.copy(foot.q);}
   pose.active=false;
+ }
+ function restoreStride(inst){
+  const st=inst.strideState;if(!st?.active)return;
+  for(const [o,v] of st.saved)(v.isQuaternion?o.quaternion:o.position).copy(v);
+  st.active=false;
  }
  function sit(inst,s){
   restoreSeat(inst);
   if(s<=.01)return;inst.wrapper.updateMatrixWorld(true);
-  const pose=inst.seatPose??={active:false,bones:["UpperLegL","LowerLegL","UpperLegR","LowerLegR"].map(name=>inst.bones[name]).filter(Boolean).map(bone=>[bone,new T.Quaternion()])};
+  const pose=inst.seatPose??={active:false,bones:["UpperLegL","LowerLegL","UpperLegR","LowerLegR"].map(name=>inst.bones[name]).filter(Boolean).map(bone=>[bone,new T.Quaternion()]),
+   feet:inst.legRig?["L","R"].map(side=>{const {l,f}=inst.legRig[side];return {l,f,pos:new T.Vector3(),q:new T.Quaternion(),relative:new T.Matrix4(),local:new T.Matrix4(),scale:new T.Vector3()};}):[]};
   for(const [bone,q] of pose.bones)q.copy(bone.quaternion);
+  // The authored foot bones are separate root targets, not children of the shins.
+  // Preserve their sampled transform relative to the shin as the knees bend.
+  for(const foot of pose.feet){const {l,f}=foot;foot.pos.copy(f.position);foot.q.copy(f.quaternion);foot.relative.copy(l.matrixWorld).invert().multiply(f.matrixWorld);}
   pose.active=true;
   for(const side of ["L","R"]){bend(inst.bones["UpperLeg"+side],-1.5*s,inst);bend(inst.bones["LowerLeg"+side],1.55*s,inst);}
+  for(const foot of pose.feet){const {l,f}=foot;foot.local.copy(f.parent.matrixWorld).invert().multiply(l.matrixWorld).multiply(foot.relative);foot.local.decompose(f.position,f.quaternion,foot.scale);f.quaternion.normalize();f.updateMatrixWorld(true);}
+ }
+ // The Quaternius feet are animated directly under Root. Record the ankle
+ // socket in bind space once, before any crossfade can distort its offset.
+ function bindLegRig(byName){
+  const hips=byName.get("UpperLegL")?.parent;
+  if(!hips?.parent)return null;
+  function side(k){
+   const u=byName.get("UpperLeg"+k),l=byName.get("LowerLeg"+k),f=byName.get("Foot"+k);
+   if(!u||!l||!f||l.parent!==u||u.parent!==hips||f.parent!==hips.parent)return null;
+   const ankle=l.worldToLocal(f.getWorldPosition(new T.Vector3()));
+   if(!(ankle.length()>.01&&l.position.length()>.01))return null;
+   return {u,l,f,ankle};
+  }
+  const L=side("L"),R=side("R");
+  return L&&R?{hips,L,R}:null;
+ }
+ // Solve in Root and Body space. This keeps the solution independent of
+ // player yaw, world-coordinate precision and parent transforms.
+ function aim(bone,from,to){
+  if(from.lengthSq()<1e-12||to.lengthSq()<1e-12)return;
+  bone.quaternion.premultiply(qa.setFromUnitVectors(from.normalize(),to.normalize())).normalize();
+ }
+ const legAxis=new T.Vector3(),pole=new T.Vector3(),knee=new T.Vector3(),tmpLeg=new T.Vector3();
+ const invHip=new T.Quaternion(),invThigh=new T.Quaternion();
+ function stride(inst,dt){
+  const g=inst.legRig,amp=inst.strideAmp||1,lift=inst.lift||0,dip=inst.dip||0;
+  inst.strideAmp=1;
+  if(!g)return;
+  const sample=inst.actions?.[inst.clip],mix=sample?.getEffectiveWeight?.()??1;
+  const from=inst.strideFrom||1;
+  const swing=inst.appliedStride=from+(amp-from)*mix;
+  const ground=inst.groundProbe;
+  if(!ground&&inst.strideState)for(const i of inst.strideState.legs)i.floor=0;
+  if(swing<1.001&&lift<.001&&dip<.001&&mix>=.9999&&!ground)return;
+  const h=g.hips;
+  const st=inst.strideState??={active:false,
+   saved:[[h,new T.Vector3()],...[g.L,g.R].flatMap(b=>[[b.u,new T.Quaternion()],[b.l,new T.Quaternion()],[b.f,new T.Vector3()]])],
+   legs:[g.L,g.R].map(b=>({b,H:new T.Vector3(),F:new T.Vector3(),floor:0}))};
+  for(const [o,v] of st.saved)v.copy(v.isQuaternion?o.quaternion:o.position);
+  st.active=true;
+  invHip.copy(h.quaternion).invert();
+  // A high step or a bridge edge can belong to another floor. Only sample
+  // small changes close to the current walking surface, for the player.
+  const root=h.parent;
+  let scale=1;
+  if(ground){
+   root.updateWorldMatrix(true,false);
+   const e=root.matrixWorld.elements;
+   scale=Math.max(.01,Math.hypot(e[4],e[5],e[6]));
+  }
+  let drop=0;
+  for(const i of st.legs){
+   const {b,H,F}=i;
+   H.copy(b.u.position).applyQuaternion(h.quaternion).add(h.position);
+   F.copy(b.f.position);
+   F.z+=(F.z-h.position.z)*(swing-1);
+   F.y+=lift;
+   if(ground){
+    const p=tmpLeg.copy(F).applyMatrix4(root.matrixWorld);
+    const y=ground(p.x,p.z,inst.groundY);
+    const delta=Number.isFinite(y)?y-inst.groundY:0;
+    const contact=Math.max(0,Math.min(1,(.17-b.f.position.y)/.12));
+    const target=Math.abs(delta)<=.26?delta*contact/scale:0;
+    i.floor+=(target-i.floor)*(1-Math.exp(-32*dt));
+    F.y+=i.floor;
+   }
+   // A caller can supply an uncalibrated rig for an existing custom outfit.
+   if(!b.ankle)b.ankle=b.l.worldToLocal(b.f.getWorldPosition(new T.Vector3()));
+   i.a=b.l.position.length();i.c=b.ankle.length();
+   i.reach=.9999*(i.a+i.c);
+   const x=F.x-H.x,z=F.z-H.z;
+   drop=Math.max(drop,H.y-F.y-Math.sqrt(Math.max(0,i.reach*i.reach-x*x-z*z)));
+  }
+  drop=Math.min(drop,.085)+dip;
+  h.position.y-=drop;
+  for(const {b,H,F,a,c,reach} of st.legs){
+   H.y-=drop;
+   const D=legAxis.subVectors(F,H);
+   const len=D.length(),d=Math.min(reach,Math.max(Math.abs(a-c)+1e-4,len));
+   if(len<1e-8)D.set(0,-1,0);else D.multiplyScalar(1/len);
+   F.copy(H).addScaledVector(D,d);
+   D.applyQuaternion(invHip);
+   // Preserve the sampled knee plane. Near a straight leg use the character's
+   // forward axis projected onto the plane perpendicular to the hip-foot line.
+   const upper=tmpLeg.copy(b.l.position).applyQuaternion(b.u.quaternion);
+   pole.copy(upper).addScaledVector(D,-upper.dot(D));
+   if(pole.lengthSq()<1e-7){
+    pole.set(0,0,1).applyQuaternion(invHip);pole.addScaledVector(D,-pole.dot(D));
+    if(pole.lengthSq()<1e-7)pole.set(0,1,0).cross(D);
+   }
+   const along=(a*a+d*d-c*c)/(2*d),out=Math.sqrt(Math.max(0,a*a-along*along));
+   knee.copy(D).multiplyScalar(along).addScaledVector(pole.normalize(),out);
+   pole.copy(D).multiplyScalar(d).sub(knee);
+   aim(b.u,upper,knee);
+   pole.applyQuaternion(invThigh.copy(b.u.quaternion).invert());
+   aim(b.l,tmpLeg.copy(b.ankle).applyQuaternion(b.l.quaternion),pole);
+   b.f.position.copy(F);
+  }
  }
  // 앉음 정도. 옛 인형은 다리 높이로, 새 인형(rigVersion 2, 다리 기본 높이 .75)은 두 허벅지가 함께 앞으로 들렸는지로 본다(걸을 때는 한쪽씩이라 0).
  function seatAmount(rig){const u=rig.userData;if(u.rigVersion===2){const a=-(u.legL?.rotation.x||0),b=-(u.legR?.rotation.x||0);return Math.max(0,Math.min(1,(Math.min(a,b)-.5)/.55));}
@@ -679,6 +800,7 @@
    const r=dressed.get(key);if(!r)return;dressed.delete(key);
    if(r.host?.userData?.figure){r.host.userData.figure.visible=!farReady;setAnchor(r.host,null);}
    if(r.kind==="crowd")r.obj.avatarDressed=false;
+   if(r.neck?.active)r.neck.head.quaternion.copy(r.neck.base);
    release(r.inst);
   }
   // A departing mesh may still be parented to its detached group.
@@ -694,24 +816,77 @@
    else if(seat>.2)clip="idle";
    else if(Math.abs(host.userData.armR?.rotation.x||0)>1.2)clip="punchR";
    else if(Math.abs(host.userData.armL?.rotation.x||0)>1.2)clip="punchL";
-   else if(r.speed>4.2){clip="run";rate=Math.min(1.5,Math.max(.85,r.speed/9));}
-   else if(r.speed>.35){clip="walk";rate=Math.min(1.5,Math.max(.7,r.speed/4));}
+   else if(r.speed>4.2){clip="run";rate=gaitRate(r.inst,"run",r.speed,.85,1.65);}
+   else if(r.speed>.35){clip="walk";rate=gaitRate(r.inst,"walk",r.speed,.7,1.9);}
    if(r.kind==="peer"){const look=lookOf(r),k=JSON.stringify(look);if(k!==r.lookKey){
     if(sameParts(look,r.inst.parts)){paint(r.inst,look);r.lookKey=k;}else{undress(host);return;}}}
    play(r.inst,clip,rate);tick(r.inst,dt);sit(r.inst,seat);
   }
   function animateCrowd(r,dt){
    const p=r.obj,w=r.inst.wrapper;
-   const s=1.75*(p.stature||1)/r.inst.height;w.scale.setScalar(s);w.position.copy(p.position);w.position.y-=r.inst.minY*s;w.rotation.set(0,p.yaw,0);
+   // Undo the last additive pose even when the mixer skips a constant track.
+   if(r.neck?.active){r.neck.head.quaternion.copy(r.neck.base);r.neck.active=false;}
+   const s=1.75*(p.stature||1)/r.inst.height;w.scale.setScalar(s);w.position.copy(p.position);w.position.y-=r.inst.minY*s;
    const sp=Math.hypot(p.position.x-r.last.x,p.position.z-r.last.z)/Math.max(dt,1e-3);
    if(r.first){r.first=false;r.speed=0;}else r.speed+=(Math.min(sp,20)-r.speed)*Math.min(1,dt*6);
    r.last.copy(p.position);
    let clip="idle",rate=1;
    if(p.prone>0)clip="death";else if(p.impact)clip="hit";
    else if(p.jabbing||p.windup>0)clip="punchR";
-   else if(r.speed>3.6){clip="run";rate=Math.min(1.4,Math.max(.85,r.speed/8));}
-   else if(r.speed>.25){clip="walk";rate=Math.min(1.5,Math.max(.7,r.speed/2.4));}
+   else if(r.speed>3.6){clip="run";rate=gaitRate(r.inst,"run",r.speed/(p.stature||1),.85,1.6);}
+   else if(r.speed>.25){clip="walk";rate=gaitRate(r.inst,"walk",r.speed/(p.stature||1),.7,1.9);}
+   const free=clip==="walk"||clip==="idle",dx=P.pos.x-p.position.x,dz=P.pos.z-p.position.z;
+   const enabled=free&&!p.anger&&!p.pull&&!K.vehicles?.active&&!K.vehicles?.transition&&!K.combat?.down&&Math.abs(P.pos.y-p.position.y)<2.4;
+   const known=!!p.talked;
+   if(!free||p.anger)r.facing=p.yaw;
+   w.rotation.set(0,pedestrianFacing(r,p.yaw,dt),0);
+   pedestrianAttention(r,dt,enabled?dx:Infinity,dz,r.facing,p.index||0,known,p.chat>0||clip==="wave");
    play(r.inst,clip,rate);tick(r.inst,dt);
+   if(free&&!p.anger)posePedestrianHead(r);
+   else{r.gaze=r.nod=0;r.nodTime=null;}
+  }
+  // Adapted from yj-yu/koreaworld-rpg public/npc/npc.js. Notice someone once
+  // per approach. Give a short nod at close range, then look back to the path.
+  // The outer radius keeps someone hovering near the inner edge from retriggering.
+  function pedestrianAttention(r,dt,dx,dz,yaw,seed,known,talking){
+   const d2=dx*dx+dz*dz,reach=known?7:4.5+(seed%5)*.4;
+   if(!(d2<81))r.noticed=false;
+   let target=0;
+   if(d2>.09&&d2<(talking?64:reach*reach)){
+    const delta=Math.atan2(dx,dz)-yaw,a=Math.atan2(Math.sin(delta),Math.cos(delta));
+    if(Math.abs(a)<1.75){
+     if(!r.noticed){r.noticed=true;r.noticeTime=0;}
+     if(r.noticeTime<1.25+(seed%7)*.14||talking){
+      target=Math.max(-.86,Math.min(.86,a));
+      if(d2<9&&r.nodTime==null&&(known||talking||seed%3===0))r.nodTime=0;
+     }
+    }
+   }
+   if(r.noticed)r.noticeTime+=dt;
+   r.gaze=(r.gaze||0)+(target-(r.gaze||0))*(-Math.expm1(-dt*7));
+   if(Math.abs(r.gaze)<.0005&&!target)r.gaze=0;
+   if(r.nodTime!=null)r.nodTime+=dt;
+   r.nod=r.nodTime!=null&&r.nodTime<.62 ? .14*Math.sin(Math.PI*r.nodTime/.62)**2 : 0;
+   if(!r.noticed&&!r.nod)r.nodTime=null;
+  }
+  // Keep collision headings exact. Smooth only the model, along the shortest arc.
+  function pedestrianFacing(r,yaw,dt){
+   if(r.facing==null)r.facing=yaw;
+   const a=yaw-r.facing;
+   return r.facing+=Math.atan2(Math.sin(a),Math.cos(a))*(-Math.expm1(-dt*12));
+  }
+  function posePedestrianHead(r){
+   if((!r.gaze&&!r.nod)||!r.inst.model)return;
+   const head=r.neck?.head||r.inst.model.getObjectByName("Head");
+   if(!head?.parent)return;
+   const q=r.neck??={head,base:new T.Quaternion(),rel:new T.Quaternion(),delta:new T.Quaternion(),axis:new T.Vector3()};
+   q.base.copy(head.quaternion);
+   head.parent.getWorldQuaternion(q.rel);
+   r.inst.wrapper.getWorldQuaternion(q.delta);
+   q.rel.invert().multiply(q.delta);
+   head.quaternion.premultiply(q.delta.setFromAxisAngle(q.axis.set(1,0,0).applyQuaternion(q.rel).normalize(),r.nod));
+   head.quaternion.premultiply(q.delta.setFromAxisAngle(q.axis.set(0,1,0).applyQuaternion(q.rel).normalize(),r.gaze));
+   q.active=true;
   }
    /* 먼 사람: 예전 관절 인형 대신 새 캐릭터를 한 자세로 구워 InstancedMesh 하나로 그린다(몸 하나에 서기, 앉기 두 개).
      가까운 사람은 위의 스켈레탈 캐릭터, 그 밖은 모두 이것. 상의, 하의, 신발, 피부, 머리 색은 사람마다 인스턴스 값으로. */
@@ -818,9 +993,28 @@
     if(P.mesh!==playerHost)attachPlayer();
     if(playerHost&&playerHost.visible){
      playerHost.userData.figure.visible=false;
-     const name=wavePending>0?"wave":playerClip(),speed=name==="run"?Math.min(1.5,Math.max(.9,Math.abs(P.speed)/9)):name==="walk"?Math.min(1.5,Math.max(.85,Math.abs(P.speed)/5)):1;
+     player.groundY=P.pos?.y;
+     player.groundProbe=Number.isFinite(player.groundY)&&!P.jumping&&!K.vehicles?.active&&!K.vehicles?.transition&&!K.combat?.down&&!K.combat?.reacting&&!K.avatar?.perch&&!K.interiors?.active&&typeof K.walkHeightAt==="function"?K.walkHeightAt:null;
+     const name=wavePending>0?"wave":playerClip(),speed=!P.jumping&&(name==="walk"||name==="run")?gaitRate(player,name,Math.abs(P.speed),.8,name==="run"?1.7:1.6):1;
      wavePending=Math.max(0,wavePending-dt);
-     play(player,name,P.jumping?.75:speed);tick(player,dt);sit(player,seatAmount(playerHost));
+     play(player,name,P.jumping?.75:speed);if(player.legRig){
+      // Freeze the stride jump at the nearest open-legged pose. Body clips
+      // have different lengths, and landing never changes the physics root.
+      const airborne=P.jumping&&player.clip==="run",run=player.actions.run;
+      if(airborne&&run){
+       const cycle=run.getClip().duration;
+       player.airT??=(run.time<cycle*.5?.25:.75)*cycle;
+       run.time=player.airT;run.setEffectiveTimeScale(0);
+      }else{
+       if(player.airT!=null&&(player.clip==="idle"||player.clip==="walk"||player.clip==="run"))player.land=.22;
+       player.airT=undefined;
+      }
+      if(K.vehicles?.active||K.vehicles?.transition||player.clip==="death"){player.land=player.lift=0;}
+      player.land=Math.max(0,(player.land||0)-dt);
+      player.dip=.065*Math.sin(Math.PI*player.land/.22);
+      player.lift=airborne&&Math.abs(P.speed)<2?Math.min(.13,(player.lift||0)+dt*.85):0;
+     }
+     tick(player,dt);sit(player,seatAmount(playerHost));
     }
    }
    if((choose-=dt)<=0){choose=.4;
